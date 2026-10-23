@@ -112,7 +112,7 @@ proc loadConstraints args {
 }
 proc get_filesets args {return sources_1}
 proc current_fileset args {return sources_1}
-proc get_property args {return {}}
+proc get_property args {return {BUILD_INFO_G=ruckus_build_info}}
 proc set_property {name value object} {puts "PROPERTY $name $value"}
 set ::env(TOP_DIR) [lindex $argv 0]
 set ::env(RUCKUS_PROC_TCL) "$::env(TOP_DIR)/submodules/ruckus/vivado/proc.tcl"
@@ -134,6 +134,7 @@ originalSource "$::DIR_PATH/ruckus.tcl"
         expected.append('WarmTdmCoreSfp.xdc')
     assert loaded == expected
     assert f'PROPERTY top {top}' in output
+    assert 'PROPERTY generic BUILD_INFO_G=ruckus_build_info ' in output
     assert f'ROW_ADDR_BITS_G={row_bits}' in output
     if role != 'row':
         assert f'RING_ADDR_0_G={str(role == "coordinator").lower()}' in output

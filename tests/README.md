@@ -150,6 +150,29 @@ Retained-feedback comparisons use a shared historical prefix and independent
 expectations for intentionally different later visits. Keep exact state,
 stream-format and exactly-once DAC-delivery assertions alongside that comparison.
 
+### Timing RX vendor-model regression
+
+With Vivado **2024.1** on PATH, run the production TX/RX serial link using XSim:
+
+```bash
+python3 tests/warm_tdm/board_support/run_timing_rx_xsim.py build-evidence/timing-rx
+python3 tests/warm_tdm/board_support/run_timing_rx_xsim.py build-evidence/timing-rx-negative --negative-control
+```
+
+`TimingRxPolarityTb` drives the same serialized data into a legacy receiver and
+one with the BICEP clock pair physically crossed. It uses actual PLL, IDELAY,
+SERDES, encoder/decoder, AXI CDC and row RAM implementations. Checks cover
+initial lock, recovered word-clock phase, row indices, sample-window alignment,
+run boundaries, PLL reset/relock and clock loss followed by the existing software
+`ResetPll` recovery command. The negative control disables compensation and must
+fail the phase assertion. Clock-loss injection produces the expected vendor
+warning that the PLL must be reset when its input clock returns.
+
+The runner records source paths and tool output in the supplied output directory,
+rejects unbound components, and requires an explicit test pass marker. It does
+not open a Vivado implementation project. These checks establish simulation
+behavior, not routed timing closure or physical link margin.
+
 ## Generated IP and full-system simulation
 
 The [Ethernet bandwidth regression](warm_tdm/ethernet/test_bandwidth.py) checks

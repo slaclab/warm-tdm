@@ -124,8 +124,7 @@ The `bicep-support` branch adds an opt-in `BICEP_G` to `WarmTdmCore`, propagated
 through common configuration and timing. Its default is `false`; existing board
 tops retain the legacy profile. Three BICEP development targets now connect
 physical wrappers to the shared row/column applications; see the
-[target catalog](targets/README.md#bicep-development-targets). RX clock polarity
-compensation, monitor transports, front-end mapping, the Python board tree and
+[target catalog](targets/README.md#bicep-development-targets). Monitor transports, front-end mapping, the Python board tree and
 DAC initialization remain tracked in the
 [BICEP workstream](../docs/plans/bicep-support/README.md).
 
@@ -263,3 +262,34 @@ These are used in `AdcDsp` for PID arithmetic. The FIR filter IP (`FirFilter`) e
 | `DHCP_G` | boolean | false | Use DHCP for IP assignment |
 | `IP_ADDR_G` | slv(31:0) | 192.168.3.11 | Static IP address (little-endian) |
 | `ROW_ADDR_BITS_G` | integer | 5 | Number of row address bits |
+
+### BICEP timing RX clock polarity
+
+On the `bicep-support` branch, the BICEP tops default
+`TIMING_RX_CLK_INVERT_G=true`. The shared row/column applications, `WarmTdmCore`
+and `Timing` forward this independent wiring option to `TimingRx.CLK_INVERT_G`;
+their defaults remain false for existing carriers. The external clock N net
+lands on native P pin AA4 and the external P net on native N pin AB4. Keep the
+`IBUFGDS` ports on those native P/N pins, as documented beside the XDC assignments.
+
+`TimingRx` sets both `CLKOUT0_PHASE_G` and `CLKOUT1_PHASE_G` to 180 degrees
+when compensation is enabled. These are the dedicated PLL output phase controls
+specified by [AMD UG472, Table 3-8, page 87](https://docs.amd.com/api/khub/documents/1kFbRqzm2fhwGy~cLQG2yA/content).
+The reversed 125 MHz input shifts the reference by 4 ns. Inverting both the
+125 MHz word output and its 5x 625 MHz bit output restores their rising-edge
+grids. This relies on the current odd 5x ratio; revalidate if that ratio changes.
+The existing ISERDES bitslip/eye alignment establishes the serial word boundary.
+
+The Kintex-7 `IBUFGDS` has no inversion generic. `IBUFGDS_DIFF_OUT` provides an
+`OB` output, but Vivado 2024.1 rejects its dedicated route on AA4/AB4 both directly
+to the PLL (`Place 30-172`) and through an input BUFG. Vendor simulation alone
+passes this alternative and therefore does not establish physical feasibility.
+Keep the normal input-buffer output and native P/N connections. Do not suppress
+clock placement errors with `CLOCK_DEDICATED_ROUTE=FALSE` to enable this path.
+
+After loss of the input clock, the validated recovery sequence asserts and then
+clears the existing `TimingRx.ResetPll` command once the clock is available.
+Automatic recovery without that command is not established.
+
+The vendor-model regression and its invocation are described in
+[tests/README.md](../tests/README.md#timing-rx-vendor-model-regression).

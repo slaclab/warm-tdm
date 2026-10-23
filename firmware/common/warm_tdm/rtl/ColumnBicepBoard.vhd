@@ -1,8 +1,8 @@
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Description: BICEP physical interface over the shared board application.
--- Native P/N timing pins carry the reversed RX clock pair; compensation and
--- clock qualification remain pending. Fast DACs sleep, slow DACs stay reset,
+-- Native P/N timing pins carry the reversed RX clock pair; the receiver PLL
+-- compensates its polarity. Fast DACs sleep, slow DACs stay reset,
 -- and amplifier release awaits rail-qualified initialization. Not a bench image.
 -- This wrapper contains only static pin wiring and deliberate constant tie-offs.
 -------------------------------------------------------------------------------
@@ -21,6 +21,7 @@ library warm_tdm;
 entity ColumnBicepBoard is
    generic (
       TPD_G                   : time := 1 ns;
+      TIMING_RX_CLK_INVERT_G  : boolean               := true;
       SIMULATION_G            : boolean := false;
       SIMULATE_PGP_G          : boolean := true;
       BUILD_INFO_G            : BuildInfoType;
@@ -137,7 +138,12 @@ entity ColumnBicepBoard is
 end entity ColumnBicepBoard;
 
 architecture rtl of ColumnBicepBoard is
+   signal pgpTxPInt : slv(1 downto 0);
+   signal pgpTxNInt : slv(1 downto 0);
 begin
+   pgpTxP <= pgpTxPInt(0 downto 0);
+   pgpTxN <= pgpTxNInt(0 downto 0);
+
    saFbSleep <= '1';
    sq1FbSleep <= '1';
    sq1BiasSleep <= '1';
@@ -150,6 +156,7 @@ begin
       generic map (
          TPD_G                   => TPD_G,
          BICEP_G                 => true,
+         TIMING_RX_CLK_INVERT_G  => TIMING_RX_CLK_INVERT_G,
          SIMULATION_G            => SIMULATION_G,
          SIMULATE_PGP_G          => SIMULATE_PGP_G,
          BUILD_INFO_G            => BUILD_INFO_G,
@@ -169,10 +176,8 @@ begin
          gtRefClk0N                 => gtRefClk0N, -- [in]
          gtRefClk1P                 => gtRefClk1P, -- [in]
          gtRefClk1N                 => gtRefClk1N, -- [in]
-         pgpTxP(0)                  => pgpTxP(0), -- [out]
-         pgpTxP(1)                  => open, -- [out]
-         pgpTxN(0)                  => pgpTxN(0), -- [out]
-         pgpTxN(1)                  => open, -- [out]
+         pgpTxP                     => pgpTxPInt, -- [out]
+         pgpTxN                     => pgpTxNInt, -- [out]
          pgpRxP(0)                  => pgpRxP(0), -- [in]
          pgpRxP(1)                  => '0', -- [in]
          pgpRxN(0)                  => pgpRxN(0), -- [in]

@@ -139,7 +139,9 @@ clock architecture. Pin provenance is in the
 HIGH, column slow-DAC RESET remains LOW and LDAC remains HIGH, and the existing
 BICEP profile holds amplifier enables LOW. Row ADC power-down is HIGH; unused
 LEMO outputs are LOW. The native timing RX P/N pins are AA4/AB4, carrying the
-schematic's N/P nets: receiver clock compensation is still required. The current
+schematic's N/P nets. Both BICEP tops default `TIMING_RX_CLK_INVERT_G=true`,
+which selects 180-degree receiver PLL outputs; see the
+[clock convention](../FIRMWARE_GUIDE.md#bicep-timing-rx-clock-polarity). The current
 row permutation is still legacy. Power-cycle initialization, monitor drivers,
 front-end mapping and a BICEP Python board tree remain in the
 [implementation plan](../../docs/plans/bicep-support/README.md). `AnaPwrStatus`

@@ -3,7 +3,7 @@
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Platform   : 
--- Standard   : VHDL'93/02
+-- Standard   : VHDL-2008
 -------------------------------------------------------------------------------
 -- Description: Timing receiver logic for row module
 -------------------------------------------------------------------------------
@@ -36,6 +36,7 @@ entity TimingRx is
 
    generic (
       TPD_G             : time                  := 1 ns;
+      CLK_INVERT_G      : boolean               := false;
       SIMULATION_G      : boolean               := false;
       AXIL_CLK_FREQ_G   : real                  := 156.25E6;
       IODELAY_GROUP_G   : string                := "DEFAULT_GROUP";
@@ -66,6 +67,12 @@ entity TimingRx is
 end entity TimingRx;
 
 architecture rtl of TimingRx is
+
+   -- UG472 Table 3-8: 180 degrees selects a half-cycle PLL output shift.
+   -- Invert both the 125 MHz word and 625 MHz bit clocks for the reversed pair.
+   -- IBUFGDS has no inversion generic; DIFF_OUT.OB cannot use the dedicated
+   -- clock route on these Kintex-7 pins. Keep I/IB on native P/N pins.
+   constant RX_PHASE_C : real := ite(CLK_INVERT_G, 180.0, 0.0);
 
    signal timingRxClk : sl;
    signal timingRxRst : sl;
@@ -178,9 +185,9 @@ begin
    -------------------------
    TIMING_RX_CLK_BUFF : IBUFGDS
       port map (
-         i  => timingRxClkP,
-         ib => timingRxClkN,
-         o  => timingRxClk);
+         I  => timingRxClkP,
+         IB => timingRxClkN,
+         O  => timingRxClk);
 
 --    U_PwrUpRst_1 : entity surf.PwrUpRst
 --       generic map (
@@ -223,7 +230,9 @@ begin
          DIVCLK_DIVIDE_G  => 1,
          CLKFBOUT_MULT_G  => 10,
          CLKOUT0_DIVIDE_G => 2,
-         CLKOUT1_DIVIDE_G => 10)
+         CLKOUT1_DIVIDE_G => 10,
+         CLKOUT0_PHASE_G  => RX_PHASE_C,
+         CLKOUT1_PHASE_G  => RX_PHASE_C)
       port map (
          clkIn     => timingRxClk,         -- [in]
          rstIn     => timingRxRst,         -- [in]

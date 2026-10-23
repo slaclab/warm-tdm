@@ -30,7 +30,7 @@ set_property -dict { PACKAGE_PIN M1 } [get_ports { pgpTxN[0] }];
 # IO Timing
 # Ports use native FPGA P/N polarity. The schematic RX clock nets are reversed:
 # AA4 (P) carries TIMING_RX_CLK_N; AB4 (N) carries TIMING_RX_CLK_P.
-# Receiver clock compensation is still required in RTL.
+# TIMING_RX_CLK_INVERT_G=true selects 180-degree receiver PLL outputs (UG472 Table 3-8).
 set_property -dict { PACKAGE_PIN AA4  IOSTANDARD LVDS DIFF_TERM TRUE } [get_ports { timingRxClkP }];
 set_property -dict { PACKAGE_PIN AB4  IOSTANDARD LVDS DIFF_TERM TRUE } [get_ports { timingRxClkN }];
 set_property -dict { PACKAGE_PIN W1   IOSTANDARD LVDS DIFF_TERM TRUE } [get_ports { timingRxDataP }];

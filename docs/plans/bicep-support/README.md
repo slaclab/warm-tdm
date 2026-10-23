@@ -41,11 +41,11 @@ These are not vendor simulation, full source elaboration, synthesis,
 clock-routing or bench evidence; see the
 [regression entry point](../../../tests/warm_tdm/board_support/test_board_support.py).
 
-**Next:** implement and validate timing RX clock polarity compensation, then
-rail-qualified DAC initialization and reinitialization. Physical wrappers use
-native AA4/AB4 P/N pins, exposing the reversed board clock to the receiver until
-compensation is added. Complete the row permutation and column channel/reference
-profile before releasing the fast-DAC sleep and slow-DAC reset inhibits.
+**Next:** complete Vivado target/clock qualification, then implement
+rail-qualified DAC initialization and reinitialization. Physical wrappers retain
+native AA4/AB4 P/N pins and select the documented 180-degree PLL outputs.
+Complete the row permutation and column channel/reference profile before
+releasing the fast-DAC sleep and slow-DAC reset inhibits.
 All seven phase exits remain open: target syntax, interface and pin coverage
 checks do not establish full vendor elaboration, placement or electrical behavior.
 
@@ -60,7 +60,8 @@ instance values/population. The June export corroborates distinct divider values
 LTC4151 addresses and analog-enable loading while showing older components and
 control wiring. A current variant-correct export remains needed; do not combine
 June population with October connectivity into an assumed assembled board.
-The timing RX clock inversion is user-confirmed and requires RTL compensation.
+The timing RX clock inversion is user-confirmed; RTL compensation is implemented
+and covered by the vendor-model regression described in phase 3.
 Detailed uncertainties remain in findings BCP-01 through BCP-10 of the analysis.
 
 ## Proposed implementation choices
@@ -164,12 +165,67 @@ questions before hardware loading.
 
 ### 3. Compensate timing RX polarity and validate clocks
 
-Propagate a compile-time RX-polarity option through the BICEP top, `WarmTdmCore`,
-`Timing` and `TimingRx`, defaulting to existing behavior. Map the input buffer
-onto native differential P/N pins, and select a supported dedicated-clock
-polarity/phase implementation that restores the intended sampling relationship.
-Avoid a fabric clock inverter or an unverified port-name swap. Document the
-external net-to-native-pin and internal clock conventions together.
+The compile-time `TIMING_RX_CLK_INVERT_G` option is now implemented through
+both BICEP tops, the shared applications, `WarmTdmCore`, `Timing` and `TimingRx`.
+The BICEP defaults select 180-degree phase on both PLL outputs; legacy defaults
+remain unchanged. Native P/N input-buffer connections are retained. The
+[firmware guide](../../../firmware/FIRMWARE_GUIDE.md#bicep-timing-rx-clock-polarity)
+records the clock conventions and UG472 phase-control reference.
+
+Vivado 2024.1 vendor-model simulation passes initial lock, word-clock phase,
+row/sample decoding, PLL reset/relock and clock-loss recovery through the existing
+software `ResetPll` command. Both polarities decode 120 row boundaries and 117
+sample windows over three runs. Automatic recovery without `ResetPll` is not
+established. Disabling compensation in the negative control triggers the expected
+phase assertion. The reusable runner is documented in
+[tests/README.md](../../../tests/README.md#timing-rx-vendor-model-regression).
+
+A direct `IBUFGDS_DIFF_OUT.OB` replacement passes simulation but fails Vivado
+2024.1 dedicated clock placement on AA4/AB4, both directly into the PLL and
+through an input BUFG. Retain the PLL solution; no clock-route override was added.
+Probe inputs/logs are in ignored `build-evidence/bicep-buffer-20261023/`.
+
+`RowBicepBoard325` completed `make prom` with Vivado 2024.1 on rdsrv419
+(exit 0; `.bit` and `.mcs.gz` generated). Routed WNS/TNS are +1.181/0 ns;
+WHS/THS are +0.050/0 ns, with no unclocked or unconstrained internal endpoints.
+This proves placement/routing of the PLL solution, not complete qualification:
+22 inputs and 151 outputs lack delay constraints. Routed DRC has 45 warnings
+and 2 advisories, with no errors/critical warnings: configuration voltage is
+unspecified, OSERDES tristate settings need review, and RAM asynchronous-control
+checks hit reporting limits. Methodology also flags CDC and clock-group checks.
+Placed utilization is 17,633 LUTs, 20,975 registers, 23 BRAM tiles and 8 DSPs.
+Evidence and exact source patch are in ignored
+`build-evidence/bicep-row-20261023/`; remote run:
+`rdsrv419:/u1/bareese/agent-builds/warm-tdm/bicep-row-20261023-1502`.
+The initial row attempt exposed Tcl overwriting `BUILD_INFO_G`; the target now
+preserves ruckus generics. Both wrappers also use complete internal PGP output
+vectors to avoid Vivado's partially-associated-`open` warning.
+
+Both column runs completed `make prom` with exit 0 and generated `.bit` and
+`.mcs.gz` images using the same PLL solution:
+`rdsrv419:/u1/bareese/agent-builds/warm-tdm/bicep-20261023-1450`
+(`ColumnBicepBoard325Int1G`) and
+`rdsrv401:/u1/bareese/agent-builds/warm-tdm/bicep-column-20261023-1506`
+(`ColumnBicepBoard325Int`). The coordinator snapshot predates the PGP output
+association fix; do not treat it as a build of the final working tree.
+Final reports/images/provenance were retrieved to ignored
+`build-evidence/bicep-20261023/` and `build-evidence/bicep-column-20261023/`.
+
+| Column target | Routed WNS / WHS (ns) | Missing input / output delays | DRC warnings / advisories |
+| --- | --- | --- | --- |
+| Coordinator, 1G | +0.186 / +0.050 | 41 / 165 | 196 / 61 |
+| Follower | +0.247 / +0.010 | 41 / 162 | 167 / 51 |
+
+Both have zero setup/hold total negative slack, zero unclocked/unconstrained
+internal endpoints, and no reported errors or critical warnings. These are
+results against the current incomplete constraint set. In particular, the
+follower retains `sfp0TxP/N` as unconstrained default-standard output ports
+(`UCIO-1`/`NSTD-1`, currently warning severity); fix their inactive-interface
+handling before loading an image. The coordinator reports `REQP-52` for the
+Ethernet GTX's GTGREFCLK path. Review this clocking alongside configuration
+voltage, shared OSERDES/RAM warnings and the missing I/O timing constraints.
+Placed resources are 100,292 LUTs / 108,795 registers / 293.5 BRAM tiles / 58
+DSPs for the coordinator and 72,631 / 65,655 / 252 / 48 for the follower.
 
 Check the 250 MHz reference, 156.25 MHz secondary reference (6.4 ns constraint),
 125 MHz timing/AXI domains and ADC clock constraints. Audit hierarchy-dependent

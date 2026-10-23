@@ -291,13 +291,12 @@ is unintended, and RTL must compensate for it. This requirement is independent
 of the pending schematic export correction.
 FPGA-JUN p43 also shows the same AB4/AA4 inversion.
 
-`TimingRx` feeds logical P/N directly into IBUFGDS. Add BICEP-specific polarity
-compensation while preserving existing-board behavior. Establish native-pin
-assignment, clock polarity and sampling phase together; simply substituting LOCs
-is not a validated solution. The exact clocking implementation remains to be
-selected. Validate with Vivado pin/clock DRC, timing analysis and timing-link
-tests that verify the intended receive sampling phase. Compensation has not yet
-been implemented or tested.
+`TimingRx` now selects 180-degree PLL output phases for BICEP while preserving
+the existing-board settings. The buffer inputs
+retain native P/N pin assignments. Validate the resulting receive sampling phase
+with vendor-model simulation, Vivado pin/clock DRC and routed timing analysis;
+the implementation and qualification status are recorded in the
+[BICEP workstream](../plans/bicep-support/README.md#3-compensate-timing-rx-polarity-and-validate-clocks).
 
 ## BCP-06 Board pinout and XADC mapping
 
@@ -315,7 +314,9 @@ The ADC table uses RTL `[lane][channel]` versus schematic `[channel][lane]`;
 all bank32 ADC pin assignments retain the existing physical connections.
 Timing clock port names refer to native P/N, so `timingRxClkP` is AA4 (external
 `TIMING_RX_CLK_N`) and `timingRxClkN` is AB4 (external `TIMING_RX_CLK_P`).
-The clock inversion remains uncompensated pending the next implementation step.
+The BICEP tops now select dedicated receiver-PLL polarity compensation; see the
+[clock convention](../../firmware/FIRMWARE_GUIDE.md#bicep-timing-rx-clock-polarity).
+Routed timing and physical-board acceptance remain separate from this mapping.
 
 | RTL signal | Current column XDC | BICEP FPGA p44 |
 | --- | --- | --- |

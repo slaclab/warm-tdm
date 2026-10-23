@@ -133,6 +133,9 @@ def test_shared_rtl_interfaces(tmp_path):
 library ieee;
 use ieee.std_logic_1164.all;
 package vcomponents is
+   component IBUFGDS is
+      port (I, IB : in std_logic; O : out std_logic);
+   end component;
    component IDELAYCTRL is
       port (RDY : out std_logic; REFCLK, RST : in std_logic);
    end component;
@@ -167,7 +170,7 @@ end package;
         complete.add(key)
 
     for entity in ["WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
-                   "TimingTx", "Timing", "WarmTdmCommon", "WarmTdmCore",
+                   "TimingTx", "TimingRx", "Timing", "WarmTdmCommon", "WarmTdmCore",
                    "ColumnFpgaBoard", "RowFpgaBoard", "ColumnBicepBoard",
                    "RowBicepBoard"]:
         load("warm_tdm", entity, full=True)

@@ -37,6 +37,7 @@ entity WarmTdmCore is
    generic (
       TPD_G                   : time                     := 1 ns;
       BICEP_G                 : boolean                  := false;
+      TIMING_RX_CLK_INVERT_G  : boolean               := false;
       LOC_XADC_AUX_CHANS_G    : IntegerArray(5 downto 0) := localXadcChannels(BICEP_G);
       FE_XADC_AUX_CHANS_G     : IntegerArray(1 downto 0) := frontEndXadcChannels(BICEP_G);
       SIMULATION_G            : boolean                  := false;
@@ -346,14 +347,15 @@ begin
    -------------------------------------------------------------------------------------------------
    U_Timing_1 : entity warm_tdm.Timing
       generic map (
-         BICEP_G          => BICEP_G,
-         TPD_G             => TPD_G,
-         SIMULATION_G      => SIMULATION_G,
-         RING_ADDR_0_G     => RING_ADDR_0_G,
-         AXIL_CLK_FREQ_G   => AXIL_CLK_FREQ_C,
-         AXIL_BASE_ADDR_G  => AXIL_XBAR_CFG_C(AXIL_TIMING_C).baseAddr,
-         IODELAY_GROUP_G   => "IODELAY0",
-         IDELAYCTRL_FREQ_G => 200.0)
+         TPD_G                  => TPD_G,
+         BICEP_G                => BICEP_G,
+         TIMING_RX_CLK_INVERT_G => TIMING_RX_CLK_INVERT_G,
+         SIMULATION_G           => SIMULATION_G,
+         RING_ADDR_0_G          => RING_ADDR_0_G,
+         AXIL_CLK_FREQ_G        => AXIL_CLK_FREQ_C,
+         AXIL_BASE_ADDR_G       => AXIL_XBAR_CFG_C(AXIL_TIMING_C).baseAddr,
+         IODELAY_GROUP_G        => "IODELAY0",
+         IDELAYCTRL_FREQ_G      => 200.0)
       port map (
          timingGtRefClk    => gtRefClk0,      -- [in]
          timingFabRefClk   => fabRefClk0,     -- [in]

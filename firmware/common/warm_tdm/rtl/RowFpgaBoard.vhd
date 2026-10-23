@@ -43,6 +43,7 @@ entity RowFpgaBoard is
    generic (
       TPD_G                   : time                  := 1 ns;
       BICEP_G                 : boolean              := false;
+      TIMING_RX_CLK_INVERT_G  : boolean               := false;
       SIMULATION_G            : boolean               := false;
       SIMULATE_PGP_G          : boolean               := true;
       SIM_PGP_PORT_NUM_G      : integer               := 0;
@@ -299,6 +300,7 @@ begin
       generic map (
          TPD_G                   => TPD_G,
          BICEP_G                 => BICEP_G,
+         TIMING_RX_CLK_INVERT_G  => TIMING_RX_CLK_INVERT_G,
          SIMULATION_G            => SIMULATION_G,
          SIMULATE_PGP_G          => SIMULATE_PGP_G,
          SIM_PGP_PORT_NUM_G      => SIM_PGP_PORT_NUM_G,

@@ -35,15 +35,16 @@ use warm_tdm.TimingPkg.all;
 entity Timing is
 
    generic (
-      TPD_G             : time                  := 1 ns;
-      BICEP_G           : boolean               := false;
-      SIMULATION_G      : boolean               := false;
-      RING_ADDR_0_G     : boolean               := false;
-      AXIL_CLK_FREQ_G   : real                  := 156.26E6;
-      AXIL_BASE_ADDR_G  : slv(31 downto 0)      := (others => '0');
-      IODELAY_GROUP_G   : string                := "DEFAULT_GROUP";
-      IDELAYCTRL_FREQ_G : real                  := 200.0;
-      DEFAULT_DELAY_G   : integer range 0 to 31 := 0);
+      TPD_G                  : time                  := 1 ns;
+      BICEP_G                : boolean               := false;
+      TIMING_RX_CLK_INVERT_G : boolean               := false;
+      SIMULATION_G           : boolean               := false;
+      RING_ADDR_0_G          : boolean               := false;
+      AXIL_CLK_FREQ_G        : real                  := 156.26E6;
+      AXIL_BASE_ADDR_G       : slv(31 downto 0)      := (others => '0');
+      IODELAY_GROUP_G        : string                := "DEFAULT_GROUP";
+      IDELAYCTRL_FREQ_G      : real                  := 200.0;
+      DEFAULT_DELAY_G        : integer range 0 to 31 := 0);
 
    port (
       -- Reference clock
@@ -199,6 +200,7 @@ begin
    U_TimingRx_1 : entity warm_tdm.TimingRx
       generic map (
          TPD_G             => TPD_G,
+         CLK_INVERT_G      => TIMING_RX_CLK_INVERT_G,
          SIMULATION_G      => SIMULATION_G,
          AXIL_CLK_FREQ_G   => AXIL_CLK_FREQ_G,
          IODELAY_GROUP_G   => IODELAY_GROUP_G,
