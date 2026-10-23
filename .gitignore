@@ -48,3 +48,4 @@ firmware/targets/RowFpgaBoard160/sim/RowFpgaBoardTb.vhd
 # Legacy acquisition fallback; keep only its explanation.
 /software/data/*
 !/software/data/README.md
+warm-tdm.code-workspace
