@@ -35,6 +35,7 @@ entity TimingTx is
 
    generic (
       TPD_G            : time             := 1 ns;
+      BICEP_G          : boolean          := false;
       RING_ADDR_0_G    : boolean          := false;
       SIMULATION_G     : boolean          := false;
       AXIL_CLK_FREQ_G  : real             := 125.0E+6;
@@ -53,8 +54,8 @@ entity TimingTx is
       timingTxClkN  : out sl;
       timingTxDataP : out sl;
       timingTxDataN : out sl;
-      pwrSyncA      : out sl := '0';
-      pwrSyncB      : out sl := '0';
+      pwrSyncA      : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncB      : out sl := ite(BICEP_G, '1', '0');
       pwrSyncC      : out sl := '1';
 
       axilClk         : in  sl;
@@ -70,9 +71,6 @@ architecture rtl of TimingTx is
 
    constant SOFTWARE_C : sl := '0';
    constant HARDWARE_C : sl := '1';
-   constant PWR_SYNC_LOW_C  : slv(1 downto 0) := "00";
-   constant PWR_SYNC_HIGH_C : slv(1 downto 0) := "01";
-   constant PWR_SYNC_OSC_C  : slv(1 downto 0) := "10";
 
    -- Control words and row-index bytes are sent on separate cycles.
    -- START_RUN is followed by one prime byte for the first pending row.
@@ -81,6 +79,14 @@ architecture rtl of TimingTx is
       ROW_INDEX_S,
       END_RUN_S);
 
+   -- October BICEP schematic: TPS62913 S-CONF=52.3k and LTM8003 RT=40.2k.
+   -- Common allowed band is 1.0..1.2 MHz. The TX PLL word clock is 125 MHz
+   -- (not AXIL_CLK_FREQ_G): fSync = 125 MHz / (2*divider).
+   constant BICEP_SYNC_MIN_DIV_C     : positive := 53;
+   constant BICEP_SYNC_MAX_DIV_C     : positive := 62;
+   constant BICEP_SYNC_DEFAULT_DIV_C : positive := 57;
+
+   signal powerSyncIdle : sl;
    signal bitClk  : sl;
    signal bitRst  : sl;
    signal wordClk : sl;
@@ -114,9 +120,7 @@ architecture rtl of TimingTx is
       syncPeriodDiv2          : slv(31 downto 0);
       syncClkCount            : slv(31 downto 0);
       syncReset               : sl;
-      pwrSyncA                : sl;
-      pwrSyncB                : sl;
-      pwrSyncC                : sl;
+      syncPulse               : sl;
       -- Row-order RAM drives the startup prime byte and the pending row byte after each boundary.
       rowOrderAddr            : slv(7 downto 0);
       -- Hold the first boundary after START_RUN so it becomes the initial row-sequence start.
@@ -150,15 +154,14 @@ architecture rtl of TimingTx is
       waveformCaptureTime     => toSlv(2, 32),
       daqReadoutPeriod        => toSlv(40, 32),  -- Readout once every 40 rowSequences
       daqReadoutPeriodCounter => (others => '0'),
-      pwrSyncACfg             => PWR_SYNC_LOW_C,
-      pwrSyncBCfg             => PWR_SYNC_LOW_C,
-      pwrSyncCCfg             => PWR_SYNC_HIGH_C,
-      syncPeriodDiv2          => toSlv(integer(AXIL_CLK_FREQ_G / (2.0*2000000.0))+1, 32),
+      pwrSyncACfg             => ite(BICEP_G, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
+      pwrSyncBCfg             => ite(BICEP_G, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
+      pwrSyncCCfg             => TIMING_PWR_SYNC_HIGH_C,
+      syncPeriodDiv2          => toSlv(ite(BICEP_G, BICEP_SYNC_DEFAULT_DIV_C,
+                                         integer(AXIL_CLK_FREQ_G / (2.0*2000000.0))+1), 32),
       syncClkCount            => (others => '0'),
       syncReset               => '0',
-      pwrSyncA                => '0',
-      pwrSyncB                => '0',
-      pwrSyncC                => '1',
+      syncPulse               => '0',
       rowOrderAddr            => (others => '0'),
       startupBoundaryPending  => '0',
       pwrSyncWait             => '0',
@@ -256,7 +259,7 @@ begin
          addr           => r.rowOrderAddr,          -- [in]
          dout           => rowOrderRamOut);         -- [out]   
 
-   comb : process (r, refClkFreq, rowOrderRamOut, timingAxilReadMaster, timingAxilWriteMaster,
+   comb : process (powerSyncIdle, r, refClkFreq, rowOrderRamOut, timingAxilReadMaster, timingAxilWriteMaster,
                    wordClkFreq, wordRst) is
       variable v      : RegType;
       variable axilEp : AxiLiteEndpointType;
@@ -301,6 +304,34 @@ begin
       axiSlaveRegister(axilEp, X"80", 4, v.pwrSyncCCfg);
       axiSlaveRegister(axilEp, X"84", 0, v.syncPeriodDiv2);
       axiWrDetect(axilEp, X"84", v.syncReset);
+      axiSlaveRegisterR(axilEp, X"88", 0, powerSyncIdle);
+
+      if BICEP_G then
+         -- Reject the entire mode write if any field is LOW or reserved.
+         -- BICEP analog shutdown uses ANA_PWR_EN, not the SYNC mode register.
+         if (v.pwrSyncACfg /= TIMING_PWR_SYNC_HIGH_C and v.pwrSyncACfg /= TIMING_PWR_SYNC_OSC_C) or
+            (v.pwrSyncBCfg /= TIMING_PWR_SYNC_HIGH_C and v.pwrSyncBCfg /= TIMING_PWR_SYNC_OSC_C) or
+            (v.pwrSyncCCfg /= TIMING_PWR_SYNC_HIGH_C and v.pwrSyncCCfg /= TIMING_PWR_SYNC_OSC_C) then
+            v.pwrSyncACfg := r.pwrSyncACfg;
+            v.pwrSyncBCfg := r.pwrSyncBCfg;
+            v.pwrSyncCCfg := r.pwrSyncCCfg;
+            axiSlaveWriteResponse(axilEp.axiWriteSlave, AXI_RESP_SLVERR_C);
+         end if;
+
+         -- Even a same-value write resets the divider. Accept only after
+         -- every output has returned HIGH, preventing truncated OSC pulses.
+         if v.syncReset = '1' then
+            if v.syncPeriodDiv2 < BICEP_SYNC_MIN_DIV_C or
+               v.syncPeriodDiv2 > BICEP_SYNC_MAX_DIV_C or
+               r.pwrSyncACfg /= TIMING_PWR_SYNC_HIGH_C or
+               r.pwrSyncBCfg /= TIMING_PWR_SYNC_HIGH_C or
+               r.pwrSyncCCfg /= TIMING_PWR_SYNC_HIGH_C or powerSyncIdle = '0' then
+               v.syncPeriodDiv2 := r.syncPeriodDiv2;
+               v.syncReset := '0';
+               axiSlaveWriteResponse(axilEp.axiWriteSlave, AXI_RESP_SLVERR_C);
+            end if;
+         end if;
+      end if;
 
       -- Status
       axiSlaveRegisterR(axilEp, X"30", 0, r.timingData.running);
@@ -338,38 +369,14 @@ begin
       v.timingData.rowSeqStart     := '0';
       v.timingData.daqReadoutStart := '0';
 
-      syncPulse := '0';
+      syncPulse := r.syncPulse;
 
       -- Generate the power-sync outputs in the same clock domain as the row-sequencer.
       v.syncClkCount := r.syncClkCount + 1;
-      if (r.syncClkCount = r.syncPeriodDiv2 - 1 or r.syncReset = '1') then
+      if r.syncPulse = '1' then
          v.syncClkCount := (others => '0');
-         syncPulse      := '1';
       end if;
 
-      if (r.pwrSyncACfg = PWR_SYNC_HIGH_C) then
-         v.pwrSyncA := '0';  -- Do not allow pwrSyncA to drive high.
-      elsif (r.pwrSyncACfg = PWR_SYNC_LOW_C) then
-         v.pwrSyncA := '0';
-      elsif (r.pwrSyncACfg = PWR_SYNC_OSC_C and syncPulse = '1') then
-         v.pwrSyncA := not r.pwrSyncA;
-      end if;
-
-      if (r.pwrSyncBCfg = PWR_SYNC_HIGH_C) then
-         v.pwrSyncB := '1';
-      elsif (r.pwrSyncBCfg = PWR_SYNC_LOW_C) then
-         v.pwrSyncB := '0';
-      elsif (r.pwrSyncBCfg = PWR_SYNC_OSC_C and syncPulse = '1') then
-         v.pwrSyncB := not r.pwrSyncB;
-      end if;
-
-      if (r.pwrSyncCCfg = PWR_SYNC_HIGH_C) then
-         v.pwrSyncC := '1';
-      elsif (r.pwrSyncCCfg = PWR_SYNC_LOW_C) then
-         v.pwrSyncC := '0';
-      elsif (r.pwrSyncCCfg = PWR_SYNC_OSC_C and syncPulse = '1') then
-         v.pwrSyncC := not r.pwrSyncC;
-      end if;
 
       -- Row advancement is driven either by the hardware row-period timer or a software strobe.
       -- Boundary events are suppressed while START_RUN is still priming the initial active/pending rows.
@@ -544,6 +551,13 @@ begin
       end if;
 
 
+      -- Predecode the next counter state so the rollover sent to the power
+      -- block is registered, with the same consumption edge as the sequencer.
+      v.syncPulse := '0';
+      if v.syncClkCount = v.syncPeriodDiv2 - 1 or v.syncReset = '1' then
+         v.syncPulse := '1';
+      end if;
+
       if (wordRst = '1') then
          v := REG_INIT_C;
       end if;
@@ -556,9 +570,6 @@ begin
       xbarDataSel   <= r.xbarDataSel;
       xbarMgtSel    <= r.xbarMgtSel;
       xbarTimingSel <= r.xbarTimingSel;
-      pwrSyncA      <= r.pwrSyncA;
-      pwrSyncB      <= r.pwrSyncB;
-      pwrSyncC      <= r.pwrSyncC;
 
 
    end process;
@@ -569,6 +580,25 @@ begin
          r <= rin after TPD_G;
       end if;
    end process;
+
+   -- ClockManager7 supplies asynchronous assertion and synchronized release
+   -- of wordRst. Both profiles restore their power-pin reset levels even
+   -- when the PLL stops (BICEP: all HIGH; legacy: A/B LOW, C HIGH).
+   U_PowerSync : entity warm_tdm.WarmTdmPowerSync
+      generic map (
+         TPD_G   => TPD_G,
+         BICEP_G => BICEP_G)
+      port map (
+         clk       => wordClk,           -- [in]
+         rst       => wordRst,           -- [in]
+         syncPulse => r.syncPulse,       -- [in]
+         cfgA      => r.pwrSyncACfg,     -- [in]
+         cfgB      => r.pwrSyncBCfg,     -- [in]
+         cfgC      => r.pwrSyncCCfg,     -- [in]
+         idle      => powerSyncIdle,     -- [out]
+         pwrSyncA  => pwrSyncA,          -- [out]
+         pwrSyncB  => pwrSyncB,          -- [out]
+         pwrSyncC  => pwrSyncC);         -- [out]
 
    --------------------------------------
    -- Output Timing Clock

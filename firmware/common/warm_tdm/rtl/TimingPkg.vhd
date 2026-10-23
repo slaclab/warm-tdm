@@ -29,6 +29,10 @@ library warm_tdm;
 
 package TimingPkg is
 
+   constant TIMING_PWR_SYNC_LOW_C  : slv(1 downto 0) := "00";
+   constant TIMING_PWR_SYNC_HIGH_C : slv(1 downto 0) := "01";
+   constant TIMING_PWR_SYNC_OSC_C  : slv(1 downto 0) := "10";
+
    constant TIMING_NUM_BITS_C : integer := 259;
 
    constant K_28_5_C : slv(9 downto 0) := "0101111100";

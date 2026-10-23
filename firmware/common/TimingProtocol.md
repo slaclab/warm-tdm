@@ -235,7 +235,13 @@ Without an explicit wait marker, the receiver would continue counting during a `
 
 ## Power-Sync Outputs
 
-The `pwrSyncA/B/C` outputs are generated inside `TimingTx`, in the same clock domain as the row sequencer.
+`TimingTx` drives `pwrSyncA/B/C` through `WarmTdmPowerSync`. In the default
+legacy profile, the outputs are registered in the same clock domain as the row
+sequencer. The opt-in BICEP profile supports HIGH and OSC. Both profiles use
+asynchronous reset assertion at the physical output registers: BICEP returns
+all pins HIGH; legacy returns A/B LOW and C HIGH, even with the clock stopped.
+Reset assertion can truncate an OSC pulse. Reset release is synchronized by
+the clock manager.
 
 The software-visible registers are:
 
@@ -245,7 +251,9 @@ The software-visible registers are:
   - bits `[5:4]` = `pwrSyncCCfg`
 - `0x84`
   - bits `[31:0]` = `syncPeriodDiv2`
-  - any write also resets the sync divider counter
+  - any accepted write also resets the sync divider counter
+- `0x88`
+  - bit `[0]` = `PwrSyncIdle` (read-only): BICEP mode requests and outputs are all HIGH
 
 Configuration values:
 
@@ -253,11 +261,32 @@ Configuration values:
 - `01` = force high
 - `10` = oscillate
 
-Special case:
+Legacy special case: A's static `HIGH` selection is treated as LOW; `OSC` can
+still toggle A. Reserved mode `11` retains the previous output level.
 
-- `pwrSyncA` is never allowed to drive high; `HIGH` is treated as low
+With `BICEP_G=true`, `0x80` resets to `0x15` (all HIGH). Each field accepts HIGH
+or OSC. Any LOW or reserved field rejects the whole write with SLVERR and leaves
+the modes unchanged. Analog shutdown uses `ANA_PWR_EN`. Mode changes take effect
+at divider boundaries; oscillating channels share one phase. Switching to HIGH
+completes a low half-cycle before returning HIGH.
 
-The internal `pwrSync` pulse is generated from the same divider rollover used for the oscillating power-sync outputs. This guarantees deterministic alignment between:
+The BICEP divider resets to 57 and accepts integers 53 through 62. At the fixed
+125 MHz timing word clock, `f = 125 MHz / (2 * divider)`: default 1.096491 MHz,
+allowed 1.008065–1.179245 MHz, with 50% duty cycle. This implements the October
+schematic's common 1.0–1.2 MHz regulator synchronization band; see the
+[frequency derivation](../../docs/reference/bicep-schematic-intake.md#bicep-osc-frequency-decision).
+To change/reset the divider, set all modes HIGH, poll `PwrSyncIdle`, then write
+`0x84`. Out-of-range or busy writes return SLVERR without resetting the counter;
+this applies to same-value writes and `ResetSyncCounter()` too. Restart OSC
+afterward. Mode readback alone does not establish that the outputs have settled.
+
+See [carrier support](../FIRMWARE_GUIDE.md#bicep-carrier-support-foundation)
+for reset policy and outstanding qualification. A stopped clock without an
+asserted reset is not covered by a separate watchdog.
+
+The internal `pwrSync` pulse is generated from the same registered divider
+rollover used for the oscillating power-sync outputs. In both profiles it marks
+every half-period, preserving deterministic alignment between:
 
 - the outgoing `pwrSync` waveforms
 - the `pwrSync` pulse
@@ -275,6 +304,9 @@ In Python, the moved timing-side power-sync controls live under `Timing.TimingTx
 - `ResetSyncCounter()`
 - `AnaPowerOn()`
 - `AnaPowerOff()`
+
+The legacy analog-power commands are omitted with `TimingTx(bicep=True)`;
+that profile exposes `PwrSyncIdle` and constrains mode/divider writes as above.
 
 They no longer live in `WarmTdmConfig`.
 

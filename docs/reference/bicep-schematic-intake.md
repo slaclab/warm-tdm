@@ -120,7 +120,7 @@ routes `PWR_SYNC_A` through U10 to the digital regulator SYNC inputs. On p13,
 U30A ANDs ENABLE and SYNC into TPS62913 U29A's **EN/SYNC** input; repeated
 instances pp14-18 use the same structure. Holding SYNC low disables this path.
 
-Current `TimingTx.vhd` initializes A/B low and explicitly converts A's HIGH
+The legacy `TimingTx.vhd` profile initializes A/B low and explicitly converts A's HIGH
 selection to low. `_TimingTx.py:AnaPowerOn` also sets B low. With the shown
 BICEP routing and population, a pin-corrected build retaining those defaults
 can disable the FPGA's own digital supply chain, and analog enable alone will
@@ -136,8 +136,8 @@ state compatible.
 
 R201A-F are shown as 52.3k, which would select 1 MHz operation with a 0.9-1.2 MHz
 external sync range. These instance values need rechecking in the corrected
-export. The current timing divider starts near 2 MHz. A BICEP sync-frequency
-policy must cover all fitted regulator types and retain the row-sequence
+export. The legacy timing divider starts near 2 MHz. The BICEP frequency
+policy below covers the shown regulator types and retains the row-sequence
 `pwrSync` contract. TPS62913 EN/SYNC behavior and S-CONF values are specified in
 [TI TPS6291x, sections 7.3.1-7.3.2](https://www.ti.com/lit/ds/symlink/tps62913.pdf).
 
@@ -148,6 +148,33 @@ shown in FPGA. This is a revision-dependent frequency choice. FPGA-JUN p10 also
 uses rail-good chaining for digital enables and omits the later R258/R259
 `DIG_PWR_EN` selection, so its complete startup sequence must not be substituted
 for the October circuit. Mode values: [TI TPS6291x, Table 7-1](https://www.ti.com/lit/ds/symlink/tps62913.pdf).
+
+### BICEP OSC frequency decision
+
+The October FPGA export pp13–18 shows R201A–F=52.3k. TPS62913 Table 7-1
+specifies 1 MHz internal switching and 0.9–1.2 MHz external synchronization
+for that S-CONF value. HIGH selects internal switching; LOW for at least 10 µs
+shuts the regulator down. See [TI TPS6291x, sections 7.3.1–7.3.3](https://www.ti.com/lit/ds/symlink/tps62913.pdf).
+
+FPGA p23 shows LTM8003 RT resistor R240=40.2k, corresponding to 1 MHz in
+Table 2. Its synchronization range is 200 kHz–3 MHz, but the RT setting must
+not exceed the lowest applied synchronization frequency. It requires 20–80%
+duty cycle. HIGH selects spread-spectrum switching; LOW selects Burst Mode,
+not shutdown. See [ADI LTM8003, Table 2 and Synchronization](https://www.analog.com/media/en/technical-documentation/data-sheets/ltm8003.pdf).
+
+The common nominal band is therefore **1.0–1.2 MHz**. At TimingTx's fixed
+125 MHz word clock, `f = 125e6 / (2 * D)` gives integer half-period dividers
+**53–62**, or 1.179245–1.008065 MHz at 50% duty. The BICEP default **D=57**
+gives **1.096491 MHz**, with 456 ns half-cycles. This choice uses the timing
+clock, not the configurable AXI clock frequency. The legacy divider is unchanged.
+
+The `bicep-support` implementation accepts HIGH/OSC and rejects LOW/reserved
+modes. It applies mode changes at half-period boundaries and permits divider
+changes/resets only after all outputs return HIGH. This retains the sequence
+synchronization contract while avoiding truncated low pulses during ordinary
+reconfiguration. Clock-manager reset returns the outputs HIGH asynchronously.
+These settings target October's shown values, not June's 27.4k/2.2 MHz variant;
+component population and physical waveform acceptance remain hardware checks.
 
 ## BCP-02 Regulator export correction and enable-strapping review
 

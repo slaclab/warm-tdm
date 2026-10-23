@@ -19,7 +19,7 @@ loadRuckusTcl $::env(TOP_DIR)/submodules/surf
 loadRuckusTcl $::env(TOP_DIR)/common/warm_tdm
 
 # Load target's source code and constraints
-loadSource -lib warm_tdm -sim_only -dir $::env(PROJ_DIR)/tb
+loadSource -lib warm_tdm -sim_only -dir $::env(PROJ_DIR)/tb -fileType "VHDL 2008"
 
 # Set the top level synth_1 and sim_1
 set_property top {ColumnFpgaBoard}       [get_filesets {sources_1}]

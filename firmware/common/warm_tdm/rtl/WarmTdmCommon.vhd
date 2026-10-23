@@ -35,11 +35,12 @@ entity WarmTdmCommon is
 
    generic (
       TPD_G                : time                     := 1 ns;
+      BICEP_G              : boolean                  := false;
       SIMULATION_G         : boolean                  := false;
       BUILD_INFO_G         : BuildInfoType;
       AXIL_BASE_ADDR_G     : slv(31 downto 0)         := (others => '0');
-      LOC_XADC_AUX_CHANS_G : IntegerArray(5 downto 0) := (9, 10, 1, 11, 0, 3);
-      FE_XADC_AUX_CHANS_G  : IntegerArray(1 downto 0) := (2, 8);
+      LOC_XADC_AUX_CHANS_G : IntegerArray(5 downto 0) := localXadcChannels(BICEP_G);
+      FE_XADC_AUX_CHANS_G  : IntegerArray(1 downto 0) := frontEndXadcChannels(BICEP_G);
       AXIL_CLK_FREQ_G      : real                     := 125.0E6);
 
    port (
@@ -68,12 +69,15 @@ entity WarmTdmCommon is
       sfpScl : inout slv(1 downto 0);
       sfpSda : inout slv(1 downto 0);
 
+      -- Raw carrier rail-good inputs; synchronized by WarmTdmConfig.
+      railGood : in slv(10 downto 0) := (others => '0');
+
       -- PGP ring address (status input, aggregated into the config bus)
       boardId : in slv(2 downto 0) := "000";
       -- Aggregated config/identity bus for the datapath (boardId/groupId/
       -- adcFilterEn). The pin-facing config fields are also broken out to the
       -- individual pin ports below for the board top.
-      config  : out WarmTdmConfigType := WARM_TDM_CONFIG_INIT_C;
+      config  : out WarmTdmConfigType := warmTdmConfigInit(BICEP_G);
 
       -- Enable LEDs
       ledEn : out sl;
@@ -92,7 +96,7 @@ entity WarmTdmCommon is
       feThermistorN    : in slv(1 downto 0);
 
       -- Amplifier power down
-      ampPdB : out slv(7 downto 0) := (others => '1'));
+      ampPdB : out slv(7 downto 0) := (others => ite(BICEP_G, '0', '1')));
 
 
 end entity WarmTdmCommon;
@@ -227,6 +231,7 @@ begin
    -------------------------------------------------------------------------------------------------
    U_WarmTdmConfig_1 : entity warm_tdm.WarmTdmConfig
       generic map (
+         BICEP_G         => BICEP_G,
          TPD_G           => TPD_G,
          SIMULATION_G    => SIMULATION_G,
          AXIL_CLK_FREQ_G => AXIL_CLK_FREQ_G)
@@ -239,6 +244,7 @@ begin
          axilReadSlave     => locAxilReadSlaves(AXIL_CONFIG_C),    -- [out]
          timingRxClkLocked => timingRxClkLocked,                   -- [in]
          tempAlertL        => tempAlertL,                          -- [in]
+         railGood          => railGood,
          boardId           => boardId,                             -- [in]
          config            => config);                             -- [out]
 
@@ -252,16 +258,17 @@ begin
    -------------------------------------------------------------------------------------------------
    -- XADC
    -------------------------------------------------------------------------------------------------
---    LOC_AUX_LOOP : for i in LOC_XADC_AUX_CHANS_G'range generate
---       locAuxP(LOC_XADC_AUX_CHANS_G(i)) <= localThermistorP(i);
---       locAuxN(LOC_XADC_AUX_CHANS_G(i)) <= localThermistorN(i);
---    end generate LOC_AUX_LOOP;
-
---    FE_AUX_LOOP : for i in FE_XADC_AUX_CHANS_G'range generate
---       locAuxP(FE_XADC_AUX_CHANS_G(i)) <= feThermistorP(i);
---       locAuxN(FE_XADC_AUX_CHANS_G(i)) <= feThermistorN(i);
---    end generate FE_AUX_LOOP;
-
+   U_XadcWiring : entity warm_tdm.WarmTdmXadcWiring
+      generic map (
+         LOC_XADC_AUX_CHANS_G => LOC_XADC_AUX_CHANS_G,
+         FE_XADC_AUX_CHANS_G  => FE_XADC_AUX_CHANS_G)
+      port map (
+         localThermistorP => localThermistorP,            -- [in]
+         localThermistorN => localThermistorN,            -- [in]
+         feThermistorP    => feThermistorP,               -- [in]
+         feThermistorN    => feThermistorN,               -- [in]
+         vAuxP            => locAuxP,                     -- [out]
+         vAuxN            => locAuxN);                    -- [out]
 
    U_XadcSimpleCore_1 : entity surf.XadcSimpleCore
       generic map (
@@ -302,26 +309,8 @@ begin
          axilWriteSlave      => locAxilWriteSlaves(AXIL_XADC_C),   -- [out]
          xadcClk             => axilClk,                           -- [in]
          xadcRst             => axilClk,                           -- [in]
-         vAuxP(0)            => localThermistorP(4),               -- [in]
-         vAuxP(1)            => localThermistorP(2),
-         vAuxP(2)            => feThermistorP(0),
-         vAuxP(3)            => localThermistorP(5),
-         vAuxP(7 downto 4)   => "0000",
-         vAuxP(8)            => feThermistorP(1),
-         vAuxP(9)            => localThermistorP(0),
-         vAuxP(10)           => localThermistorP(1),
-         vAuxP(11)           => localThermistorP(3),
-         vAuxP(15 downto 12) => "0000",
-         vAuxN(0)            => localThermistorN(4),               -- [in]
-         vAuxN(1)            => localThermistorN(2),
-         vAuxN(2)            => feThermistorN(0),
-         vAuxN(3)            => localThermistorN(5),
-         vAuxN(7 downto 4)   => "0000",
-         vAuxN(8)            => feThermistorN(1),
-         vAuxN(9)            => localThermistorN(0),
-         vAuxN(10)           => localThermistorN(1),
-         vAuxN(11)           => localThermistorN(3),
-         vAuxN(15 downto 12) => "0000",
+         vAuxP               => locAuxP,
+         vAuxN               => locAuxN,
          alm                 => open,                              -- [out]
          ot                  => open);                             -- [out]
 

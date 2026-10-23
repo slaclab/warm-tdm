@@ -36,6 +36,7 @@ entity Timing is
 
    generic (
       TPD_G             : time                  := 1 ns;
+      BICEP_G           : boolean               := false;
       SIMULATION_G      : boolean               := false;
       RING_ADDR_0_G     : boolean               := false;
       AXIL_CLK_FREQ_G   : real                  := 156.26E6;
@@ -73,8 +74,8 @@ entity Timing is
       timingTxClkN  : out sl;
       timingTxDataP : out sl;
       timingTxDataN : out sl;
-      pwrSyncA      : out sl := '0';
-      pwrSyncB      : out sl := '0';
+      pwrSyncA      : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncB      : out sl := ite(BICEP_G, '1', '0');
       pwrSyncC      : out sl := '1';
 
       -- XBAR select
@@ -223,6 +224,7 @@ begin
 
    U_TimingTx_1 : entity warm_tdm.TimingTx
       generic map (
+         BICEP_G          => BICEP_G,
          TPD_G            => TPD_G,
          SIMULATION_G     => SIMULATION_G,
          RING_ADDR_0_G    => RING_ADDR_0_G,

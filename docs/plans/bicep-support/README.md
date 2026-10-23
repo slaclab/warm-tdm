@@ -4,9 +4,45 @@
 
 Implement BICEP carrier support shared by new row and column firmware targets,
 with the low-level Python support needed to configure and verify them. Work is
-on `bicep-support`, branched from `channelization`. This is the implementation
-plan; no BICEP RTL, targets, drivers or hardware acceptance have been completed.
+on `bicep-support`, branched from `channelization`. The shared carrier foundation
+is implemented locally: opt-in reset/power policy, synchronized rail status and
+carrier identity, effective XADC routing, and low-level Python register profiles.
+The implemented interfaces and limits are in the
+[firmware guide](../../../firmware/FIRMWARE_GUIDE.md#bicep-carrier-support-foundation).
+Existing board tops retain the default legacy profile. No BICEP target, pinout,
+complete board device tree, Vivado image or hardware acceptance is complete.
 No owning issue has been created.
+
+The first increment establishes the shared controls before adding pin-facing
+tops. `WarmTdmPowerSync` supports HIGH/OSC with HIGH initial/reset values and
+boundary-aligned transitions. Both profiles assert output reset asynchronously;
+legacy retains A/B LOW and C HIGH reset levels. `TimingTx` rejects LOW/reserved modes and allows
+divider writes only at idle, within 53–62 (default 57). This follows the October
+schematic's common 1.0–1.2 MHz synchronization band; the
+[derivation](../../reference/bicep-schematic-intake.md#bicep-osc-frequency-decision)
+also records the June population difference. The analog request
+resets off and amplifier enables remain low. This does not yet implement rail-
+qualified DAC startup, timeout/recovery or amplifier release. Raw rail status is
+not initialization readiness. Analog enable retains the existing sticky behavior
+through timing-lock loss until explicitly cleared or reset.
+
+Focused GHDL/cocotb coverage checks both profiles' reset/configuration, all power
+mode combinations, stopped power clocks, individual rail inputs and independent
+thermistor P/N routing, with invalid-map rejection. GHDL analysis checks changed
+integration architectures and existing row/column tops against real child entity
+declarations. Python tests check the opt-in register trees and legacy command
+availability. A separate actual-`TimingTx` register/waveform regression checks
+AXI rejection, divider endpoints, uninterrupted low pulses, shared phase and
+sequence progress. Clock/CDC/RAM/PHY fixtures limit that test's scope.
+These are not vendor simulation, full source elaboration, synthesis,
+clock-routing or bench evidence; see the
+[regression entry point](../../../tests/warm_tdm/board_support/test_board_support.py).
+
+**Next:** complete the checked physical pin table and add the three proposed tops
+and thin target configurations, propagating `BICEP_G` and all 11 rail-good inputs.
+Then implement and validate the native-P/N timing-clock compensation and complete
+the rail-qualified DAC initialization path before any hardware loading. All seven
+phase exits below remain open; the shared foundation covers only part of them.
 
 Evidence: [schematic analysis](../../reference/bicep-schematic-intake.md),
 [target conventions](../../../firmware/targets/README.md),
@@ -102,12 +138,14 @@ Add a BICEP-specific power policy through `TimingTx` and `WarmTdmConfig`:
   bounded timeout/fault indication. Hardware bootstrap before configuration
   and thermal shutdown remain hardware responsibilities.
 - Retain the timing protocol's sequence-boundary `pwrSync` wait/release semantics.
-  Select the divider from confirmed S-CONF values; June and October differ.
+  The implemented October profile uses dividers 53–62, default 57; verify fitted
+  S-CONF/RT values before loading it. June and October differ.
 
 **Exit:** focused simulation covers cold/warm reset, delayed/missing rail-good,
 analog off/on, missing timing clock, timing-lock loss/recovery and control writes.
 Digital power remains enabled, outputs remain inactive until initialized, and
-legacy reset/power behavior passes unchanged. Resolve BCP-01/02 population
+legacy power behavior passes with the deliberate change to asynchronous output
+reset assertion. Resolve BCP-01/02 population
 questions before hardware loading.
 
 ### 3. Compensate timing RX polarity and validate clocks
@@ -212,11 +250,3 @@ Update permanent interface/target/timing documentation with implemented behavior
 When work tracking is created, keep unfinished acceptance on the owning issue
 and revision-specific results on issue/PR records; this plan is not evidence
 that any acceptance check has passed.
-
-## Immediate next step
-
-Start with the complete pin/interface table and target/top skeletons, then the
-power/reset and timing-polarity changes with focused benches. These can progress
-while awaiting a current variant-correct export. Final population-dependent
-settings, hardware loading and calibrated analog control remain dependent on
-that evidence. Initial profile choices above remain proposals for review.

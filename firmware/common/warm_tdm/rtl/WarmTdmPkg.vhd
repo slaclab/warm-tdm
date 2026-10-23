@@ -30,6 +30,32 @@ library warm_tdm;
 
 package WarmTdmPkg is
 
+   -- Physical thermistor port index -> XADC VAUX channel. Named associations
+   -- avoid reversing the physical order in descending VHDL arrays.
+   constant LEGACY_LOC_XADC_C : IntegerArray(5 downto 0) := (
+      0 => 9,
+      1 => 10,
+      2 => 1,
+      3 => 11,
+      4 => 0,
+      5 => 3);
+   constant LEGACY_FE_XADC_C : IntegerArray(1 downto 0) := (
+      0 => 2,
+      1 => 8);
+   constant BICEP_LOC_XADC_C : IntegerArray(5 downto 0) := (
+      0 => 0,
+      1 => 8,
+      2 => 1,
+      3 => 9,
+      4 => 2,
+      5 => 10);
+   constant BICEP_FE_XADC_C : IntegerArray(1 downto 0) := (
+      0 => 3,
+      1 => 11);
+
+   function localXadcChannels(bicep : boolean) return IntegerArray;
+   function frontEndXadcChannels(bicep : boolean) return IntegerArray;
+
    constant AXIL_CLK_FREQ_C : real := 125.0E6;
 
    constant APP_BASE_ADDR_C : slv(31 downto 0) := X"C0000000";
@@ -70,6 +96,8 @@ package WarmTdmPkg is
       anaPwrEn    => '1',
       ampPdB      => (others => '1'),
       asicReset   => '1');
+
+   function warmTdmConfigInit(bicep : boolean) return WarmTdmConfigType;
 
    --constant SQ1FB_DATA_AXIS_CONFIG_C : AxiStreamConfigType := ssiAxiStreamConfig(dataBytes => 2, tDestBits => 8);
 
@@ -122,3 +150,31 @@ package WarmTdmPkg is
       daqReadoutStart => '0');
 
 end package;
+
+package body WarmTdmPkg is
+   function localXadcChannels(bicep : boolean) return IntegerArray is
+   begin
+      if bicep then
+         return BICEP_LOC_XADC_C;
+      end if;
+      return LEGACY_LOC_XADC_C;
+   end function;
+
+   function frontEndXadcChannels(bicep : boolean) return IntegerArray is
+   begin
+      if bicep then
+         return BICEP_FE_XADC_C;
+      end if;
+      return LEGACY_FE_XADC_C;
+   end function;
+
+   function warmTdmConfigInit(bicep : boolean) return WarmTdmConfigType is
+      variable ret : WarmTdmConfigType := WARM_TDM_CONFIG_INIT_C;
+   begin
+      if bicep then
+         ret.anaPwrEn := '0';
+         ret.ampPdB := (others => '0');
+      end if;
+      return ret;
+   end function;
+end package body WarmTdmPkg;

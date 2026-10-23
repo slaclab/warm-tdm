@@ -1,0 +1,175 @@
+#-----------------------------------------------------------------------------
+# This file is part of Warm TDM. It is subject to the license terms in the
+# LICENSE.txt file found in the top-level directory of this distribution and at:
+#    https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
+# No part of Warm TDM, including this file, may be copied, modified, propagated,
+# or distributed except according to the terms contained in LICENSE.txt.
+#-----------------------------------------------------------------------------
+"""Behavior checks for actual RTL, excluding FPGA primitives and analog circuits."""
+import itertools
+import os
+
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import RisingEdge, Timer, with_timeout
+from cocotbext.axi import AxiLiteBus, AxiLiteMaster, AxiResp
+
+BICEP = os.environ["BICEP"] == "1"
+
+
+async def settle(dut, count=8):
+    for _ in range(count):
+        await RisingEdge(dut.clk)
+    await Timer(2, unit="ns")
+
+
+async def setup(dut):
+    for name in ("rst", "locked", "railgood", "boardid", "cfgA", "cfgB", "cfgC",
+                 "pulse", "thermp", "thermn", "powerclk"):
+        getattr(dut, name.lower()).value = 0
+    master = AxiLiteMaster(AxiLiteBus.from_prefix(dut, "s_axi"), dut.clk,
+                           dut.rst, reset_active_level=True)
+    cocotb.start_soon(Clock(dut.clk, 8, unit="ns").start())
+    dut.rst.value = 1
+    await settle(dut)
+    dut.rst.value = 0
+    await settle(dut)
+    return master
+
+
+async def read(master, addr):
+    result = await with_timeout(master.read(addr, 4), 2, "us")
+    assert result.resp == AxiResp.OKAY
+    return int.from_bytes(result.data, "little")
+
+
+async def write(master, addr, value, response=AxiResp.OKAY):
+    result = await with_timeout(master.write(addr, value.to_bytes(4, "little")), 2, "us")
+    assert result.resp == response
+
+
+@cocotb.test()
+async def config_reset_status_and_compatibility(dut):
+    master = await setup(dut)
+    assert await read(master, 0x00) == (0 if BICEP else 1)
+    assert int(dut.anapwren.value) == 0
+    assert int(dut.amppdb.value) == (0 if BICEP else 255)
+    assert await read(master, 0x30) == int(BICEP)
+    assert await read(master, 0x34) == (3 if BICEP else 0)
+    assert await read(master, 0x38) == 0
+
+    # Carrier identity never replaces the independent PGP ring address.
+    dut.boardid.value = 5
+    await settle(dut)
+    assert await read(master, 0x2C) == 5
+    for addr, expected in ((0x30, int(BICEP)), (0x34, 3 if BICEP else 0)):
+        await write(master, addr, 0xFFFFFFFF, AxiResp.DECERR)
+        assert await read(master, addr) == expected
+    await write(master, 0x28, 0xA7)
+    await write(master, 0x24, 0x59)
+    assert int(dut.groupid.value) == 0xA7
+    assert int(dut.filteren.value) == 0x59
+
+    # Each asynchronous rail input is visible separately, including falling bits.
+    for raw in [1 << i for i in range(11)] + [0x7FF, 0x555, 0]:
+        await Timer(3, unit="ns")
+        dut.railgood.value = raw
+        await settle(dut)
+        assert await read(master, 0x38) == (raw if BICEP else 0)
+        assert int(dut.anapwren.value) == 0
+
+    # Legacy auto-enable after lock; BICEP still requires an explicit request.
+    dut.locked.value = 1
+    await settle(dut)
+    assert await read(master, 0) == (0 if BICEP else 3)
+    await write(master, 0, 0)
+    await settle(dut)
+    assert await read(master, 0) == 0
+    dut.locked.value = 0
+    await settle(dut)
+    await write(master, 0, 1)
+    await settle(dut)
+    assert await read(master, 0) == 1  # requested, not enabled
+    dut.locked.value = 1
+    await settle(dut)
+    assert await read(master, 0) == 3
+    # Status still means the enable output; it is not measured rail readiness.
+    assert await read(master, 0x38) == 0
+    dut.locked.value = 0
+    await settle(dut)
+    assert await read(master, 0) == 3  # existing sticky-enable behavior retained
+    await write(master, 0, 0)
+    await settle(dut)
+    assert await read(master, 0) == 0
+    assert int(dut.amppdb.value) == (0 if BICEP else 255)
+
+    # Warm reset with lock and all raw PG inputs high must clear BICEP request.
+    dut.locked.value = 1
+    dut.railgood.value = 0x7FF
+    dut.rst.value = 1
+    await settle(dut)
+    assert int(dut.anapwren.value) == 0
+    dut.rst.value = 0
+    await settle(dut)
+    assert await read(master, 0) == (0 if BICEP else 3)
+    assert await read(master, 0x28) == 0
+    assert await read(master, 0x24) == 0
+
+
+@cocotb.test()
+async def power_modes_reset_and_stopped_clock(dut):
+    await setup(dut)
+    # Both profiles must reach their reset levels without a power-clock edge.
+    assert int(dut.powerout.value) == (7 if BICEP else 4)
+    levels = [1, 1, 1] if BICEP else [0, 0, 1]
+    phase = 1
+    for modes in itertools.product(range(4), repeat=3):
+        dut.cfga.value, dut.cfgb.value, dut.cfgc.value = modes
+        for reset, pulse in ((0, 0), (0, 1), (0, 1), (1, 1), (0, 0)):
+            dut.rst.value = reset
+            dut.pulse.value = pulse
+            await Timer(3, unit="ns")
+            if reset:
+                assert int(dut.powerout.value) == (7 if BICEP else 4)  # no clock edge required
+            dut.powerclk.value = 1
+            await Timer(3, unit="ns")
+            if BICEP:
+                if pulse:
+                    phase ^= 1
+                    levels = [phase if mode == 2 else 1 for mode in modes]
+                if reset:
+                    phase = 1
+                    levels = [1, 1, 1]
+            else:
+                for i, mode in enumerate(modes):
+                    if mode == 0: levels[i] = 0
+                    if mode == 1: levels[i] = int(i != 0)
+                    if mode == 2 and pulse: levels[i] ^= 1
+                if reset: levels = [0, 0, 1]
+            expected = sum(bit << i for i, bit in enumerate(levels))
+            assert int(dut.powerout.value) == expected, (modes, reset, pulse)
+            dut.powerclk.value = 0
+            await Timer(3, unit="ns")
+    dut.rst.value = 1
+    await Timer(100, unit="ns")
+    assert int(dut.powerout.value) == (7 if BICEP else 4)
+
+
+@cocotb.test()
+async def thermistor_pad_mapping(dut):
+    await setup(dut)
+    # Independently transcribed physical pad order, not imported RTL constants.
+    channels = [0, 8, 1, 9, 2, 10, 3, 11] if BICEP else [9, 10, 1, 11, 0, 3, 2, 8]
+    for side in ("p", "n"):
+        for i, channel in enumerate(channels):
+            dut.thermp.value = 0
+            dut.thermn.value = 0
+            getattr(dut, "therm" + side).value = 1 << i
+            await Timer(1, unit="ns")
+            assert int(getattr(dut, "aux" + side).value) == 1 << channel
+            assert int(getattr(dut, "aux" + ("n" if side == "p" else "p")).value) == 0
+    dut.thermp.value = 255
+    dut.thermn.value = 255
+    await Timer(1, unit="ns")
+    assert int(dut.auxp.value) == sum(1 << i for i in channels)
+    assert int(dut.auxn.value) == sum(1 << i for i in channels)

@@ -56,6 +56,28 @@ uses test-only finite binary32 models. Their oracle uses independent exact
 arithmetic. Do not select VCS through `WARM_TDM_SIM` to turn this into a
 generated-IP test: use the native target below.
 
+The carrier foundation regression checks both legacy and BICEP profiles:
+
+```bash
+.venv/bin/python -m pytest tests/warm_tdm/board_support software/tests/test_bicep_register_profiles.py -q
+```
+
+It covers reset/analog requests, independent carrier and ring identity, raw
+rail-good status, every regulator-output mode combination, reset/stopped power
+clocks, physical thermistor P/N routing, and invalid mapping rejection. It also
+analyzes changed integration RTL and existing row/column tops against actual
+child entity declarations. The Python checks use fake PyRogue nodes to check
+schema compatibility; they do not exercise Rogue transport. The RTL fixture
+contains no vendor models, so these passes do not validate XADC conversions,
+PLL/polarity correction, regulator circuits, full target elaboration or bitfiles.
+
+The companion `test_timing_power.py` drives the actual TimingTx AXI register bank
+and checks HIGH/OSC modes, atomic SLVERR rejection, all BICEP divider values,
+shared phase, pulse widths, boundary transitions, reset and sequence progress.
+It uses the production AXI crossbar and encoder, with ideal clock/reset wiring,
+a same-clock AXI transport, zero-output row RAM and a stubbed serializer. It
+does not validate PLL behavior, CDC, row RAM contents or the serial timing PHY.
+
 The [ring RX buffer characterization](warm_tdm/pgp_ring/test_rx_buffer.py) runs
 directly from the checked-out SURF sources with GHDL:
 

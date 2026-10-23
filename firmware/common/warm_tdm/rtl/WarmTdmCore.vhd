@@ -35,19 +35,22 @@ use warm_tdm.TimingPkg.all;
 entity WarmTdmCore is
 
    generic (
-      TPD_G                    : time             := 1 ns;
-      SIMULATION_G             : boolean          := false;
-      SIMULATE_PGP_G           : boolean          := true;
-      SIM_PGP_PORT_NUM_G       : integer          := 7000;
-      SIM_ETH_SRP_PORT_NUM_G   : integer          := 8000;
-      SIM_ETH_DATA_PORT_NUM_G  : integer          := 9000;
-      BUILD_INFO_G             : BuildInfoType;
-      RING_ADDR_0_G            : boolean          := false;
-      ETH_10G_G                : boolean          := false;
-      RSSI_WINDOW_ADDR_SIZE_G  : positive         := 3;
-      DHCP_G                   : boolean          := false;
-      IP_ADDR_G                : slv(31 downto 0) := x"0B03A8C0";  -- 192.168.3.11
-      MAC_ADDR_G               : slv(47 downto 0) := x"0B_00_16_56_00_08");
+      TPD_G                   : time                     := 1 ns;
+      BICEP_G                 : boolean                  := false;
+      LOC_XADC_AUX_CHANS_G    : IntegerArray(5 downto 0) := localXadcChannels(BICEP_G);
+      FE_XADC_AUX_CHANS_G     : IntegerArray(1 downto 0) := frontEndXadcChannels(BICEP_G);
+      SIMULATION_G            : boolean                  := false;
+      SIMULATE_PGP_G          : boolean                  := true;
+      SIM_PGP_PORT_NUM_G      : integer                  := 7000;
+      SIM_ETH_SRP_PORT_NUM_G  : integer                  := 8000;
+      SIM_ETH_DATA_PORT_NUM_G : integer                  := 9000;
+      BUILD_INFO_G            : BuildInfoType;
+      RING_ADDR_0_G           : boolean                  := false;
+      ETH_10G_G               : boolean                  := false;
+      RSSI_WINDOW_ADDR_SIZE_G : positive                 := 3;
+      DHCP_G                  : boolean                  := false;
+      IP_ADDR_G               : slv(31 downto 0)         := x"0B03A8C0";  -- 192.168.3.11
+      MAC_ADDR_G              : slv(47 downto 0)         := x"0B_00_16_56_00_08");
    port (
       ----------------
       -- IO Interfaces
@@ -108,12 +111,16 @@ entity WarmTdmCore is
       sfpScl : inout slv(1 downto 0);
       sfpSda : inout slv(1 downto 0);
 
+      -- Bits 0..10: 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA, 3.3VA,
+      --             2.0VA, 1.8VA, 5.3VA, -5.3VA, -3.3VA.
+      railGood : in slv(10 downto 0) := (others => '0');
+
       -- Analog Power
       anaPwrEn : out sl := '0';
 
       -- VR Synchronization
-      pwrSyncA : out sl := '0';
-      pwrSyncB : out sl := '0';
+      pwrSyncA : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncB : out sl := ite(BICEP_G, '1', '0');
       pwrSyncC : out sl := '1';
 
       -- XADC
@@ -125,12 +132,12 @@ entity WarmTdmCore is
       asicResetB : out sl;
 
       -- Amplifier power down
-      ampPdB : out slv(7 downto 0) := (others => '1');
+      ampPdB : out slv(7 downto 0) := (others => ite(BICEP_G, '0', '1'));
 
       -- Aggregated config/identity bus for the data path (boardId/groupId/
       -- adcFilterEn). Pin-facing config (ledEn/anaPwrEn/asicResetB/ampPdB) is
       -- still surfaced on the individual pin ports above/below.
-      config : out WarmTdmConfigType := WARM_TDM_CONFIG_INIT_C;
+      config : out WarmTdmConfigType := warmTdmConfigInit(BICEP_G);
 
       -- Status LEDs
       leds           : out slv(7 downto 0) := "00000000";
@@ -339,6 +346,7 @@ begin
    -------------------------------------------------------------------------------------------------
    U_Timing_1 : entity warm_tdm.Timing
       generic map (
+         BICEP_G          => BICEP_G,
          TPD_G             => TPD_G,
          SIMULATION_G      => SIMULATION_G,
          RING_ADDR_0_G     => RING_ADDR_0_G,
@@ -436,12 +444,13 @@ begin
    -------------------------------------------------------------------------------------------------
    U_WarmTdmCommon_1 : entity warm_tdm.WarmTdmCommon
       generic map (
+         BICEP_G          => BICEP_G,
          TPD_G            => TPD_G,
          SIMULATION_G     => SIMULATION_G,
          BUILD_INFO_G     => BUILD_INFO_G,
          AXIL_BASE_ADDR_G => AXIL_XBAR_CFG_C(AXIL_COMMON_C).baseAddr,
---          LOC_XADC_AUX_CHANS_G => LOC_XADC_AUX_CHANS_G,
---          FE_XADC_AUX_CHANS_G  => FE_XADC_AUX_CHANS_G,
+         LOC_XADC_AUX_CHANS_G => LOC_XADC_AUX_CHANS_G,
+         FE_XADC_AUX_CHANS_G  => FE_XADC_AUX_CHANS_G,
          AXIL_CLK_FREQ_G  => AXIL_CLK_FREQ_C)
       port map (
          axilClk           => locAxilClk,                          -- [in]
@@ -469,6 +478,7 @@ begin
          feThermistorP     => feThermistorP,                       -- [in]
          feThermistorN     => feThermistorN,                       -- [in]
          ampPdB            => ampPdB,                              -- [out]
+         railGood          => railGood,
          boardId           => boardId,                             -- [in]
          config            => config);                             -- [out]
 

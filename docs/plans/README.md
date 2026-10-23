@@ -22,7 +22,7 @@ remain distinct.
 
 | Workstream | Current handoff | Owner or boundary |
 |---|---|---|
-| BICEP carrier and row/column front ends | [BICEP support](bicep-support/README.md) | Firmware implementation plan on `bicep-support`; target profiles proposed, acceptance owner not yet assigned |
+| BICEP carrier and row/column front ends | [BICEP support](bicep-support/README.md) | Shared carrier foundation on `bicep-support`; targets and acceptance pending, owner not yet assigned |
 | Software entry points and measurement notebooks | [Software workflows](software-workflows/README.md) | Local implementation; issue owner not assigned |
 | Frame identity and file-channel integration | [Channelization](channelization/PLAN.md) | [#82](https://github.com/slaclab/warm-tdm/issues/82) |
 | Resource settings, legacy removal and build coverage | [Resource integration](resource-integration/README.md) | [#70](https://github.com/slaclab/warm-tdm/issues/70); capacity discovery is [#73](https://github.com/slaclab/warm-tdm/issues/73) |

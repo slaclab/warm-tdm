@@ -31,6 +31,7 @@ entity WarmTdmConfig is
 
    generic (
       TPD_G           : time    := 1 ns;
+      BICEP_G         : boolean := false;
       SIMULATION_G    : boolean := false;
       AXIL_CLK_FREQ_G : real    := 125.0e6);
    port (
@@ -44,6 +45,9 @@ entity WarmTdmConfig is
       -- Status inputs
       timingRxClkLocked : in sl;
       tempAlertL        : in sl;
+      -- Raw carrier rail-good inputs; synchronized by WarmTdmConfig.
+      railGood : in slv(10 downto 0) := (others => '0');
+
       -- PGP ring address (hardware-discovered, same axilClk domain), aggregated
       -- into the config bus as the frame-header boardId.
       boardId           : in slv(2 downto 0) := "000";
@@ -52,7 +56,7 @@ entity WarmTdmConfig is
       -- broken out to physical pins at the board top; identity/filter fields are
       -- consumed by DataPath. asicReset is a logic level (open-drain tristate is
       -- applied at the pad).
-      config      : out WarmTdmConfigType := WARM_TDM_CONFIG_INIT_C
+      config      : out WarmTdmConfigType := warmTdmConfigInit(BICEP_G)
 
       );
 
@@ -73,7 +77,7 @@ architecture rtl of WarmTdmConfig is
 
    constant REG_INIT_C : RegType := (
       anaPwrEn       => '0',
-      anaPwrEnAxi    => '1',
+      anaPwrEnAxi    => ite(BICEP_G, '0', '1'),
       asicReset      => '1',
       adcFilterEn    => (others => '0'),
       groupId        => (others => '0'),
@@ -85,8 +89,22 @@ architecture rtl of WarmTdmConfig is
    signal rin : RegType;
 
    signal timingRxClkLockedSync : sl;
+   signal railGoodSync : slv(10 downto 0);
+   constant CARRIER_TYPE_C : slv(7 downto 0) := toSlv(ite(BICEP_G, 1, 0), 8);
+   -- Bit 0: physical rail-good inputs; bit 1: guarded HIGH/OSC regulator SYNC.
+   constant CARRIER_CAPS_C : slv(31 downto 0) := toSlv(ite(BICEP_G, 3, 0), 32);
 
 begin
+
+   U_RailGoodSync : entity surf.SynchronizerVector
+      generic map (
+         TPD_G   => TPD_G,
+         WIDTH_G => 11)
+      port map (
+         clk     => axilClk,       -- [in]
+         rst     => axilRst,       -- [in]
+         dataIn  => railGood,      -- [in]
+         dataOut => railGoodSync); -- [out]
 
    U_Synchronizer_1 : entity surf.Synchronizer
       generic map (
@@ -113,7 +131,7 @@ begin
 --          rstOut => asicResetB);         -- [out]
 
 
-   comb : process (axilReadMaster, axilRst, axilWriteMaster, boardId, r, tempAlertL, timingRxClkLockedSync) is
+   comb : process (all) is
       variable v      : RegType;
       variable axilEp : AxiLiteEndpointType;
    begin
@@ -134,6 +152,14 @@ begin
       -- Read-only: the PGP ring address this board discovered (frame-header
       -- boardId). Software cannot otherwise see it.
       axiSlaveRegisterR(axilEp, X"2C", 0, boardId);
+
+      axiSlaveRegisterR(axilEp, X"30", 0, CARRIER_TYPE_C);
+      axiSlaveRegisterR(axilEp, X"34", 0, CARRIER_CAPS_C);
+      if BICEP_G then
+         axiSlaveRegisterR(axilEp, X"38", 0, railGoodSync);
+      else
+         axiSlaveRegisterR(axilEp, X"38", 0, toSlv(0, 11));
+      end if;
 
       axiSlaveDefault(axilEp, v.axilWriteSlave, v.axilReadSlave, AXI_RESP_DECERR_C);
 
@@ -163,7 +189,7 @@ begin
       config.adcFilterEn <= r.adcFilterEn;
       config.ledEn       <= r.ledEn;
       config.anaPwrEn    <= r.anaPwrEn;
-      config.ampPdB      <= (others => '1');  -- entity default preserved (never driven by regs)
+      config.ampPdB      <= (others => ite(BICEP_G, '0', '1')); -- BICEP held off pending DAC initialization
       config.asicReset   <= r.asicReset;
 
    end process;

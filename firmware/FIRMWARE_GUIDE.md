@@ -2,6 +2,21 @@
 
 Supplementary reference for AI agents working on warm-tdm firmware. For the project overview, see the root [`AGENTS.md`](../AGENTS.md).
 
+## VHDL Language Standard
+
+All project-owned Warm TDM VHDL, including board tops and simulation models/testbenches,
+uses **VHDL-2008**. Specify `-fileType "VHDL 2008"` on RUCKUS `loadSource`
+calls. The shared loader in `common/warm_tdm/ruckus.tcl` covers the RTL and models
+for all firmware targets; simulation-target loaders apply the same setting to
+their testbenches. GHDL compilation uses `--std=08` (its import loader does not
+apply Vivado file properties). Dependencies and generated IP retain their own
+language settings.
+
+Generic defaults may therefore reference earlier generics, as in
+`localXadcChannels(BICEP_G)`. Keep the referenced generic earlier in the list.
+When using an existing Vivado project, reload its sources or update the affected
+files' `FILE_TYPE` to `VHDL 2008` so the project reflects loader changes.
+
 ## Timing Protocol
 
 The timing system distributes synchronization across all boards via a dedicated SelectIO LVDS link (not MGT). The protocol is defined in `common/warm_tdm/rtl/TimingPkg.vhd`. For the full protocol specification — control character semantics, row-boundary sequencing, `pwrSync` hold/release behavior, and the `LocalTimingType` record contract — see [`common/TimingProtocol.md`](common/TimingProtocol.md).
@@ -102,6 +117,84 @@ Platform-split entities:
 - `TimingSerializer7s` / `TimingSerializerUsp` — Word-to-bit conversion
 - `PgpPhy7s` / `PgpPhyUsp` — PGP MGT wrapper
 - `EthPhy7s` / `EthPhyUsp` — Ethernet MGT wrapper
+
+### BICEP carrier support foundation
+
+The `bicep-support` branch adds an opt-in `BICEP_G` to `WarmTdmCore`, propagated
+through common configuration and timing. Its default is `false`; existing board
+tops retain the legacy profile. This foundation is not a complete BICEP target:
+pin-facing tops, RX clock polarity compensation, monitor transports, front-end
+integration and DAC initialization are still tracked in the
+[BICEP workstream](../docs/plans/bicep-support/README.md).
+
+`TimingTx` delegates its physical regulator outputs to `WarmTdmPowerSync`.
+BICEP supports HIGH and OSC, with HIGH initial/reset values on all three pins.
+Both profiles use asynchronous assertion at the power-output registers, with
+reset release synchronized by the clock manager. Legacy retains A/B LOW and C
+HIGH reset levels, now applied even with a stopped clock. Reset assertion may
+truncate an OSC pulse; a stopped clock without reset is not independently detected.
+HIGH selects internal switching for the TPS62913 groups and spread-spectrum
+switching for the LTM8003 group. Analog regulators remain behind `ANA_PWR_EN`.
+This does not establish pre-configuration bootstrap or fitted enable strapping.
+
+The October schematic's 52.3k TPS62913 S-CONF resistors and 40.2k LTM8003 RT
+resistor imply a common nominal 1.0–1.2 MHz synchronization band. The fixed
+125 MHz timing word clock therefore allows half-period dividers 53–62, with
+57 (1.096491 MHz) as the BICEP default. See the
+[derivation and revision boundary](../docs/reference/bicep-schematic-intake.md#bicep-osc-frequency-decision).
+June's 2.2 MHz population is a different profile and is not supported by these
+settings; fitted values still need checking before hardware loading.
+
+The [timing registers](common/TimingProtocol.md#power-sync-outputs) reject LOW,
+reserved modes and invalid divider writes with SLVERR. HIGH/OSC transitions
+occur at half-period boundaries and OSC channels share a phase. Divider writes,
+including counter resets, require all modes HIGH and `PwrSyncIdle=1`. The
+internal sequence-boundary synchronization retains its half-period rollover
+semantics, including when the physical outputs are HIGH.
+
+BICEP resets the analog-power *request* to zero and holds all `ampPdB` outputs low.
+An explicit analog request still uses the existing timing-lock enable condition.
+`AnaPwrStatus` continues to report the enable state, not measured power or DAC
+readiness. Enable remains latched through timing-lock loss until software clears
+it or AXI reset occurs. A rail-qualified initialization/reinitialization state
+machine, settling/timeout handling and amplifier release remain unfinished.
+No current BICEP image is qualified for hardware loading.
+
+The configuration window at core offset `0x7000` adds these read-only registers.
+Writes return DECERR. Existing register addresses and `BoardId` retain their
+meanings; carrier identity is a compiled profile, not a physical-board probe.
+
+| Relative offset | Field | Meaning |
+| --- | --- | --- |
+| `0x30` | CarrierType `[7:0]` | 0 legacy profile, 1 BICEP profile |
+| `0x34` | CarrierCapabilities `[31:0]` | Bit 0: rail-good inputs; bit 1: guarded HIGH/OSC regulator SYNC; remaining bits reserved zero |
+| `0x38` | RailGood `[10:0]` | Independently synchronized raw inputs; zero for legacy profile |
+
+RailGood bits 0 through 10 correspond to 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA,
+3.3VA, 2.0VA, 1.8VA, 5.3VA, -5.3VA and -3.3VA. Independent synchronization is
+appropriate for status levels; it is not an atomic snapshot or a readiness
+qualification. The board top must provide the physical signals in this order.
+
+`WarmTdmConfig(bicep=True)` exposes those new registers in Python; the default
+constructor omits them so existing firmware's `ReadAll` does not touch unsupported
+addresses. `TimingTx(bicep=True)` exposes HIGH/OSC modes, divider limits and
+`PwrSyncIdle`, and omits the legacy `AnaPowerOn/Off` commands. These are low-level opt-ins; the complete
+BICEP board tree, startup compatibility check and temperature/current-monitor
+profile are not yet implemented.
+
+XADC routing now uses `WarmTdmXadcWiring`, with the same mapping generics that
+select the sequencer channels. Defaults preserve the former hardcoded legacy
+pad wiring, using explicit physical-index associations in `WarmTdmPkg`:
+
+| Physical port index | Legacy VAUX | BICEP VAUX |
+| --- | --- | --- |
+| local 0, 1, 2, 3, 4, 5 | 9, 10, 1, 11, 0, 3 | 0, 8, 1, 9, 2, 10 |
+| front-end 0, 1 | 2, 8 | 3, 11 |
+
+Unused VAUX inputs are tied low. Duplicate/out-of-range assignments fail an RTL
+assertion. Core generics can explicitly override the defaults. This implements
+pin routing only; thermistor excitation and engineering-unit calibration still
+require confirmed component values.
 
 ## Constraint Organization
 
