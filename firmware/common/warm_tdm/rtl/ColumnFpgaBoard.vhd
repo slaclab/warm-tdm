@@ -3,7 +3,7 @@
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Platform   :
--- Standard   : VHDL'93/02
+-- Standard   : VHDL-2008
 -------------------------------------------------------------------------------
 -- Description: Top level of ColumnFpgaBoard
 -------------------------------------------------------------------------------
@@ -42,6 +42,7 @@ entity ColumnFpgaBoard is
 
    generic (
       TPD_G                   : time                 := 1 ns;
+      BICEP_G                 : boolean              := false;
       SIMULATION_G            : boolean              := false;
       SIMULATE_PGP_G          : boolean              := true;
       SIM_PGP_PORT_NUM_G      : integer              := 0;
@@ -58,6 +59,7 @@ entity ColumnFpgaBoard is
       USE_FLOAT_PID_G         : boolean              := true;
       GEN_PID_DEBUG_G         : boolean              := true;
       FAST_DAC_BRAM_G         : boolean              := false;
+      FE_DAC_CHIPS_G          : integer range 2 to 3 := 3;
       ROW_ADDR_BITS_G         : integer range 3 to 8 := 7);  -- 128 rows
    port (
       -- Clocks
@@ -115,6 +117,9 @@ entity ColumnFpgaBoard is
       locSda     : inout sl;
       tempAlertL : in    sl;
 
+      -- Zero-width for legacy top-level targets: no extra physical pads.
+      railGood : in slv(ite(BICEP_G, 11, 0)-1 downto 0) := (others => '0');
+
       -- Power Monitor I2C
       pwrScl : inout sl;
       pwrSda : inout sl;
@@ -124,11 +129,11 @@ entity ColumnFpgaBoard is
       sfpSda : inout slv(1 downto 0);
 
       -- Analog Power Enable
-      anaPwrEn : out sl := '1';
+      anaPwrEn : out sl := ite(BICEP_G, '0', '1');
 
       -- VR Synchronization
-      pwrSyncA : out sl := '0';
-      pwrSyncB : out sl := '0';
+      pwrSyncA : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncB : out sl := ite(BICEP_G, '1', '0');
       pwrSyncC : out sl := '1';
 
       -- LEMO IO
@@ -146,7 +151,7 @@ entity ColumnFpgaBoard is
       localThermistorP : in slv(5 downto 0);
       localThermistorN : in slv(5 downto 0);
 
-      ampPdB : out slv(7 downto 0) := (others => '1');
+      ampPdB : out slv(7 downto 0) := (others => ite(BICEP_G, '0', '1'));
 
       -- ADC Data - LVDS
       adcFClkP : in  slv(1 downto 0);
@@ -218,9 +223,9 @@ entity ColumnFpgaBoard is
       feDacMosi   : out sl;
       feDacMiso   : in  sl;
       feDacSclk   : out sl;
-      feDacSyncB  : out slv(2 downto 0);
-      feDacLdacB  : out slv(2 downto 0) := (others => '1');
-      feDacResetB : out slv(2 downto 0) := (others => '1');
+      feDacSyncB  : out slv(FE_DAC_CHIPS_G-1 downto 0);
+      feDacLdacB  : out slv(FE_DAC_CHIPS_G-1 downto 0) := (others => '1');
+      feDacResetB : out slv(FE_DAC_CHIPS_G-1 downto 0) := (others => '1');
 
       -- TES Delatch
       tesDelatch : out slv(7 downto 0) := (others => '0')
@@ -336,7 +341,17 @@ architecture rtl of ColumnFpgaBoard is
 
    constant INI_WRITE_REG_C : Slv32Array(1 downto 0) := (0 => X"00000000", 1 => X"FFFFFFFF");
 
+   signal carrierRailGood : slv(10 downto 0);
+
 begin
+
+   GEN_BICEP_RAILS : if BICEP_G generate
+      carrierRailGood <= railGood;
+   end generate GEN_BICEP_RAILS;
+
+   GEN_LEGACY_RAILS : if not BICEP_G generate
+      carrierRailGood <= (others => '0');
+   end generate GEN_LEGACY_RAILS;
 
    -------------------------------------------------------------------------------------------------
    -- Shared logic
@@ -345,6 +360,7 @@ begin
    U_WarmTdmCore_1 : entity warm_tdm.WarmTdmCore
       generic map (
          TPD_G                   => TPD_G,
+         BICEP_G                 => BICEP_G,
          SIMULATION_G            => SIMULATION_G,
          SIMULATE_PGP_G          => SIMULATE_PGP_G,
          SIM_PGP_PORT_NUM_G      => SIM_PGP_PORT_NUM_G,
@@ -387,6 +403,7 @@ begin
          bootMiso         => bootMiso,            -- [in]
          locScl           => locScl,              -- [inout]
          locSda           => locSda,              -- [inout]
+         railGood         => carrierRailGood,            -- [in]
          tempAlertL       => tempAlertL,          -- [in]
          pwrScl           => pwrScl,              -- [inout]
          pwrSda           => pwrSda,              -- [inout]
@@ -466,7 +483,7 @@ begin
          CPOL_G            => '0',
          CLK_PERIOD_G      => 1.0/AXIL_CLK_FREQ_C,              --6.4e-9,
          SPI_SCLK_PERIOD_G => ite(SIMULATION_G, 100.0e-9, 1.0E-6),
-         SPI_NUM_CHIPS_G   => 3)
+         SPI_NUM_CHIPS_G   => FE_DAC_CHIPS_G)
       port map (
          axiClk         => axilClk,                             -- [in]
          axiRst         => axilRst,                             -- [in]

@@ -78,6 +78,13 @@ It uses the production AXI crossbar and encoder, with ideal clock/reset wiring,
 a same-clock AXI transport, zero-output row RAM and a stubbed serializer. It
 does not validate PLL behavior, CDC, row RAM contents or the serial timing PHY.
 
+`test_bicep_targets.py` executes all three development target loaders with Vivado
+operations stubbed and checks complete port/pin coverage, duplicate assignments,
+bank-voltage I/O standards, native RX clock polarity and profile-specific ports
+against the October schematic transcription. The interface-analysis test also
+includes both BICEP wrappers. These checks do not replace Vivado package
+legality, full elaboration, clock DRC or electrical verification.
+
 The [ring RX buffer characterization](warm_tdm/pgp_ring/test_rx_buffer.py) runs
 directly from the checked-out SURF sources with GHDL:
 

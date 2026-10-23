@@ -1,0 +1,145 @@
+#-----------------------------------------------------------------------------
+# This file is part of Warm TDM. It is subject to the license terms in the
+# LICENSE.txt file found in the top-level directory of this distribution and at:
+#    https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
+# No part of Warm TDM, including this file, may be copied, modified, propagated,
+# or distributed except according to the terms contained in LICENSE.txt.
+#-----------------------------------------------------------------------------
+"""Check physical interface coverage and execute the development target loaders.
+
+The pin ledger is a transcription of the October schematic, not an FPGA package
+model. These checks catch missing/duplicate pins, wrong bank-voltage standards,
+role leakage and stale load paths; Vivado pin legality/timing remain separate.
+"""
+import csv
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from test_board_support import ROOT
+
+RTL = ROOT / 'firmware/common/warm_tdm/rtl'
+XDC = ROOT / 'firmware/common/warm_tdm/xdc'
+TARGETS = [
+    ('RowBicepBoard325', 'RowBicepBoard', 'row', 7),
+    ('ColumnBicepBoard325Int', 'ColumnBicepBoard', 'column', 7),
+    ('ColumnBicepBoard325Int1G', 'ColumnBicepBoard', 'coordinator', 7),
+]
+
+
+def port_bits(top):
+    text = re.sub(r'--[^\n]*', '', (RTL / f'{top}.vhd').read_text())
+    ports = text.split('   port (', 1)[1].split('end entity', 1)[0]
+    bits = set()
+    for name, direction, kind, upper in re.findall(
+            r'(\w+)\s*:\s*(inout|out|in)\s+(slv8Array|slv|sl)\b'
+            r'(?:\((\d+) downto 0\))?', ports):
+        if kind == 'sl':
+            bits.add(name)
+        elif kind == 'slv':
+            bits.update(f'{name}[{i}]' for i in range(int(upper) + 1))
+        else:
+            bits.update(f'{name}[{lane}][{ch}]'
+                        for lane in range(int(upper) + 1) for ch in range(8))
+    return bits
+
+
+@pytest.mark.parametrize('target,top,role,row_bits', TARGETS)
+def test_physical_pin_coverage(target, top, role, row_bits):
+    ledger = list(csv.DictReader((ROOT / 'docs/reference/bicep-fpga-pins.csv').open()))
+    expected = {r['port']: r for r in ledger
+                if r['roles'] in ('all', role) or (role == 'coordinator' and r['roles'] == 'column')}
+    constraints = (XDC / f'{top}.xdc').read_text()
+    if role == 'coordinator':
+        # Shared SFP LOCs are loaded only when Ethernet instantiates a GT.
+        sfp = (XDC / 'WarmTdmCoreSfp.xdc').read_text()
+        sfp = '\n'.join(line for line in sfp.splitlines() if not line.startswith('#'))
+        for pin, port in re.findall(r'set_property PACKAGE_PIN (\w+) \[get_ports \{(\w+)\}\]', sfp):
+            constraints += f'\nset_property -dict {{ PACKAGE_PIN {pin} }} [get_ports {{ {port} }}]'
+    matches = re.findall(r'set_property -dict \{ ([^}]+) \} \[get_ports \{ ([^}]+) \}\]', constraints)
+    actual = {port: dict(zip(props.split()[::2], props.split()[1::2]))
+              for props, port in matches}
+    assert len(actual) == len(matches), 'Duplicate port assignment'
+    exposed = port_bits(top)
+    if role == 'column':
+        # Match legacy variants: dormant SFP ports receive no GT LOCs.
+        exposed -= {'sfp0TxP', 'sfp0TxN', 'sfp0RxP', 'sfp0RxN'}
+    assert set(actual) == exposed == set(expected)
+    assert len({props['PACKAGE_PIN'] for props in actual.values()}) == len(actual)
+    for port, props in actual.items():
+        row = expected[port]
+        assert props['PACKAGE_PIN'] == row['pin'], port
+        if row['bank'] == '115':
+            assert 'IOSTANDARD' not in props
+        else:
+            assert props['IOSTANDARD'] == row['io_standard']
+            assert props['IOSTANDARD'] in ({'LVDS', 'LVCMOS18'} if int(row['bank']) >= 32 else {'LVCMOS33'})
+
+    # Independent schematic anchors: native clock polarity and rail ordering.
+    assert actual['timingRxClkP']['PACKAGE_PIN'] == 'AA4'
+    assert actual['timingRxClkN']['PACKAGE_PIN'] == 'AB4'
+    assert [actual[f'railGood[{i}]']['PACKAGE_PIN'] for i in range(11)] == [
+        'D24', 'F22', 'E23', 'G22', 'E25', 'D25', 'J26', 'H26', 'H21', 'G21', 'H23']
+    assert ('sfp0TxP' in actual) == (role == 'coordinator')
+    assert not any(port.endswith('[1]') and port.startswith('pgp') for port in actual)
+    assert ('adcChP[1][7]' in actual) == (role != 'row')
+    if role != 'row':
+        assert actual['adcChP[0][1]']['PACKAGE_PIN'] == 'AE18'
+        assert actual['adcChP[1][0]']['PACKAGE_PIN'] == 'AF14'
+        assert {p for p in actual if p.startswith('feDacSyncB')} == {'feDacSyncB[0]', 'feDacSyncB[1]'}
+
+
+@pytest.mark.parametrize('target,top,role,row_bits', TARGETS)
+def test_target_loaders(tmp_path, target, top, role, row_bits):
+    if not shutil.which('tclsh'):
+        pytest.skip('Tcl is required')
+    # Execute the real loader, replacing Vivado/dependency operations only.
+    fixture = tmp_path / 'target.tcl'
+    fixture.write_text(r'''
+rename source originalSource
+proc source args {}
+proc loadRuckusTcl {path} {
+    if {![file exists "$path/ruckus.tcl"]} {error "Missing loader: $path"}
+    puts "RUCKUS $path"
+}
+proc loadConstraints args {
+    array set opts $args
+    if {![info exists opts(-path)]} {error "Only explicit constraint files allowed"}
+    if {![file exists $opts(-path)]} {error "Missing XDC: $opts(-path)"}
+    puts "XDC [file tail $opts(-path)]"
+}
+proc get_filesets args {return sources_1}
+proc current_fileset args {return sources_1}
+proc get_property args {return {}}
+proc set_property {name value object} {puts "PROPERTY $name $value"}
+set ::env(TOP_DIR) [lindex $argv 0]
+set ::env(RUCKUS_PROC_TCL) "$::env(TOP_DIR)/submodules/ruckus/vivado/proc.tcl"
+set ::DIR_PATH "$::env(TOP_DIR)/targets/[lindex $argv 1]"
+originalSource "$::DIR_PATH/ruckus.tcl"
+''')
+    result = subprocess.run(['tclsh', str(fixture), str(ROOT / 'firmware'), target],
+                            text=True, capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    output = result.stdout
+    loaded = re.findall(r'^XDC (.+)$', output, re.M)
+    expected = ['BicepCore.xdc']
+    if role != 'row':
+        expected.append('BicepAdc.xdc')
+    if role == 'coordinator':
+        expected.append('BicepCore_1g.xdc')
+    expected.append(f'{top}.xdc')
+    if role == 'coordinator':
+        expected.append('WarmTdmCoreSfp.xdc')
+    assert loaded == expected
+    assert f'PROPERTY top {top}' in output
+    assert f'ROW_ADDR_BITS_G={row_bits}' in output
+    if role != 'row':
+        assert f'RING_ADDR_0_G={str(role == "coordinator").lower()}' in output
+        assert 'ETH_10G_G=false' in output
+    assert 'common/warm_tdm' in output
+    makefile = (ROOT / f'firmware/targets/{target}/Makefile').read_text()
+    assert 'XC7K325TFFG676-2' in makefile and 'target: prom' in makefile
+    prom = (ROOT / f'firmware/targets/{target}/vivado/promgen.tcl').read_text()
+    assert '"spix1"' in prom and '"256"' in prom

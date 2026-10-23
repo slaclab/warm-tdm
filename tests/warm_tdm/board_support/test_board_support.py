@@ -168,5 +168,6 @@ end package;
 
     for entity in ["WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
                    "TimingTx", "Timing", "WarmTdmCommon", "WarmTdmCore",
-                   "ColumnFpgaBoard", "RowFpgaBoard"]:
+                   "ColumnFpgaBoard", "RowFpgaBoard", "ColumnBicepBoard",
+                   "RowBicepBoard"]:
         load("warm_tdm", entity, full=True)

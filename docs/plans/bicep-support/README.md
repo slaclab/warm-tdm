@@ -9,9 +9,12 @@ is implemented locally: opt-in reset/power policy, synchronized rail status and
 carrier identity, effective XADC routing, and low-level Python register profiles.
 The implemented interfaces and limits are in the
 [firmware guide](../../../firmware/FIRMWARE_GUIDE.md#bicep-carrier-support-foundation).
-Existing board tops retain the default legacy profile. No BICEP target, pinout,
-complete board device tree, Vivado image or hardware acceptance is complete.
-No owning issue has been created.
+Existing board tops retain the default legacy profile. The three development
+targets and their two physical wrappers/pinouts now exist; the
+[target catalog](../../../firmware/targets/README.md#bicep-development-targets)
+describes the initial role/part/depth choices and static inhibits. They remain
+outside the release build list. No complete BICEP device tree, Vivado image or
+hardware acceptance is complete. No owning issue has been created.
 
 The first increment establishes the shared controls before adding pin-facing
 tops. `WarmTdmPowerSync` supports HIGH/OSC with HIGH initial/reset values and
@@ -38,11 +41,13 @@ These are not vendor simulation, full source elaboration, synthesis,
 clock-routing or bench evidence; see the
 [regression entry point](../../../tests/warm_tdm/board_support/test_board_support.py).
 
-**Next:** complete the checked physical pin table and add the three proposed tops
-and thin target configurations, propagating `BICEP_G` and all 11 rail-good inputs.
-Then implement and validate the native-P/N timing-clock compensation and complete
-the rail-qualified DAC initialization path before any hardware loading. All seven
-phase exits below remain open; the shared foundation covers only part of them.
+**Next:** implement and validate timing RX clock polarity compensation, then
+rail-qualified DAC initialization and reinitialization. Physical wrappers use
+native AA4/AB4 P/N pins, exposing the reversed board clock to the receiver until
+compensation is added. Complete the row permutation and column channel/reference
+profile before releasing the fast-DAC sleep and slow-DAC reset inhibits.
+All seven phase exits remain open: target syntax, interface and pin coverage
+checks do not establish full vendor elaboration, placement or electrical behavior.
 
 Evidence: [schematic analysis](../../reference/bicep-schematic-intake.md),
 [target conventions](../../../firmware/targets/README.md),
@@ -76,11 +81,10 @@ Detailed uncertainties remain in findings BCP-01 through BCP-10 of the analysis.
   metadata. Do not repurpose `BoardId`, which is the PGP ring address. Python
   selects the matching board profile and checks compatibility before startup
   writes. Existing software selection remains valid for existing targets.
-- Proposed initial target set: `ColumnBicepBoard325Int1G` (coordinator),
+- Implemented development target set: `ColumnBicepBoard325Int1G` (coordinator),
   `ColumnBicepBoard325Int` (follower), and `RowBicepBoard325` (follower).
   Use `XC7K325TFFG676-2`, 250/156.25 MHz references and `prom` packaging,
-  subject to final hardware confirmation. These are proposed new names; no
-  existing targets are renamed. Preserve `USE_FLOAT_PID_G` so FP siblings can
+  following the October export. No existing targets are renamed. Preserve `USE_FLOAT_PID_G` so FP siblings can
   be added without another implementation; qualify FP/10G variants when selected.
 - Proposed first row capacity is `ROW_ADDR_BITS_G=7` for both applications,
   with PID debug and optional ADC filtering disabled for initial bring-up.
@@ -103,10 +107,20 @@ slow-DAC/TES buses, SFP and boot flash. Trace the inherited SA-feedback/SQ1-bias
 harness-name crossing through to functional ports. Mark unresolved population
 separately from known pin connectivity. Match netlist evidence to its revision.
 
-Create the proposed targets and BICEP tops/pinouts using the current 325T
-configurations as templates. Explicitly load exactly one applicable board pinout
-and the appropriate common/Ethernet constraints; audit shared SFP constraints
-before reuse. Use the existing 256-Mbit SPI image recipe as a starting point and
+The initial targets, physical wrappers and pinouts are implemented using the
+current 325T configurations as templates. Their [pin table](../../reference/bicep-fpga-pins.csv)
+covers all exposed ports, including the functional SA-feedback/SQ1-bias harness
+crossing and ADC lane/channel transpose. GHDL analyzes the new wrappers against
+real child entity declarations; Tcl loader and pin-coverage checks pass. The
+add-target build linter reports zero errors for the new targets (its three
+shared-source warnings assume a directory named `shared`; this repository uses
+`common/warm_tdm`). Full vendor elaboration and pin/clock DRC remain outstanding.
+
+Both column targets select `ColumnBicepBoard` and its common pinout; their Tcl
+sets the role and Ethernet generics. The coordinator additionally loads the
+1G timing constraints and existing `WarmTdmCoreSfp.xdc`, whose four SFP0 pins
+match BICEP. For subsequent target changes, explicitly load one applicable
+board pinout and the appropriate common/Ethernet constraints. Use the existing 256-Mbit SPI image recipe as a starting point and
 check it against the fitted flash. Apply warm-tdm license headers to new sources
 and hooks. Keep the aggregate Makefile and target catalog aligned; add production
 release membership only when the selected images are ready for qualification.
@@ -174,10 +188,9 @@ can express PAC command-only REFRESH and variable-width transfers; add a small
 transaction adapter if required. Keep one arbitrated owner of the physical
 power bus and bounded completion/error reporting for absent devices.
 
-Make XADC channel selection and physical wiring agree. Generics already exist,
-but `vAux` associations are hardcoded and the generic-driven wiring is commented
-out. Propagate explicit index-to-channel mappings through the core and mirror
-those mappings in `_BoardTemp.py` and the board device constructors.
+XADC physical wiring and sequencer channel selection now share the explicit
+index-to-channel mappings through the core. Mirror those mappings in
+`_BoardTemp.py` and the BICEP board device constructors; calibration remains pending.
 
 Add PyRogue identity/status controls, TMP451/PAC1954 access, refresh/read ordering
 and raw measurements. Keep shunt resistance and thermistor excitation as explicit

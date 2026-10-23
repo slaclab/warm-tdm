@@ -1,7 +1,7 @@
 # Firmware targets
 
 Active targets are thin build configurations over shared board sources. The
-authoritative target catalog is [`../releases.yaml`](../releases.yaml); keep
+release target catalog is [`../releases.yaml`](../releases.yaml); keep
 the aggregate [Makefile](Makefile) aligned with it. Release procedure and branch
 policy are in [`docs/RELEASE.md`](../../docs/RELEASE.md).
 
@@ -103,6 +103,47 @@ Catalog consistency and source-path checks do not establish synthesis or
 timing closure. Current candidate build/resource obligations are on
 [#70](https://github.com/slaclab/warm-tdm/issues/70), with context in the
 [resource integration handoff](../../docs/plans/resource-integration/README.md).
+
+## BICEP development targets
+
+These opt-in targets use `XC7K325TFFG676-2`, 128 logical row slots and SPI-x1
+256-Mbit PROM packaging. They are excluded from `make all`, `make report` and
+release membership until qualification. List them with `make list-development`;
+build one explicitly with `make ColumnBicepBoard325Int1G` (Vivado 2024.1).
+
+| Target | RTL top | Role |
+| --- | --- | --- |
+| `ColumnBicepBoard325Int1G` | `ColumnBicepBoard` | Integer PID, 1G coordinator |
+| `ColumnBicepBoard325Int` | `ColumnBicepBoard` | Integer PID, column follower |
+| `RowBicepBoard325` | `RowBicepBoard` | Row follower |
+
+Each top is a physical-interface wrapper around the shared board application,
+with `BICEP_G=true` and all 11 rail-good inputs connected. Both column variants
+use the same top and pinout, with `RING_ADDR_0_G` and `ETH_10G_G` selected in
+the target Tcl. Only the coordinator loads the SFP0 serial-pin constraints,
+following the existing column targets. Both wrappers expose only the active
+PGP lane; the row wrapper omits SFP serial ports.
+The column wrapper selects two slow-DAC chip selects through `FE_DAC_CHIPS_G`;
+legacy column tops default to three. This establishes transport width only,
+not BICEP channel allocation, reference configuration or startup sequencing.
+
+Each target loads one complete board pinout plus `BicepCore.xdc`. Column targets
+also load `BicepAdc.xdc`; the coordinator additionally loads `BicepCore_1g.xdc`
+and the existing `WarmTdmCoreSfp.xdc` (SFP0 pins are unchanged). The BICEP
+core timing files account for the `U_Application/` wrapper hierarchy; keep their
+shared clock definitions synchronized with the legacy core XDC when changing
+clock architecture. Pin provenance is in the
+[October pin table](../../docs/reference/bicep-fpga-pins.csv).
+
+**These are scaffolds, not hardware-loading candidates.** Fast-DAC SLEEP remains
+HIGH, column slow-DAC RESET remains LOW and LDAC remains HIGH, and the existing
+BICEP profile holds amplifier enables LOW. Row ADC power-down is HIGH; unused
+LEMO outputs are LOW. The native timing RX P/N pins are AA4/AB4, carrying the
+schematic's N/P nets: receiver clock compensation is still required. The current
+row permutation is still legacy. Power-cycle initialization, monitor drivers,
+front-end mapping and a BICEP Python board tree remain in the
+[implementation plan](../../docs/plans/bicep-support/README.md). `AnaPwrStatus`
+retains its existing enable-request meaning and does not indicate DAC readiness.
 
 ## Retired targets
 

@@ -122,9 +122,11 @@ Platform-split entities:
 
 The `bicep-support` branch adds an opt-in `BICEP_G` to `WarmTdmCore`, propagated
 through common configuration and timing. Its default is `false`; existing board
-tops retain the legacy profile. This foundation is not a complete BICEP target:
-pin-facing tops, RX clock polarity compensation, monitor transports, front-end
-integration and DAC initialization are still tracked in the
+tops retain the legacy profile. Three BICEP development targets now connect
+physical wrappers to the shared row/column applications; see the
+[target catalog](targets/README.md#bicep-development-targets). RX clock polarity
+compensation, monitor transports, front-end mapping, the Python board tree and
+DAC initialization remain tracked in the
 [BICEP workstream](../docs/plans/bicep-support/README.md).
 
 `TimingTx` delegates its physical regulator outputs to `WarmTdmPowerSync`.

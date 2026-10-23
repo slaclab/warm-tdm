@@ -301,8 +301,21 @@ been implemented or tested.
 
 ## BCP-06 Board pinout and XADC mapping
 
-Rebuild BICEP constraints from the full interface mapping; the following are
-checked differences, not an exhaustive production pin list.
+The development wrappers now have complete pin coverage in
+[bicep-fpga-pins.csv](bicep-fpga-pins.csv), transcribed from FPGA pp2/8/43/44 and
+checked against the rendered sheets. The `roles` column distinguishes common,
+column-only and coordinator-only ports. It records schematic connectivity, not
+fitted population or Vivado package/clock qualification. The differences below
+remain a compact comparison with the old board.
+
+The wrappers expose only active PGP lane 0 (the schematic MGT timing lane).
+The unused MGT PGP lane, SFP1 serial lane, FEB spare pins, and row-unused ADC/FEB
+digital interfaces have no top-level ports. Row ADC power-down is driven HIGH.
+The ADC table uses RTL `[lane][channel]` versus schematic `[channel][lane]`;
+all bank32 ADC pin assignments retain the existing physical connections.
+Timing clock port names refer to native P/N, so `timingRxClkP` is AA4 (external
+`TIMING_RX_CLK_N`) and `timingRxClkN` is AB4 (external `TIMING_RX_CLK_P`).
+The clock inversion remains uncompensated pending the next implementation step.
 
 | RTL signal | Current column XDC | BICEP FPGA p44 |
 | --- | --- | --- |

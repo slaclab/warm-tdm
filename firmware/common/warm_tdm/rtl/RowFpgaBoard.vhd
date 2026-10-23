@@ -3,7 +3,7 @@
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Platform   :
--- Standard   : VHDL'93/02
+-- Standard   : VHDL-2008
 -------------------------------------------------------------------------------
 -- Description: Top level of RowFpgaBoard
 -------------------------------------------------------------------------------
@@ -42,6 +42,7 @@ entity RowFpgaBoard is
 
    generic (
       TPD_G                   : time                  := 1 ns;
+      BICEP_G                 : boolean              := false;
       SIMULATION_G            : boolean               := false;
       SIMULATE_PGP_G          : boolean               := true;
       SIM_PGP_PORT_NUM_G      : integer               := 0;
@@ -113,6 +114,9 @@ entity RowFpgaBoard is
       locSda     : inout sl;
       tempAlertL : in    sl;
 
+      -- Zero-width for legacy top-level targets: no extra physical pads.
+      railGood : in slv(ite(BICEP_G, 11, 0)-1 downto 0) := (others => '0');
+
       -- Power Monitor I2C
       pwrScl : inout sl;
       pwrSda : inout sl;
@@ -122,11 +126,11 @@ entity RowFpgaBoard is
       sfpSda : inout slv(1 downto 0);
 
       -- Analog Power Enable
-      anaPwrEn : out sl := '1';
+      anaPwrEn : out sl := ite(BICEP_G, '0', '1');
 
       -- VR Synchronization
-      pwrSyncA : out sl := '0';
-      pwrSyncB : out sl := '0';
+      pwrSyncA : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncB : out sl := ite(BICEP_G, '1', '0');
       pwrSyncC : out sl := '1';
 
       -- LEMO IO
@@ -275,7 +279,17 @@ architecture rtl of RowFpgaBoard is
 
    signal dacDb : slv(13 downto 0);
 
+   signal carrierRailGood : slv(10 downto 0);
+
 begin
+
+   GEN_BICEP_RAILS : if BICEP_G generate
+      carrierRailGood <= railGood;
+   end generate GEN_BICEP_RAILS;
+
+   GEN_LEGACY_RAILS : if not BICEP_G generate
+      carrierRailGood <= (others => '0');
+   end generate GEN_LEGACY_RAILS;
 
    -------------------------------------------------------------------------------------------------
    -- Shared logic
@@ -284,6 +298,7 @@ begin
    U_WarmTdmCore_1 : entity warm_tdm.WarmTdmCore
       generic map (
          TPD_G                   => TPD_G,
+         BICEP_G                 => BICEP_G,
          SIMULATION_G            => SIMULATION_G,
          SIMULATE_PGP_G          => SIMULATE_PGP_G,
          SIM_PGP_PORT_NUM_G      => SIM_PGP_PORT_NUM_G,
@@ -325,6 +340,7 @@ begin
          bootMiso         => bootMiso,            -- [in]
          locScl           => locScl,              -- [inout]
          locSda           => locSda,              -- [inout]
+         railGood         => carrierRailGood,            -- [in]
          tempAlertL       => tempAlertL,          -- [in]
          pwrScl           => pwrScl,              -- [inout]
          pwrSda           => pwrSda,              -- [inout]
