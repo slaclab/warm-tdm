@@ -13,8 +13,8 @@ Existing board tops retain the default legacy profile. The three development
 targets and their two physical wrappers/pinouts now exist; the
 [target catalog](../../../firmware/targets/README.md#bicep-development-targets)
 describes the initial role/part/depth choices and static inhibits. They remain
-outside the release build list. No complete BICEP device tree, Vivado image or
-hardware acceptance is complete. No owning issue has been created.
+outside the release build list. Development images have been built, but the BICEP device tree and hardware
+acceptance remain incomplete. No owning issue has been created.
 
 The first increment establishes the shared controls before adding pin-facing
 tops. `WarmTdmPowerSync` supports HIGH/OSC with HIGH initial/reset values and
@@ -41,13 +41,38 @@ These are not vendor simulation, full source elaboration, synthesis,
 clock-routing or bench evidence; see the
 [regression entry point](../../../tests/warm_tdm/board_support/test_board_support.py).
 
-**Next:** complete Vivado target/clock qualification, then implement
-rail-qualified DAC initialization and reinitialization. Physical wrappers retain
+**Next:** resolve CDC exception coverage and external timing budgets, then
+implement rail-qualified DAC initialization and reinitialization. Physical wrappers retain
 native AA4/AB4 P/N pins and select the documented 180-degree PLL outputs.
 Complete the row permutation and column channel/reference profile before
 releasing the fast-DAC sleep and slow-DAC reset inhibits.
-All seven phase exits remain open: target syntax, interface and pin coverage
-checks do not establish full vendor elaboration, placement or electrical behavior.
+Vendor elaboration, placement and the BICEP physical pin checks are now covered.
+Clock/CDC and electrical acceptance remain open; development images retain the
+front-end inhibits.
+
+The constraint follow-up removes follower SFP serial ports through null
+vectors, sets the schematic-confirmed 3.3 V configuration bank properties, and
+replaces overlapping asynchronous clock groups with independent reference
+families. Related AXI/PGP/timing-TX/Ethernet clocks now remain timed. Target
+`vivado/messages.tcl` overrides restore physical-I/O DRC errors after ruckus
+loads its defaults. Shared SFP pin assignments use direct XDC commands, verified
+with Vivado for both scalar and vector ports; ordinary Tcl execution alone did
+not catch an unsupported loop in the first attempt.
+
+Local board-support/register checks pass (22). The row and column follower
+`make prom` builds pass. All three BICEP designs pass strict physical-I/O
+checks and negative controls. Corrected coordinator implementations meet routed timing and generate images
+from copied, fully linked `opt_design` checkpoints after fixing shared SFP
+constraints. The BICEP coordinator has only 0.025 ns setup margin. The
+source manifest, patch, reports and images are retained in ignored
+`build-evidence/bicep-qual-20261023/`. Detailed scope/results are in phase 3.
+
+The [constraint audit](../../../firmware/FIRMWARE_GUIDE.md#bicep-constraint-coverage)
+records external timing budgets still needed, overridden Gray-counter max-delay
+constraints and CDC findings, the inherited 1G fabric GTX reference, and the
+currently unsynchronized thermal-alert input. Monitoring
+integration must add that synchronizer. Positive internal slack alone must not
+close those obligations.
 
 Evidence: [schematic analysis](../../reference/bicep-schematic-intake.md),
 [target conventions](../../../firmware/targets/README.md),
@@ -115,7 +140,8 @@ crossing and ADC lane/channel transpose. GHDL analyzes the new wrappers against
 real child entity declarations; Tcl loader and pin-coverage checks pass. The
 add-target build linter reports zero errors for the new targets (its three
 shared-source warnings assume a directory named `shared`; this repository uses
-`common/warm_tdm`). Full vendor elaboration and pin/clock DRC remain outstanding.
+`common/warm_tdm`). Vendor elaboration and initial routing pass; remaining clock/CDC qualification
+is recorded below.
 
 Both column targets select `ColumnBicepBoard` and its common pinout; their Tcl
 sets the role and Ethernet generics. The coordinator additionally loads the
@@ -185,47 +211,47 @@ A direct `IBUFGDS_DIFF_OUT.OB` replacement passes simulation but fails Vivado
 through an input BUFG. Retain the PLL solution; no clock-route override was added.
 Probe inputs/logs are in ignored `build-evidence/bicep-buffer-20261023/`.
 
-`RowBicepBoard325` completed `make prom` with Vivado 2024.1 on rdsrv419
-(exit 0; `.bit` and `.mcs.gz` generated). Routed WNS/TNS are +1.181/0 ns;
-WHS/THS are +0.050/0 ns, with no unclocked or unconstrained internal endpoints.
-This proves placement/routing of the PLL solution, not complete qualification:
-22 inputs and 151 outputs lack delay constraints. Routed DRC has 45 warnings
-and 2 advisories, with no errors/critical warnings: configuration voltage is
-unspecified, OSERDES tristate settings need review, and RAM asynchronous-control
-checks hit reporting limits. Methodology also flags CDC and clock-group checks.
-Placed utilization is 17,633 LUTs, 20,975 registers, 23 BRAM tiles and 8 DSPs.
-Evidence and exact source patch are in ignored
-`build-evidence/bicep-row-20261023/`; remote run:
-`rdsrv419:/u1/bareese/agent-builds/warm-tdm/bicep-row-20261023-1502`.
-The initial row attempt exposed Tcl overwriting `BUILD_INFO_G`; the target now
-preserves ruckus generics. Both wrappers also use complete internal PGP output
-vectors to avoid Vivado's partially-associated-`open` warning.
+The constraint follow-up uses Vivado 2024.1 and commit `5d536f6` plus the
+recorded working-tree patch. Row and follower targets completed full `make prom`
+builds (exit 0), generating `.bit` and `.mcs.gz` images. Strict physical-I/O
+checks on copied routed checkpoints pass; deliberately clearing `anaPwrEn`'s
+I/O standard is rejected by `NSTD-1`. The coordinator runs required a correction
+to the shared SFP XDC: direct constraints replace an unsupported Tcl loop, and
+one wildcard query resolves either scalar or vector ports without duplicates.
+Corrected implementation runs start from copied, fully linked `opt_design`
+checkpoints, retaining the synthesized RTL and all other constraints. Both
+coordinators complete placement/routing and `.bit`/`.mcs` generation (exit 0).
+The BICEP coordinator also passes the strict guard and negative control. The final wildcard XDC spelling is
+also checked directly with `read_xdc` on the linked legacy checkpoint; the
+legacy rerun used an equivalent scalar query with the same four assignments.
 
-Both column runs completed `make prom` with exit 0 and generated `.bit` and
-`.mcs.gz` images using the same PLL solution:
-`rdsrv419:/u1/bareese/agent-builds/warm-tdm/bicep-20261023-1450`
-(`ColumnBicepBoard325Int1G`) and
-`rdsrv401:/u1/bareese/agent-builds/warm-tdm/bicep-column-20261023-1506`
-(`ColumnBicepBoard325Int`). The coordinator snapshot predates the PGP output
-association fix; do not treat it as a build of the final working tree.
-Final reports/images/provenance were retrieved to ignored
-`build-evidence/bicep-20261023/` and `build-evidence/bicep-column-20261023/`.
-
-| Column target | Routed WNS / WHS (ns) | Missing input / output delays | DRC warnings / advisories |
+| Target | Routed WNS / WHS (ns) | Missing input / output delays | Result |
 | --- | --- | --- | --- |
-| Coordinator, 1G | +0.186 / +0.050 | 41 / 165 | 196 / 61 |
-| Follower | +0.247 / +0.010 | 41 / 162 | 167 / 51 |
+| `RowBicepBoard325` | +0.171 / +0.049 | 22 / 151 | Full build and strict guard pass |
+| `ColumnBicepBoard325Int` | +0.139 / +0.052 | 41 / 162 | Full build and strict guard pass |
+| `ColumnBicepBoard325Int1G` | +0.025 / +0.050 | 41 / 165 | Corrected implementation, images and guard pass |
+| `ColumnFpgaBoard325Int1G` | +0.223 / +0.049 | 30 / 167 | Corrected implementation and images pass |
 
-Both have zero setup/hold total negative slack, zero unclocked/unconstrained
-internal endpoints, and no reported errors or critical warnings. These are
-results against the current incomplete constraint set. In particular, the
-follower retains `sfp0TxP/N` as unconstrained default-standard output ports
-(`UCIO-1`/`NSTD-1`, currently warning severity); fix their inactive-interface
-handling before loading an image. The coordinator reports `REQP-52` for the
-Ethernet GTX's GTGREFCLK path. Review this clocking alongside configuration
-voltage, shared OSERDES/RAM warnings and the missing I/O timing constraints.
-Placed resources are 100,292 LUTs / 108,795 registers / 293.5 BRAM tiles / 58
-DSPs for the coordinator and 72,631 / 65,655 / 252 / 48 for the follower.
+Completed BICEP results have zero setup/hold total negative slack and no
+unclocked or unconstrained internal endpoints. Configuration-voltage and
+unused-follower-SFP violations are resolved; related AXI/PGP/timing-TX paths
+are timed and pass. Remaining external timing budgets, CDC/max-delay exceptions,
+RAM/reset and serializer warnings, and the inherited Ethernet GTGREFCLK warning
+are not waived by those results. The
+[constraint audit](../../../firmware/FIRMWARE_GUIDE.md#bicep-constraint-coverage)
+records their scope. Full hardware qualification remains open. The legacy regression retains its
+pre-existing unused auxiliary/amplifier/reset/second-PGP port assignment warnings;
+its four SFP pins are now verified and `AVAL-326` is absent. This regression
+checks shared-SFP compatibility and internal timing, not full legacy pin closure.
+
+Evidence is retained in ignored `build-evidence/bicep-qual-20261023/`, including
+source manifests, patches, reports, images, guard tests and CDC audits. Remote
+roots are `/u1/bareese/agent-builds/warm-tdm/`:
+`bicep-qual-20261023-1632-{coord,row}` on rdsrv419 and
+`bicep-qual-20261023-1632-{column,legacy}` on rdsrv401. Corrected coordinator
+runs use the `sfp-corrected/` subdirectories; initial coordinator images with
+missing SFP assignments are superseded. Earlier PLL-route evidence remains in
+`build-evidence/bicep-{row-,column-,}20261023/` and Git history.
 
 Check the 250 MHz reference, 156.25 MHz secondary reference (6.4 ns constraint),
 125 MHz timing/AXI domains and ADC clock constraints. Audit hierarchy-dependent

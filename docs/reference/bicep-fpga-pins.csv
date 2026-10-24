@@ -7,10 +7,10 @@ pgpTxP[0],M2,115,GT,TI_TX_P,2,all
 pgpTxN[0],M1,115,GT,TI_TX_N,2,all
 pgpRxP[0],N4,115,GT,TI_RX_P,2,all
 pgpRxN[0],N3,115,GT,TI_RX_N,2,all
-sfp0TxP,K2,115,GT,SFP_0_TX_P,2,coordinator
-sfp0TxN,K1,115,GT,SFP_0_TX_N,2,coordinator
-sfp0RxP,L4,115,GT,SFP_0_RX_P,2,coordinator
-sfp0RxN,L3,115,GT,SFP_0_RX_N,2,coordinator
+sfp0TxP[0],K2,115,GT,SFP_0_TX_P,2,coordinator
+sfp0TxN[0],K1,115,GT,SFP_0_TX_N,2,coordinator
+sfp0RxP[0],L4,115,GT,SFP_0_RX_P,2,coordinator
+sfp0RxN[0],L3,115,GT,SFP_0_RX_N,2,coordinator
 timingRxClkP,AA4,34,LVDS,TIMING_RX_CLK_N,44,all
 timingRxClkN,AB4,34,LVDS,TIMING_RX_CLK_P,44,all
 timingRxDataP,W1,34,LVDS,TIMING_RX_DATA_P,44,all

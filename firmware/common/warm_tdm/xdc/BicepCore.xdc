@@ -11,8 +11,6 @@ create_clock -name timingRxClk -period 8.000 [get_ports {timingRxClkP}]
 create_clock -name gtRefClk0 -period 4.000 [get_ports {gtRefClk0P}]
 create_clock -name gtRefClk1 -period 6.400 [get_ports {gtRefClk1P}]
 
-#create_generated_clock -name fabRefClk0 [get_pins -hier -filter {NAME =~ U_Application/U_WarmTdmCore_1/U_ClockDist_1/*.U_BUFG_0/O}]
-#create_generated_clock -name fabRefClk1 [get_pins -hier -filter {NAME =~ U_Application/U_WarmTdmCore_1/U_ClockDist_1/*.U_BUFG_1/O}]
 
 create_generated_clock -name fabRefClk0 [get_pins {U_Application/U_WarmTdmCore_1/U_ClockDist_1/U_IBUFDS_GTE2_0/ODIV2}]
 
@@ -24,41 +22,16 @@ create_generated_clock -name icapClk [get_pins U_Application/U_WarmTdmCore_1/U_W
 
 create_generated_clock -name idelayClk [get_pins {U_Application/U_WarmTdmCore_1/U_Timing_1/U_MMCM_IDELAY/MmcmGen.U_Mmcm/CLKOUT0}]
 
-create_generated_clock -name timingTxBitClk  [get_pins -hier -filter {NAME =~ */U_Timing_1/U_TimingTx_1/*/*/CLKOUT0}]
-create_generated_clock -name timingTxWordClk [get_pins -hier -filter {NAME =~ */U_Timing_1/U_TimingTx_1/*/*/CLKOUT1}]
+create_generated_clock -name timingTxBitClk  [get_pins {U_Application/U_WarmTdmCore_1/U_Timing_1/U_TimingTx_1/U_ClockManager7_1/PllGen.U_Pll/CLKOUT0}]
+create_generated_clock -name timingTxWordClk [get_pins {U_Application/U_WarmTdmCore_1/U_Timing_1/U_TimingTx_1/U_ClockManager7_1/PllGen.U_Pll/CLKOUT1}]
 
-create_generated_clock -name timingRxBitClk  [get_pins -hier -filter {NAME =~ */U_Timing_1/U_TimingRx_1/*/*/CLKOUT0}]
-create_generated_clock -name timingRxWordClk [get_pins -hier -filter {NAME =~ */U_Timing_1/U_TimingRx_1/*/*/CLKOUT1}]
+create_generated_clock -name timingRxBitClk  [get_pins {U_Application/U_WarmTdmCore_1/U_Timing_1/U_TimingRx_1/U_ClockManager7_1/PllGen.U_Pll/CLKOUT0}]
+create_generated_clock -name timingRxWordClk [get_pins {U_Application/U_WarmTdmCore_1/U_Timing_1/U_TimingRx_1/U_ClockManager7_1/PllGen.U_Pll/CLKOUT1}]
 
-set_clock_groups -asynchronous \
-    -group [get_clocks -include_generated_clocks gtRefClk0] \
-    -group [get_clocks -include_generated_clocks gtRefClk1] \
-    -group [get_clocks {pgpClk}]
-
-set_clock_groups -asynchronous \
-    -group [get_clocks {axilClk}] \
-    -group [get_clocks {pgpClk}] 
-
+# Only independent reference-clock families are asynchronous. Keep clocks
+# derived from the same reference together, including AXI, PGP, timing TX,
+# Ethernet, DNA and ICAP. Their crossings must retain timing analysis.
 set_clock_groups -asynchronous \
     -group [get_clocks -include_generated_clocks gtRefClk0] \
     -group [get_clocks -include_generated_clocks gtRefClk1] \
     -group [get_clocks -include_generated_clocks timingRxClk]
-
-set_clock_groups -asynchronous \
-    -group [get_clocks -include_generated_clocks axilClk] \
-    -group [get_clocks -include_generated_clocks timingRxClk] 
-
-set_clock_groups -asynchronous \
-    -group [get_clocks -include_generated_clocks gtRefClk0] \
-    -group [get_clocks -include_generated_clocks gtRefClk1] \
-    -group [get_clocks axilClk]
-
-set_clock_groups -asynchronous \
-    -group [get_clocks axilClk] \
-    -group [get_clocks -include_generated_clocks dnaDivClk] \
-    -group [get_clocks icapClk]
-
-set_clock_groups -asynchronous \
-    -group [get_clocks axilClk] \
-    -group [get_clocks timingTxWordClk] \
-    -group [get_clocks timingRxWordClk]

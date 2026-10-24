@@ -29,13 +29,14 @@ TARGETS = [
 ]
 
 
-def port_bits(top):
+def port_bits(top, role):
     text = re.sub(r'--[^\n]*', '', (RTL / f'{top}.vhd').read_text())
+    text = text.replace('ite(RING_ADDR_0_G, 1, 0)-1', '0' if role == 'coordinator' else '-1')
     ports = text.split('   port (', 1)[1].split('end entity', 1)[0]
     bits = set()
     for name, direction, kind, upper in re.findall(
             r'(\w+)\s*:\s*(inout|out|in)\s+(slv8Array|slv|sl)\b'
-            r'(?:\((\d+) downto 0\))?', ports):
+            r'(?:\((-?\d+) downto 0\))?', ports):
         if kind == 'sl':
             bits.add(name)
         elif kind == 'slv':
@@ -55,17 +56,13 @@ def test_physical_pin_coverage(target, top, role, row_bits):
     if role == 'coordinator':
         # Shared SFP LOCs are loaded only when Ethernet instantiates a GT.
         sfp = (XDC / 'WarmTdmCoreSfp.xdc').read_text()
-        sfp = '\n'.join(line for line in sfp.splitlines() if not line.startswith('#'))
-        for pin, port in re.findall(r'set_property PACKAGE_PIN (\w+) \[get_ports \{(\w+)\}\]', sfp):
-            constraints += f'\nset_property -dict {{ PACKAGE_PIN {pin} }} [get_ports {{ {port} }}]'
+        for pin, port in re.findall(r'^set_property PACKAGE_PIN (\w+) \[get_ports \{(sfp\w+)\*\}\]$', sfp, re.M):
+            constraints += f'\nset_property -dict {{ PACKAGE_PIN {pin} }} [get_ports {{ {port}[0] }}]'
     matches = re.findall(r'set_property -dict \{ ([^}]+) \} \[get_ports \{ ([^}]+) \}\]', constraints)
     actual = {port: dict(zip(props.split()[::2], props.split()[1::2]))
               for props, port in matches}
     assert len(actual) == len(matches), 'Duplicate port assignment'
-    exposed = port_bits(top)
-    if role == 'column':
-        # Match legacy variants: dormant SFP ports receive no GT LOCs.
-        exposed -= {'sfp0TxP', 'sfp0TxN', 'sfp0RxP', 'sfp0RxN'}
+    exposed = port_bits(top, role)
     assert set(actual) == exposed == set(expected)
     assert len({props['PACKAGE_PIN'] for props in actual.values()}) == len(actual)
     for port, props in actual.items():
@@ -82,7 +79,7 @@ def test_physical_pin_coverage(target, top, role, row_bits):
     assert actual['timingRxClkN']['PACKAGE_PIN'] == 'AB4'
     assert [actual[f'railGood[{i}]']['PACKAGE_PIN'] for i in range(11)] == [
         'D24', 'F22', 'E23', 'G22', 'E25', 'D25', 'J26', 'H26', 'H21', 'G21', 'H23']
-    assert ('sfp0TxP' in actual) == (role == 'coordinator')
+    assert ('sfp0TxP[0]' in actual) == (role == 'coordinator')
     assert not any(port.endswith('[1]') and port.startswith('pgp') for port in actual)
     assert ('adcChP[1][7]' in actual) == (role != 'row')
     if role != 'row':
@@ -144,3 +141,70 @@ originalSource "$::DIR_PATH/ruckus.tcl"
     assert 'XC7K325TFFG676-2' in makefile and 'target: prom' in makefile
     prom = (ROOT / f'firmware/targets/{target}/vivado/promgen.tcl').read_text()
     assert '"spix1"' in prom and '"256"' in prom
+
+
+@pytest.mark.parametrize('vector', [False, True])
+def test_sfp_constraints_support_legacy_and_bicep(tmp_path, vector):
+    """Execute the shared SFP XDC for the two actual top-level port shapes."""
+    if not shutil.which('tclsh'):
+        pytest.skip('Tcl is required')
+    fixture = tmp_path / 'sfp.tcl'
+    fixture.write_text(r'''
+set suffix [lindex $argv 1]
+set exposed [list sfp0TxP$suffix sfp0TxN$suffix sfp0RxP$suffix sfp0RxN$suffix]
+proc get_ports {names} {
+    set result {}
+    foreach pattern $names {
+        foreach name $::exposed {
+            if {[string match $pattern $name]} {lappend result $name}
+        }
+    }
+    return $result
+}
+proc set_property {property pin port} {puts "$pin [lindex $port 0]"}
+source [lindex $argv 0]
+''')
+    suffix = '[0]' if vector else ''
+    result = subprocess.run(
+        ['tclsh', str(fixture), str(XDC / 'WarmTdmCoreSfp.xdc'), suffix],
+        text=True, capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines() == [
+        f'K2 sfp0TxP{suffix}', f'K1 sfp0TxN{suffix}',
+        f'L4 sfp0RxP{suffix}', f'L3 sfp0RxN{suffix}']
+
+
+@pytest.mark.parametrize('target,top,role,row_bits', TARGETS)
+def test_physical_drc_severity_survives_ruckus_defaults(tmp_path, target, top, role, row_bits):
+    """Execute ruckus messaging, including its final target override."""
+    if not shutil.which('tclsh'):
+        pytest.skip('Tcl is required')
+    fixture = tmp_path / 'messages.tcl'
+    fixture.write_text(r'''
+rename source originalSource
+proc source args {
+    set path [lindex $args end]
+    if {[file tail $path] ni {env_var.tcl proc.tcl}} {uplevel 1 [list originalSource $path]}
+}
+proc VersionCompare args {return 1}
+proc set_msg_config args {}
+proc get_drc_checks checks {return $checks}
+proc set_property {name value checks} {
+    foreach check $checks {set ::severity($check) $value}
+}
+proc SourceTclFile path {source $path}
+set ::env(RUCKUS_DIR) [lindex $argv 0]
+set VIVADO_DIR [lindex $argv 1]
+source "$::env(RUCKUS_DIR)/vivado/messages.tcl"
+foreach check {NSTD-1 UCIO-1 CFGBVS-1} {
+    if {$::severity($check) ne "Error"} {error "$check was downgraded"}
+    puts "$check $::severity($check)"
+}
+''')
+    result = subprocess.run(
+        ['tclsh', str(fixture), str(ROOT / 'firmware/submodules/ruckus'),
+         str(ROOT / 'firmware/targets' / target / 'vivado')],
+        text=True, capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines() == [
+        'NSTD-1 Error', 'UCIO-1 Error', 'CFGBVS-1 Error']

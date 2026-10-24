@@ -302,3 +302,7 @@ set_property -dict { PACKAGE_PIN G25  IOSTANDARD LVCMOS33 } [get_ports { lemoIn[
 set_property -dict { PACKAGE_PIN G26  IOSTANDARD LVCMOS33 } [get_ports { lemoIn[1] }];
 set_property -dict { PACKAGE_PIN F25  IOSTANDARD LVCMOS33 } [get_ports { lemoOut[0] }];
 set_property -dict { PACKAGE_PIN E26  IOSTANDARD LVCMOS33 } [get_ports { lemoOut[1] }];
+
+# Configuration bank (FPGA schematic p8): VCCO_0 and CFGBVS_0 use P3.3VD.
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]

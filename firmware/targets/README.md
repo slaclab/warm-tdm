@@ -130,9 +130,15 @@ not BICEP channel allocation, reference configuration or startup sequencing.
 Each target loads one complete board pinout plus `BicepCore.xdc`. Column targets
 also load `BicepAdc.xdc`; the coordinator additionally loads `BicepCore_1g.xdc`
 and the existing `WarmTdmCoreSfp.xdc` (SFP0 pins are unchanged). The BICEP
+column top uses one-element SFP vectors when `RING_ADDR_0_G=true` and null
+vectors when false, so followers have no SFP serial pads. The shared SFP XDC
+accepts either the legacy scalar ports or the BICEP `[0]` ports. The BICEP
 core timing files account for the `U_Application/` wrapper hierarchy; keep their
-shared clock definitions synchronized with the legacy core XDC when changing
-clock architecture. Pin provenance is in the
+clock definitions consistent with the RTL when changing clock architecture.
+Independent reference-clock families are separated; clocks derived from one
+reference remain timed against each other. BICEP target message overrides retain
+ruckus message settings but restore errors for missing I/O standards, pin
+locations and configuration voltage. Pin provenance is in the
 [October pin table](../../docs/reference/bicep-fpga-pins.csv).
 
 **These are scaffolds, not hardware-loading candidates.** Fast-DAC SLEEP remains

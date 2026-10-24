@@ -293,3 +293,62 @@ Automatic recovery without that command is not established.
 
 The vendor-model regression and its invocation are described in
 [tests/README.md](../tests/README.md#timing-rx-vendor-model-regression).
+
+### BICEP constraint coverage
+
+The BICEP clock constraints separate the independent 250 MHz, 156.25 MHz and
+external timing-RX reference families. Column targets also separate the two ADC
+DCO families. AXI and PGP clocks come from the same MMCM; timing-TX and 1G
+Ethernet clocks also derive from reference 0. Keep those related clocks timed,
+including their DNA/ICAP descendants. Do not put a derived clock in a separate
+asynchronous group alongside its own parent family.
+
+The October FPGA schematic, p8 (`FPGA_CONFIG`), connects both `VCCO_0` and
+`CFGBVS_0` to `P3.3VD`. Both BICEP pinouts therefore set `CFGBVS=VCCO` and
+`CONFIG_VOLTAGE=3.3`. The column top exposes SFP serial ports only in coordinator
+builds, using generic-dependent vector widths; the follower width is zero.
+Each target's `vivado/messages.tcl` restores error severity for `UCIO-1`,
+`NSTD-1` and `CFGBVS-1` after ruckus's defaults, including before bitstream
+generation. Shared SFP constraints use direct `set_property` commands that
+accept either scalar or one-element vector port names. Keep ordinary Tcl
+control flow out of `.xdc` files: Vivado's XDC reader supports a limited
+command set ([UG903, Appendix A](https://download.amd.com/docnav/documents/UG903_2023.1_English.pdf)).
+A `tclsh` check alone does not validate XDC interpretation.
+Setting only the project-creation hook is insufficient: ruckus
+reapplies run properties when opening a project for a batch build.
+
+Positive internal timing slack does not establish external-interface timing.
+The following audit distinguishes missing interface budgets from signals that
+have no synchronous relationship to an external sampling clock. No artificial
+zero-delay constraints or blanket I/O false paths are added to hide these gaps.
+
+| Interface | Clock relationship and remaining qualification |
+| --- | --- |
+| AD9681 serial data and frame inputs | Source-synchronous to the two 500 MHz DCOs. DCO clocks/jitter are constrained; input min/max delays still need device timing and carrier/FEB skew budgets. IDELAY alignment tests complement, but do not replace, this budget. |
+| Timing serial RX/TX | Source-synchronous 125 MHz word / 625 MHz bit clocks. Polarity is vendor-model tested; cable/receiver/transmitter skew and the adaptive input-delay range still need a documented interface budget. |
+| Parallel fast-DAC data, write/select and forwarded clocks | Source-synchronous outputs. Add generated output-clock relationships and device setup/hold plus board-skew budgets after confirming the FEB mapping. These paths must not be blanket false-pathed. |
+| ADC sample clock output | A forwarded sampling clock, requiring jitter/skew and ADC acceptance checks rather than an arbitrary output data delay. |
+| Slow-DAC, TES-DAC, ADC configuration and PROM serial buses | Internally divided serial clocks with peripheral timing requirements. Audit clock/data/select timing and readback paths against the actual device configuration; slow operation alone is not a timing exception. |
+| Rail-good inputs | Asynchronous status, captured by `U_RailGoodSync`. Any future input timing exception must stop at the first synchronizer stage. |
+| I2C buses | Asynchronous sampled/filtered serial inputs and open-drain outputs; review the controller input filtering and SCL/SDA timing separately from system-clock I/O setup/hold. |
+| Thermal alert | Asynchronous input currently read directly by `WarmTdmConfig`; add synchronization when completing monitoring support. Do not treat an unconstrained input as a verified CDC. |
+| LEDs, static inhibits, amplifier enables and unused LEMO | No external synchronous capture relationship. Sequencing/pulse behavior and electrical state remain functional requirements; LEMO inputs are currently unused. |
+| Regulator SYNC | Periodic control output with specified frequency and pulse behavior, covered by the power-sync tests; no external synchronous data capture relationship. |
+
+The 1G `REQP-52` warning is inherited from the pinned SURF `GigEthGtx7`: its
+`gtrefclk` and `gtrefclk_bufg` ports both receive `sysClk125`, which Warm TDM
+produces through an MMCM/BUFG. The shipped PHY checkpoint uses GTGREFCLK.
+BICEP's dedicated reference inputs are 250 MHz and 156.25 MHz, so connecting
+either directly to this 125 MHz PHY would require a corresponding PHY/CPLL
+configuration change. The present audit retains that PHY and its warning;
+Ethernet link/jitter acceptance remains outstanding. A pin-map or clock-group
+change cannot turn that fabric reference into a dedicated GTX reference path.
+
+The routed column CDC audit also shows that the broad asynchronous groups
+between `axilClk` and `timingRxWordClk` override two XPM Gray-counter
+`set_max_delay -datapath_only 8` constraints. Those groups need a path-level
+review so required CDC transfer bounds survive alongside intentional timing
+exceptions. `report_cdc` additionally flags unsafe/unknown crossings among
+`timingRxWordClk`, `adcWordClk` and `axilClk`; inspect their individual
+synchronizer, handshake and reset structures before waiver or correction.
+Passing setup/hold timing and physical-pin DRC does not resolve these CDC checks.

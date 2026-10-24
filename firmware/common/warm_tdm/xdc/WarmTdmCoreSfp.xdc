@@ -16,12 +16,10 @@
 # drives sfp0Tx* from fabric logic, and LOC-ing a fabric OBUF onto a GT site
 # fails place_design (Vivado 12-1411). Load this only from Ethernet targets,
 # alongside WarmTdmCore_1g.xdc / WarmTdmCore_10g.xdc.
-
-set_property PACKAGE_PIN K2 [get_ports {sfp0TxP}]
-set_property PACKAGE_PIN K1 [get_ports {sfp0TxN}]
-set_property PACKAGE_PIN L4 [get_ports {sfp0RxP}]
-set_property PACKAGE_PIN L3 [get_ports {sfp0RxN}]
-# set_property PACKAGE_PIN H2 [get_ports {sfp1TxP}]
-# set_property PACKAGE_PIN H1 [get_ports {sfp1TxN}]
-# set_property PACKAGE_PIN J4 [get_ports {sfp1RxP}]
-# set_property PACKAGE_PIN J3 [get_ports {sfp1RxN}]
+# BICEP uses a one-element vector, or a null vector in follower targets.
+# Keep these as direct XDC commands: read_xdc does not execute Tcl loops.
+# One query matches either scalar or bit 0 without returning the bit twice.
+set_property PACKAGE_PIN K2 [get_ports {sfp0TxP*}]
+set_property PACKAGE_PIN K1 [get_ports {sfp0TxN*}]
+set_property PACKAGE_PIN L4 [get_ports {sfp0RxP*}]
+set_property PACKAGE_PIN L3 [get_ports {sfp0RxN*}]

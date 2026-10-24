@@ -403,3 +403,7 @@ set_property -dict { PACKAGE_PIN B11  IOSTANDARD LVCMOS33 } [get_ports { tesDacC
 set_property -dict { PACKAGE_PIN B14  IOSTANDARD LVCMOS33 } [get_ports { tesDacCsL[5] }];
 set_property -dict { PACKAGE_PIN B10  IOSTANDARD LVCMOS33 } [get_ports { tesDacCsL[6] }];
 set_property -dict { PACKAGE_PIN A10  IOSTANDARD LVCMOS33 } [get_ports { tesDacCsL[7] }];
+
+# Configuration bank (FPGA schematic p8): VCCO_0 and CFGBVS_0 use P3.3VD.
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]

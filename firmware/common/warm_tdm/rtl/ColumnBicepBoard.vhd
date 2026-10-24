@@ -44,10 +44,10 @@ entity ColumnBicepBoard is
       pgpTxN             : out   slv(0 downto 0);
       pgpRxP             : in    slv(0 downto 0);
       pgpRxN             : in    slv(0 downto 0);
-      sfp0TxP            : out   sl;
-      sfp0TxN            : out   sl;
-      sfp0RxP            : in    sl;
-      sfp0RxN            : in    sl;
+      sfp0TxP            : out   slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
+      sfp0TxN            : out   slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
+      sfp0RxP            : in    slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
+      sfp0RxN            : in    slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
       timingRxClkP       : in    sl;
       timingRxClkN       : in    sl;
       timingRxDataP      : in    sl;
@@ -140,9 +140,26 @@ end entity ColumnBicepBoard;
 architecture rtl of ColumnBicepBoard is
    signal pgpTxPInt : slv(1 downto 0);
    signal pgpTxNInt : slv(1 downto 0);
+   signal sfp0TxPInt : sl;
+   signal sfp0TxNInt : sl;
+   signal sfp0RxPInt : sl;
+   signal sfp0RxNInt : sl;
 begin
    pgpTxP <= pgpTxPInt(0 downto 0);
    pgpTxN <= pgpTxNInt(0 downto 0);
+
+   -- Null vectors remove the unused GT interface from follower targets.
+   GEN_SFP : if RING_ADDR_0_G generate
+      sfp0TxP(0) <= sfp0TxPInt;
+      sfp0TxN(0) <= sfp0TxNInt;
+      sfp0RxPInt <= sfp0RxP(0);
+      sfp0RxNInt <= sfp0RxN(0);
+   end generate GEN_SFP;
+
+   GEN_NO_SFP : if not RING_ADDR_0_G generate
+      sfp0RxPInt <= '0';
+      sfp0RxNInt <= '0';
+   end generate GEN_NO_SFP;
 
    saFbSleep <= '1';
    sq1FbSleep <= '1';
@@ -194,10 +211,10 @@ begin
          timingTxClkN               => timingTxClkN, -- [out]
          timingTxDataP              => timingTxDataP, -- [out]
          timingTxDataN              => timingTxDataN, -- [out]
-         sfp0TxP                    => sfp0TxP, -- [out]
-         sfp0TxN                    => sfp0TxN, -- [out]
-         sfp0RxP                    => sfp0RxP, -- [in]
-         sfp0RxN                    => sfp0RxN, -- [in]
+         sfp0TxP                    => sfp0TxPInt, -- [out]
+         sfp0TxN                    => sfp0TxNInt, -- [out]
+         sfp0RxP                    => sfp0RxPInt, -- [in]
+         sfp0RxN                    => sfp0RxNInt, -- [in]
          bootCsL                    => bootCsL, -- [out]
          bootMosi                   => bootMosi, -- [out]
          bootMiso                   => bootMiso, -- [in]
