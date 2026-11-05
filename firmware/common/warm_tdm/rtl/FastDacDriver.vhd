@@ -3,7 +3,7 @@
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Platform   : 
--- Standard   : VHDL'93/02
+-- Standard   : VHDL 2008
 -------------------------------------------------------------------------------
 -- Description: Drives AD9767 DACs for SQ1 Bias, SQ1 Feedback or SA Feedback
 -------------------------------------------------------------------------------
@@ -31,6 +31,7 @@ entity FastDacDriver is
 
    generic (
       TPD_G            : time                 := 1 ns;
+      BICEP_G          : boolean              := false;
       SIMULATION_G     : boolean              := false;
       USE_BRAM_G       : boolean              := false;
       ROW_ADDR_BITS_G  : integer range 3 to 8 := 8;
@@ -41,6 +42,11 @@ entity FastDacDriver is
       timingRxRst125 : in sl;
 
       timingRxData : in LocalTimingType;
+      -- Controls are already synchronized to timingRxClk125 by the application.
+      initRequest : in sl := '1';
+      outputEnable : in sl := '1';
+      initDone : out sl := '0';
+      initIdle : out sl := '1';
 
       -- Currently driven dac values
       dacOut : out slv14Array(7 downto 0);
@@ -96,6 +102,8 @@ architecture rtl of FastDacDriver is
       CLK_1_RISE_S);
 
    type RegType is record
+      initDone       : sl;
+      initIdle       : sl;
       startup        : sl;
       logicalRow       : slv(7 downto 0);
       state          : StateType;
@@ -112,6 +120,8 @@ architecture rtl of FastDacDriver is
    end record RegType;
 
    constant REG_INIT_C : RegType := (
+      initDone       => '0',
+      initIdle       => '1',
       startup        => '1',
       logicalRow       => (others => '0'),
       state          => IDLE_S,
@@ -244,6 +254,8 @@ begin
    -- could expire before the rails settled and leave the fast DACs at their
    -- power-on default.  Software ZeroFastDacs commands provide a re-arm path
    -- after bring-up.
+   -- BICEP ignores this legacy timer; the AXI-domain rail sequencer owns
+   -- settling and the repeatable initRequest/initIdle/initDone handshake.
    U_PwrUpRst_1 : entity surf.PwrUpRst
       generic map (
          TPD_G         => TPD_G,
@@ -254,8 +266,7 @@ begin
          clk    => timingRxClk125,      -- [in]
          rstOut => pwrUpWaitDone);      -- [out]
 
-   comb : process (overrideWrAddr, overrideWrData, overrideWrValid, pwrUpWaitDone, r, ramDout,
-                   timingAxilReadMaster, timingAxilWriteMaster, timingRxData, timingRxRst125) is
+   comb : process (all) is
       variable v       : RegType;
       variable dacInt  : integer range 0 to 7;
       variable dacChip : integer range 0 to 3;
@@ -280,7 +291,7 @@ begin
          when IDLE_S =>
             v.dacNum := (others => '0');
             -- At startup, load logicalRow[0] ram values into dacs
-            if (r.startup = '1' and pwrUpWaitDone = '0') then
+            if (r.startup = '1' and (BICEP_G or pwrUpWaitDone = '0')) then
 --               v.startup  := '0';
                v.logicalRow := (others => '0');
                if (RAM_READ_LATENCY_C > 0) then
@@ -300,7 +311,7 @@ begin
                end if;
             end if;
 
-            if (overrideWrValid = '1') then
+            if (overrideWrValid = '1' and (not BICEP_G or (r.initDone = '1' and outputEnable = '1'))) then
                v.dacDb := overrideWrData(13 downto 0);
 
                v.dacNum := overrideWrAddr;
@@ -318,6 +329,11 @@ begin
             v.dacSel(dacChip)    := not r.dacNum(0);
             v.dacDb              := ramDout(dacInt)(13 downto 0);
             v.dacOutNext(dacInt) := ramDout(dacInt)(13 downto 0);
+            if BICEP_G and r.startup = '1' then
+               -- Power-cycle initialization must not replay stale RAM contents.
+               v.dacDb := toSlv(8192, 14);
+               v.dacOutNext(dacInt) := toSlv(8192, 14);
+            end if;
             v.state              := WRITE_S;
 
          when WRITE_S =>
@@ -374,7 +390,9 @@ begin
 
          when CLK_1_RISE_S =>
             v.dacClk := (others => '1');
-            v.dacSel := (others => '0');
+            if not BICEP_G then
+               v.dacSel := (others => '0');
+            end if;
             v.state  := IDLE_S;
 
          when others => null;
@@ -397,6 +415,32 @@ begin
       axiSlaveDefault(axilEp, v.axilWriteSlave, v.axilReadSlave, AXI_RESP_DECERR_C);
 
 
+      if BICEP_G then
+         v.initIdle := not initRequest;
+         -- The second update pulse falls on entry to IDLE. Acknowledge only
+         -- after that final edge, not when the input latches were written.
+         if r.state = IDLE_S and r.dacClk(0) = '1' then
+            v.initDone := '1';
+         end if;
+         if r.initDone = '1' and outputEnable = '0' then
+            v.state := IDLE_S;
+            v.dacWrt := (others => '0');
+            v.dacClk := (others => '0');
+            if r.dacClk = 0 and r.dacWrt = 0 then
+               v.dacSel := (others => '0');
+            end if;
+         end if;
+         if initRequest = '0' then
+            v.initDone := '0';
+            v.startup := '1';
+            v.state := IDLE_S;
+            v.dacDb := (others => '0');
+            v.dacWrt := (others => '0');
+            v.dacClk := (others => '0');
+            v.dacSel := (others => '0');
+         end if;
+      end if;
+
       if (timingRxRst125 = '1') then
          v := REG_INIT_C;
       end if;
@@ -410,6 +454,8 @@ begin
       timingAxilReadSlave  <= r.axilReadSlave;
       timingAxilWriteSlave <= r.axilWriteSlave;
 
+      initDone <= r.initDone;
+      initIdle <= r.initIdle;
       rin <= v;
 
    end process comb;

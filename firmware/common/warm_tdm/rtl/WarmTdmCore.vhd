@@ -115,6 +115,10 @@ entity WarmTdmCore is
       -- Bits 0..10: 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA, 3.3VA,
       --             2.0VA, 1.8VA, 5.3VA, -5.3VA, -3.3VA.
       railGood : in slv(10 downto 0) := (others => '0');
+      -- Application feedback, already synchronized to axilClk.
+      dacInitIdle  : in sl := '1';
+      dacInitDone  : in sl := '0';
+      dacInitError : in sl := '0';
 
       -- Analog Power
       anaPwrEn : out sl := '0';
@@ -481,6 +485,9 @@ begin
          feThermistorN     => feThermistorN,                       -- [in]
          ampPdB            => ampPdB,                              -- [out]
          railGood          => railGood,
+         dacInitIdle       => dacInitIdle,
+         dacInitDone       => dacInitDone,
+         dacInitError      => dacInitError,
          boardId           => boardId,                             -- [in]
          config            => config);                             -- [out]
 

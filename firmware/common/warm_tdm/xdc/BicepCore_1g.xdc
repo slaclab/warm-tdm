@@ -14,4 +14,8 @@ create_generated_clock -name ethClk     [get_pins {U_Application/U_WarmTdmCore_1
 
 create_generated_clock -name ethClkDiv2 [get_pins {U_Application/U_WarmTdmCore_1/U_PgpEthCore_1/GEN_ETH.U_EthCore_1/REAL_ETH_GEN.GIG_ETH_GEN.U_MMCM/MmcmGen.U_Mmcm/CLKOUT1}]
 
-# Ethernet is derived from gtRefClk0. Its crossings to AXI remain timed.
+# The Ethernet/AXI interface uses SURF asynchronous bridges even though the
+# clocks share a reference. Keep the related Ethernet clocks together.
+set_clock_groups -asynchronous \
+    -group [get_clocks {ethClk ethClkDiv2}] \
+    -group [get_clocks axilClk]

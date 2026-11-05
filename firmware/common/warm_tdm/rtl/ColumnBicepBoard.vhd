@@ -2,8 +2,8 @@
 -- Company    : SLAC National Accelerator Laboratory
 -- Description: BICEP physical interface over the shared board application.
 -- Native P/N timing pins carry the reversed RX clock pair; the receiver PLL
--- compensates its polarity. Fast DACs sleep, slow DACs stay reset,
--- and amplifier release awaits rail-qualified initialization. Not a bench image.
+-- compensates its polarity. DAC initialization is rail-qualified;
+-- outputs require explicit enable after initialization. Not a qualified bench image.
 -- This wrapper contains only static pin wiring and deliberate constant tie-offs.
 -------------------------------------------------------------------------------
 -- This file is part of Warm TDM. It is subject to the license terms in the
@@ -138,6 +138,7 @@ entity ColumnBicepBoard is
 end entity ColumnBicepBoard;
 
 architecture rtl of ColumnBicepBoard is
+   signal dacSleep : slv(0 downto 0);
    signal pgpTxPInt : slv(1 downto 0);
    signal pgpTxNInt : slv(1 downto 0);
    signal sfp0TxPInt : sl;
@@ -161,13 +162,11 @@ begin
       sfp0RxNInt <= '0';
    end generate GEN_NO_SFP;
 
-   saFbSleep <= '1';
-   sq1FbSleep <= '1';
-   sq1BiasSleep <= '1';
-   auxSleep <= '1';
+   saFbSleep <= dacSleep(0);
+   sq1FbSleep <= dacSleep(0);
+   sq1BiasSleep <= dacSleep(0);
+   auxSleep <= dacSleep(0);
    lemoOut <= (others => '0');
-   feDacLdacB <= (others => '1');
-   feDacResetB <= (others => '0');
 
    U_Application : entity warm_tdm.ColumnFpgaBoard
       generic map (
@@ -221,6 +220,7 @@ begin
          locScl                     => locScl, -- [inout]
          locSda                     => locSda, -- [inout]
          tempAlertL                 => tempAlertL, -- [in]
+         dacSleep                  => dacSleep,
          railGood                   => railGood, -- [in]
          pwrScl                     => pwrScl, -- [inout]
          pwrSda                     => pwrSda, -- [inout]
@@ -286,7 +286,7 @@ begin
          feDacMiso                  => feDacMiso, -- [in]
          feDacSclk                  => feDacSclk, -- [out]
          feDacSyncB                 => feDacSyncB, -- [out]
-         feDacLdacB                 => open, -- [out]
-         feDacResetB                => open, -- [out]
+         feDacLdacB                 => feDacLdacB, -- [out]
+         feDacResetB                => feDacResetB, -- [out]
          tesDelatch                 => tesDelatch); -- [out]
 end architecture rtl;

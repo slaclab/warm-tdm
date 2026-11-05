@@ -28,10 +28,25 @@ create_generated_clock -name timingTxWordClk [get_pins {U_Application/U_WarmTdmC
 create_generated_clock -name timingRxBitClk  [get_pins {U_Application/U_WarmTdmCore_1/U_Timing_1/U_TimingRx_1/U_ClockManager7_1/PllGen.U_Pll/CLKOUT0}]
 create_generated_clock -name timingRxWordClk [get_pins {U_Application/U_WarmTdmCore_1/U_Timing_1/U_TimingRx_1/U_ClockManager7_1/PllGen.U_Pll/CLKOUT1}]
 
-# Only independent reference-clock families are asynchronous. Keep clocks
-# derived from the same reference together, including AXI, PGP, timing TX,
-# Ethernet, DNA and ICAP. Their crossings must retain timing analysis.
+# Independent reference families. Keep each serializer's bit/word clocks
+# together so source-synchronous paths remain timed.
 set_clock_groups -asynchronous \
     -group [get_clocks -include_generated_clocks gtRefClk0] \
     -group [get_clocks -include_generated_clocks gtRefClk1] \
     -group [get_clocks -include_generated_clocks timingRxClk]
+
+# These interfaces use SURF CDC blocks even where clocks share a reference.
+# Do not include all axilClk descendants here: DNA/ICAP are separate domains.
+set_clock_groups -asynchronous \
+    -group [get_clocks axilClk] \
+    -group [get_clocks pgpClk] \
+    -group [get_clocks {timingTxBitClk timingTxWordClk}] \
+    -group [get_clocks -include_generated_clocks dnaDivClk] \
+    -group [get_clocks icapClk]
+
+# Asynchronous physical status inputs have no launch clock. End their
+# exceptions at the first SURF synchronizer stage; later stages remain timed.
+set_false_path -from [get_ports {railGood*}] \
+    -to [get_pins -hier -regexp {^.*/U_WarmTdmConfig_1/U_RailGoodSync/.*crossDomainSyncReg_reg\[0\]/D$}]
+set_false_path -from [get_ports tempAlertL] \
+    -to [get_pins -hier -regexp {^.*/U_WarmTdmConfig_1/U_TempAlertSync/.*crossDomainSyncReg_reg\[0\]/D$}]

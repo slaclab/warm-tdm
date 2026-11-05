@@ -637,6 +637,8 @@ begin
          rstOut(0) => bitRst,           -- [out]
          rstOut(1) => wordRst);         -- [out]
 
+   -- Results are consumed by the wordClk register bank; refClk is axilClk.
+   -- Use the SURF FIFO crossing even when both clocks share a reference.
    U_SyncClockFreq_REF : entity surf.SyncClockFreq
       generic map (
          TPD_G             => TPD_G,
@@ -645,7 +647,7 @@ begin
          REFRESH_RATE_G    => 100.0,
          CLK_LOWER_LIMIT_G => 124.0E6,
          CLK_UPPER_LIMIT_G => 126.0E6,
-         COMMON_CLK_G      => true,
+         COMMON_CLK_G      => false,
          CNT_WIDTH_G       => 32)
       port map (
          freqOut     => refClkFreq,     -- [out]
@@ -665,7 +667,7 @@ begin
          REFRESH_RATE_G    => 100.0,
          CLK_LOWER_LIMIT_G => 124.0E6,
          CLK_UPPER_LIMIT_G => 126.0E6,
-         COMMON_CLK_G      => true,
+         COMMON_CLK_G      => false,
          CNT_WIDTH_G       => 32)
       port map (
          freqOut     => wordClkFreq,    -- [out]

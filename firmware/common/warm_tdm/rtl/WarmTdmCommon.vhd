@@ -71,6 +71,10 @@ entity WarmTdmCommon is
 
       -- Raw carrier rail-good inputs; synchronized by WarmTdmConfig.
       railGood : in slv(10 downto 0) := (others => '0');
+      -- Application feedback, already synchronized to axilClk.
+      dacInitIdle  : in sl := '1';
+      dacInitDone  : in sl := '0';
+      dacInitError : in sl := '0';
 
       -- PGP ring address (status input, aggregated into the config bus)
       boardId : in slv(2 downto 0) := "000";
@@ -245,6 +249,9 @@ begin
          timingRxClkLocked => timingRxClkLocked,                   -- [in]
          tempAlertL        => tempAlertL,                          -- [in]
          railGood          => railGood,
+         dacInitIdle       => dacInitIdle,
+         dacInitDone       => dacInitDone,
+         dacInitError      => dacInitError,
          boardId           => boardId,                             -- [in]
          config            => config);                             -- [out]
 

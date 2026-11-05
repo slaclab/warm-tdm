@@ -125,7 +125,7 @@ through common configuration and timing. Its default is `false`; existing board
 tops retain the legacy profile. Three BICEP development targets now connect
 physical wrappers to the shared row/column applications; see the
 [target catalog](targets/README.md#bicep-development-targets). Monitor transports, front-end mapping, the Python board tree and
-DAC initialization remain tracked in the
+hardware qualification remain tracked in the
 [BICEP workstream](../docs/plans/bicep-support/README.md).
 
 `TimingTx` delegates its physical regulator outputs to `WarmTdmPowerSync`.
@@ -153,22 +153,22 @@ including counter resets, require all modes HIGH and `PwrSyncIdle=1`. The
 internal sequence-boundary synchronization retains its half-period rollover
 semantics, including when the physical outputs are HIGH.
 
-BICEP resets the analog-power *request* to zero and holds all `ampPdB` outputs low.
+BICEP resets the analog-power *request* to zero and initially holds all `ampPdB` outputs low.
 An explicit analog request still uses the existing timing-lock enable condition.
 `AnaPwrStatus` continues to report the enable state, not measured power or DAC
 readiness. Enable remains latched through timing-lock loss until software clears
-it or AXI reset occurs. A rail-qualified initialization/reinitialization state
-machine, settling/timeout handling and amplifier release remain unfinished.
+it or AXI reset occurs. DAC initialization and output release now use the
+[separate startup handshake](#bicep-dac-startup) below.
 No current BICEP image is qualified for hardware loading.
 
-The configuration window at core offset `0x7000` adds these read-only registers.
-Writes return DECERR. Existing register addresses and `BoardId` retain their
+The configuration window at core offset `0x7000` adds the identity/status
+registers below. Writes to read-only fields return DECERR. Existing register addresses and `BoardId` retain their
 meanings; carrier identity is a compiled profile, not a physical-board probe.
 
 | Relative offset | Field | Meaning |
 | --- | --- | --- |
 | `0x30` | CarrierType `[7:0]` | 0 legacy profile, 1 BICEP profile |
-| `0x34` | CarrierCapabilities `[31:0]` | Bit 0: rail-good inputs; bit 1: guarded HIGH/OSC regulator SYNC; remaining bits reserved zero |
+| `0x34` | CarrierCapabilities `[31:0]` | Bit 0: rail-good inputs; bit 1: guarded HIGH/OSC regulator SYNC; bit 2: DAC startup; remaining bits reserved zero |
 | `0x38` | RailGood `[10:0]` | Independently synchronized raw inputs; zero for legacy profile |
 
 RailGood bits 0 through 10 correspond to 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA,
@@ -296,12 +296,26 @@ The vendor-model regression and its invocation are described in
 
 ### BICEP constraint coverage
 
-The BICEP clock constraints separate the independent 250 MHz, 156.25 MHz and
-external timing-RX reference families. Column targets also separate the two ADC
-DCO families. AXI and PGP clocks come from the same MMCM; timing-TX and 1G
-Ethernet clocks also derive from reference 0. Keep those related clocks timed,
-including their DNA/ICAP descendants. Do not put a derived clock in a separate
-asynchronous group alongside its own parent family.
+BICEP uses `set_clock_groups -asynchronous` in `BicepCore.xdc`,
+`BicepAdc.xdc` and `BicepCore_1g.xdc`. The independent reference/DCO families
+are separated, as are the AXI, PGP, timing-TX, DNA/ICAP and Ethernet/AXI
+interfaces that use SURF CDC blocks. Serializer bit/word clocks and related
+Ethernet clocks stay together so their internal relationships remain timed.
+The first-stage rail-good and thermal-input exceptions also live in XDC.
+There is no implementation-time Tcl endpoint-discovery script.
+
+Follow the [SURF clock-group conventions](submodules/surf/docs/vhdl-conventions.md#clock-groups-and-implementation-constraints).
+The DAC startup request/enable levels cross through `SynchronizerVector` into
+timing-RX; idle/done levels cross back before AXI-domain aggregation. They are
+independent status/control levels with a return-to-zero initialization handshake,
+not a coherently sampled binary word. Rail-good and thermal status use SURF
+synchronizers. `TimingTx` frequency monitors use `SyncClockFreq` with
+`COMMON_CLK_G=false` to match the asynchronous grouping of their AXI reference
+and word-clock result domains. Both clocks derive from the same 125 MHz fabric
+reference through separate MMCM/PLL paths. Earlier BICEP reports classified the
+paths as safely timed when left timed; the FIFO change avoids relying on that
+relationship under the current clock groups, rather than demonstrating a failure
+of the previous hardware. Source-synchronous I/O still needs its own timing budget.
 
 The October FPGA schematic, p8 (`FPGA_CONFIG`), connects both `VCCO_0` and
 `CFGBVS_0` to `P3.3VD`. Both BICEP pinouts therefore set `CFGBVS=VCCO` and
@@ -331,7 +345,7 @@ zero-delay constraints or blanket I/O false paths are added to hide these gaps.
 | Slow-DAC, TES-DAC, ADC configuration and PROM serial buses | Internally divided serial clocks with peripheral timing requirements. Audit clock/data/select timing and readback paths against the actual device configuration; slow operation alone is not a timing exception. |
 | Rail-good inputs | Asynchronous status, captured by `U_RailGoodSync`. Any future input timing exception must stop at the first synchronizer stage. |
 | I2C buses | Asynchronous sampled/filtered serial inputs and open-drain outputs; review the controller input filtering and SCL/SDA timing separately from system-clock I/O setup/hold. |
-| Thermal alert | Asynchronous input currently read directly by `WarmTdmConfig`; add synchronization when completing monitoring support. Do not treat an unconstrained input as a verified CDC. |
+| Thermal alert | Captured by `U_TempAlertSync` for both profiles. The BICEP physical-input exception ends at the first synchronizer D pin. |
 | LEDs, static inhibits, amplifier enables and unused LEMO | No external synchronous capture relationship. Sequencing/pulse behavior and electrical state remain functional requirements; LEMO inputs are currently unused. |
 | Regulator SYNC | Periodic control output with specified frequency and pulse behavior, covered by the power-sync tests; no external synchronous data capture relationship. |
 
@@ -344,11 +358,112 @@ configuration change. The present audit retains that PHY and its warning;
 Ethernet link/jitter acceptance remains outstanding. A pin-map or clock-group
 change cannot turn that fabric reference into a dedicated GTX reference path.
 
-The routed column CDC audit also shows that the broad asynchronous groups
-between `axilClk` and `timingRxWordClk` override two XPM Gray-counter
-`set_max_delay -datapath_only 8` constraints. Those groups need a path-level
-review so required CDC transfer bounds survive alongside intentional timing
-exceptions. `report_cdc` additionally flags unsafe/unknown crossings among
-`timingRxWordClk`, `adcWordClk` and `axilClk`; inspect their individual
-synchronizer, handshake and reset structures before waiver or correction.
-Passing setup/hold timing and physical-pin DRC does not resolve these CDC checks.
+The earlier routed column audit showed two XPM Gray-counter
+`set_max_delay -datapath_only 8` constraints overridden by clock groups.
+Restoring the standard clock-group policy does not resolve that physical-bound
+qualification item: SURF wrappers can instantiate XPM internally. Inspect each
+instance's effective constraints and physical requirements in the new build;
+do not waive an ignored bound or infer safe CDC from positive setup/hold slack.
+See [AMD's exception-precedence guidance](https://docs.amd.com/r/2024.1-English/ug1387-acap-hardware-ip-platform-dev-methodology/Clock-Exceptions-Precedence-Over-set_max_delay).
+
+Fresh Vivado 2024.1 `report_cdc -details`, clock-interaction, ignored-exception,
+bus-skew and methodology reports remain required for all three targets. Review
+reset/handshake/RAM structures and repair any raw crossings in RTL using SURF
+blocks. Clock groups remove inter-domain timing analysis; they do not establish
+CDC correctness. Earlier routed results do **not** qualify this revision.
+
+### BICEP DAC startup
+
+This interface is implemented on `bicep-support`; legacy targets retain their
+one-shot startup and existing register map. BICEP capability bit 2 advertises the
+new controls. All following offsets are relative to `WarmTdmConfig`:
+
+| Offset | Access | Field |
+| --- | --- | --- |
+| `0x3C[0]` | RW | `DacOutputEnable`, explicit output request; resets off |
+| `0x40[0]` | RO | `DacReady`, initialization and settling complete |
+| `0x40[1]` | RO | `DacOutputsEnabled`, qualified enable driving amplifier/SLEEP controls |
+| `0x40[2]` | RO | `DacInitRequest`, held until power/timing loss or initialization fault |
+| `0x40[10:8]` | RO | State: 0 off, 1 qualify, 2 initialize, 3 settle, 4 ready, 5 fault |
+| `0x44[5:0]` | RO | Sticky faults: qualification timeout, initialization timeout, rail loss, timing loss, serial error, completion lost |
+
+`WarmTdmDacStartup` runs on the live AXI clock. After an analog-power request,
+all 11 synchronized rail-good bits, actual analog enable, timing lock and **every
+engine's idle acknowledgement** must remain good for 2 seconds. Qualification
+and initialization each have a 5-second timeout. Timings are compile-time policy
+at 125 MHz, with shorter simulation values; they are not measured board ramp
+limits. An engine must acknowledge the low request before it can accept another
+high request, even if its timing clock stopped partway through initialization.
+Completion is synchronized back to AXI; a further 1 ms settling wait precedes
+`DacReady`.
+
+The row engine loads all 32 outputs with `0x2000`; the four column fast-DAC
+engines load all eight outputs each with `0x2000`, independent of old RAM contents.
+BICEP row sequencing separates IQSEL changes from falling write strobes, and
+column updates retain IQSEL through clock pulses. Neither engine performs normal
+manual/timed updates while outputs are disabled. Initialization finishes only
+after both update-clock pulses have fallen.
+
+On `bicep-support`, `ColumnFpgaBoard` instantiates `FeSpi` for the front-end
+serial DACs. It owns the slow-DAC and TES SPI engines, TES relay/LDAC registers,
+and board-specific reset and output gating. The board crossbar retains the
+existing FE SPI (`0xC0800000`), TES controls (`0xC0900000`) and TES SPI
+(`0xC0901000`) windows. All subsystem controls/status use `axilClk`; idle/done
+require both serial engines, while either engine can report an error. The legacy
+profile retains host-driven SPI, reset/LDAC defaults and the TES power-up pulse;
+its startup status is idle=1, done=0, error=0.
+
+The BICEP profile instantiates `BicepDacSpi` inside `FeSpi`, using the existing
+SURF SPI engine and shadow-address layout.
+It releases the two AD5679R-2 resets, waits 1 ms, sends `0x700001` to each chip,
+then sends write-and-update zero codes to all 16 channels on each. This implements
+the schematic's external 2.5 V reference with GAIN low. Reset restores midscale
+and the internal reference; therefore host reset/reference commands are rejected.
+Firmware cannot remove reference contention before it gains control of the
+populated hardware. See [ADI's reference/reset description](https://www.analog.com/media/en/technical-documentation/data-sheets/AD5674-5674R-5679-5679R.pdf),
+page 28. All eight AD5542 TES input registers receive zero, then LDAC is pulsed
+low for 1 ms. FE LDAC stays high because each command updates its DAC directly.
+
+The serial wrapper owns each SPI engine during startup. Host writes require
+initialized, enabled outputs; premature writes and startup-owned commands return
+SLVERR. Reads return existing shadow contents once initialized. A transaction
+already in progress drains before another initialization starts, including after
+power loss. Serial completion acknowledges emitted bits, **not device readback**;
+an absent DAC cannot be detected by these write-only buses. The controller's
+serial-error bit covers transport responses, not analog verification.
+
+Sleep stays asserted and amplifiers remain disabled until software writes
+`DacOutputEnable=1` **after** readiness. Early requests are discarded, and saved
+configuration must not restore this enable. The low-level Python profile marks
+it `NoConfig`. Rail/timing loss revokes output enable on the AXI domain, clears
+the request and starts initialization again when prerequisites recover. It never
+automatically re-enables outputs. Timeout/serial faults require analog off/on;
+that action also clears sticky diagnostics. A missing initial timing clock now
+produces a qualification timeout even though analog power cannot yet turn on.
+The synchronizers qualify sampled levels; they do not capture every narrow glitch.
+
+`DacReady` describes programmed state, not electrical acceptance or the fast-DAC
+wake-up transient after SLEEP release. Confirm output settling on the bench before
+starting acquisition. Row permutation, column functional conversions and the full
+BICEP Python board tree remain separate unfinished work. These are development
+images; the new automatic initialization itself writes DACs after analog enable.
+
+### BICEP external timing budget inputs
+
+No routed trace-length or cable-skew budgets are available. The following device
+limits establish the remaining budget calculations, without assuming zero board
+skew or applying fabricated I/O delays:
+
+| Interface | Device limit and board term still needed |
+| --- | --- |
+| AD9681 data/FCO relative to DCO | At 125 MSPS in two-lane, 16-bit DDR framing, `tSAMPLE/16=0.5 ns`; data and frame transitions are specified at `0.2..0.8 ns` after DCO. Add signed data-minus-clock flight-time bounds: input min `0.2+deltaMin`, max `0.8+deltaMax`, for each DCO and both DDR edges. The 90 ps lane offset and configured output phase/mode must be included consistently. |
+| AD9767 parallel inputs | Data setup 2 ns, hold 1.5 ns; WRT/CLK pulse width at least 3.5 ns. IQSEL changes only with IQWRT/IQCLK low and at least 0.5 ns after their falling edges. For a forwarded capture strobe, output max is `2+deltaMax` and min is `-1.5+deltaMin`, where delta is data flight time minus strobe flight time. SEL/strobe relationships need their own checks. |
+| Timing link | Use the emitted 625 MHz bit-clock/125 MHz word-clock relationship, compensated RX phase, serializer clock-to-output, receiver setup/hold, cable pair skew and IDELAY acquisition range. A cable length by itself would not establish pair skew. |
+
+Sources: [AD9681 Rev. D, Table 4 and Figures 3–5](https://www.analog.com/media/en/technical-documentation/data-sheets/ad9681.pdf),
+[AD9767 Rev. G, Table 3 and Figure 64](https://www.analog.com/media/en/technical-documentation/data-sheets/ad9763_9765_9767.pdf).
+For a chosen skew envelope, verify the corresponding generated strobes, min/max
+I/O timing, minimum pulses and delay-tap margins in Vivado and on the bench.
+Pulse-generating state machines are not ordinary free-running forwarded clocks;
+model their actual edge relationships. Until those bounds and reports exist,
+external timing and the inherited 1G fabric-reference warning remain open.

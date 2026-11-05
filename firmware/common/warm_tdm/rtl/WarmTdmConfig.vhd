@@ -3,7 +3,7 @@
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Platform   : 
--- Standard   : VHDL'93/02
+-- Standard   : VHDL 2008
 -------------------------------------------------------------------------------
 -- Description: 
 -------------------------------------------------------------------------------
@@ -47,6 +47,10 @@ entity WarmTdmConfig is
       tempAlertL        : in sl;
       -- Raw carrier rail-good inputs; synchronized by WarmTdmConfig.
       railGood : in slv(10 downto 0) := (others => '0');
+      -- Application feedback, already synchronized to axilClk.
+      dacInitIdle  : in sl := '1';
+      dacInitDone  : in sl := '0';
+      dacInitError : in sl := '0';
 
       -- PGP ring address (hardware-discovered, same axilClk domain), aggregated
       -- into the config bus as the frame-header boardId.
@@ -71,6 +75,7 @@ architecture rtl of WarmTdmConfig is
       adcFilterEn    : slv(7 downto 0);
       groupId        : slv(7 downto 0);
       ledEn          : sl;
+      dacEnable      : sl;
       axilWriteSlave : AxiLiteWriteSlaveType;
       axilReadSlave  : AxiLiteReadSlaveType;
    end record;
@@ -82,6 +87,7 @@ architecture rtl of WarmTdmConfig is
       adcFilterEn    => (others => '0'),
       groupId        => (others => '0'),
       ledEn          => '1',
+      dacEnable      => '0',
       axilWriteSlave => AXI_LITE_WRITE_SLAVE_INIT_C,
       axilReadSlave  => AXI_LITE_READ_SLAVE_INIT_C);
 
@@ -89,12 +95,58 @@ architecture rtl of WarmTdmConfig is
    signal rin : RegType;
 
    signal timingRxClkLockedSync : sl;
+   signal tempAlertSync : sl;
+   signal dacInitRequest, dacReady : sl;
+   signal dacState : slv(2 downto 0);
+   signal dacFault : slv(5 downto 0);
+   signal dacEnable : sl;
    signal railGoodSync : slv(10 downto 0);
    constant CARRIER_TYPE_C : slv(7 downto 0) := toSlv(ite(BICEP_G, 1, 0), 8);
-   -- Bit 0: physical rail-good inputs; bit 1: guarded HIGH/OSC regulator SYNC.
-   constant CARRIER_CAPS_C : slv(31 downto 0) := toSlv(ite(BICEP_G, 3, 0), 32);
+   -- Bit 0: rail-good; bit 1: guarded HIGH/OSC SYNC; bit 2: DAC startup.
+   constant CARRIER_CAPS_C : slv(31 downto 0) := toSlv(ite(BICEP_G, 7, 0), 32);
 
 begin
+
+   U_TempAlertSync : entity surf.Synchronizer
+      generic map (
+         TPD_G  => TPD_G,
+         INIT_G => "11")
+      port map (
+         clk     => axilClk,
+         rst     => axilRst,
+         dataIn  => tempAlertL,
+         dataOut => tempAlertSync);
+
+   GEN_BICEP_STARTUP : if BICEP_G generate
+      U_DacStartup : entity warm_tdm.WarmTdmDacStartup
+         generic map (
+            TPD_G => TPD_G,
+            SETTLE_CYCLES_G => ite(SIMULATION_G, 16, integer(2.0*AXIL_CLK_FREQ_G)),
+            TIMEOUT_CYCLES_G => ite(SIMULATION_G, 1024, integer(5.0*AXIL_CLK_FREQ_G)),
+            DAC_SETTLE_CYCLES_G => ite(SIMULATION_G, 16, integer(0.001*AXIL_CLK_FREQ_G)))
+         port map (
+            clk          => axilClk,
+            rst          => axilRst,
+            powerEnable  => r.anaPwrEnAxi,
+            railsGood    => uAnd(railGoodSync) and r.anaPwrEn,
+            timingLocked => timingRxClkLockedSync,
+            initIdle     => dacInitIdle,
+            initDone     => dacInitDone,
+            initError    => dacInitError,
+            initRequest  => dacInitRequest,
+            ready        => dacReady,
+            state        => dacState,
+            fault        => dacFault);
+      dacEnable <= r.dacEnable and dacReady and r.anaPwrEnAxi and
+                   uAnd(railGoodSync) and timingRxClkLockedSync;
+   end generate;
+   GEN_LEGACY_STARTUP : if not BICEP_G generate
+      dacInitRequest <= '1';
+      dacEnable <= '1';
+      dacReady <= '0';
+      dacState <= (others => '0');
+      dacFault <= (others => '0');
+   end generate;
 
    U_RailGoodSync : entity surf.SynchronizerVector
       generic map (
@@ -145,7 +197,7 @@ begin
       axiSlaveRegister(axilEp, X"00", 0, v.anaPwrEnAxi);
       axiSlaveRegisterR(axilEp, X"00", 1, r.anaPwrEn);
       axiSlaveRegister(axilEp, X"14", 0, v.ledEn);
-      axiSlaveRegisterR(axilEp, X"18", 0, tempAlertL);
+      axiSlaveRegisterR(axilEp, X"18", 0, tempAlertSync);
       axiSlaveRegister(axilEp, X"20", 0, v.asicReset);
       axiSlaveRegister(axilEp, X"24", 0, v.adcFilterEn);
       axiSlaveRegister(axilEp, X"28", 0, v.groupId);
@@ -157,6 +209,18 @@ begin
       axiSlaveRegisterR(axilEp, X"34", 0, CARRIER_CAPS_C);
       if BICEP_G then
          axiSlaveRegisterR(axilEp, X"38", 0, railGoodSync);
+         axiSlaveRegister(axilEp, X"3C", 0, v.dacEnable);
+         axiSlaveRegisterR(axilEp, X"40", 0, dacReady);
+         axiSlaveRegisterR(axilEp, X"40", 1, dacEnable);
+         axiSlaveRegisterR(axilEp, X"40", 2, dacInitRequest);
+         axiSlaveRegisterR(axilEp, X"40", 8, dacState);
+         axiSlaveRegisterR(axilEp, X"44", 0, dacFault);
+         -- Enabling before readiness is deliberately not queued. Recovered
+         -- hardware needs a fresh explicit enable, never a stale request.
+         if dacReady = '0' or uAnd(railGoodSync) = '0' or
+            timingRxClkLockedSync = '0' or v.anaPwrEnAxi = '0' then
+            v.dacEnable := '0';
+         end if;
       else
          axiSlaveRegisterR(axilEp, X"38", 0, toSlv(0, 11));
       end if;
@@ -189,7 +253,9 @@ begin
       config.adcFilterEn <= r.adcFilterEn;
       config.ledEn       <= r.ledEn;
       config.anaPwrEn    <= r.anaPwrEn;
-      config.ampPdB      <= (others => ite(BICEP_G, '0', '1')); -- BICEP held off pending DAC initialization
+      config.ampPdB      <= (others => dacEnable);
+      config.dacInit     <= dacInitRequest;
+      config.dacEnable   <= dacEnable;
       config.asicReset   <= r.asicReset;
 
    end process;

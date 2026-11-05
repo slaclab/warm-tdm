@@ -48,7 +48,7 @@ def compiled(tmp_path_factory):
     command("-i", *FLAGS, "--work=surf", *[str(SURF / f) for f in SOURCES])
     command("-i", *FLAGS, "--work=warm_tdm",
             *[str(ROOT / "firmware/common/warm_tdm/rtl" / f) for f in [
-                "WarmTdmPkg.vhd", "TimingPkg.vhd", "WarmTdmConfig.vhd", "WarmTdmPowerSync.vhd",
+                "WarmTdmPkg.vhd", "TimingPkg.vhd", "WarmTdmDacStartup.vhd", "WarmTdmConfig.vhd", "WarmTdmPowerSync.vhd",
                 "WarmTdmXadcWiring.vhd"]])
     command("-i", *FLAGS, str(HERE / "BoardSupportTb.vhd"))
     command("-m", *FLAGS, "BoardSupportTb")
@@ -57,7 +57,7 @@ def compiled(tmp_path_factory):
 
 @pytest.mark.parametrize("bicep", [False, True], ids=["legacy", "bicep"])
 def test_board_support(compiled, bicep):
-    run_cocotb(compiled, bicep, "BoardSupportTb", "board_support_cocotb", 3)
+    run_cocotb(compiled, bicep, "BoardSupportTb", "board_support_cocotb", 4)
 
 
 def run_cocotb(compiled, bicep, bench, module, case_count):
@@ -169,7 +169,7 @@ end package;
         analyze(path, library)
         complete.add(key)
 
-    for entity in ["WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
+    for entity in ["WarmTdmDacStartup", "BicepDacSpi", "FastDacDriver", "RowDacDriver", "WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
                    "TimingTx", "TimingRx", "Timing", "WarmTdmCommon", "WarmTdmCore",
                    "ColumnFpgaBoard", "RowFpgaBoard", "ColumnBicepBoard",
                    "RowBicepBoard"]:

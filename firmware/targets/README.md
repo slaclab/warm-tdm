@@ -124,8 +124,8 @@ the target Tcl. Only the coordinator loads the SFP0 serial-pin constraints,
 following the existing column targets. Both wrappers expose only the active
 PGP lane; the row wrapper omits SFP serial ports.
 The column wrapper selects two slow-DAC chip selects through `FE_DAC_CHIPS_G`;
-legacy column tops default to three. This establishes transport width only,
-not BICEP channel allocation, reference configuration or startup sequencing.
+legacy column tops default to three. Automatic initialization selects external
+references and zeros both devices; functional channel allocation is still pending.
 
 Each target loads one complete board pinout plus `BicepCore.xdc`. Column targets
 also load `BicepAdc.xdc`; the coordinator additionally loads `BicepCore_1g.xdc`
@@ -135,23 +135,24 @@ vectors when false, so followers have no SFP serial pads. The shared SFP XDC
 accepts either the legacy scalar ports or the BICEP `[0]` ports. The BICEP
 core timing files account for the `U_Application/` wrapper hierarchy; keep their
 clock definitions consistent with the RTL when changing clock architecture.
-Independent reference-clock families are separated; clocks derived from one
-reference remain timed against each other. BICEP target message overrides retain
+Clock-domain boundaries use asynchronous groups in those XDC files and SURF
+synchronization modules in RTL. Fresh Vivado CDC review and qualification of
+ignored XPM Gray-counter bounds remain required. BICEP target message overrides retain
 ruckus message settings but restore errors for missing I/O standards, pin
 locations and configuration voltage. Pin provenance is in the
 [October pin table](../../docs/reference/bicep-fpga-pins.csv).
 
-**These are scaffolds, not hardware-loading candidates.** Fast-DAC SLEEP remains
-HIGH, column slow-DAC RESET remains LOW and LDAC remains HIGH, and the existing
-BICEP profile holds amplifier enables LOW. Row ADC power-down is HIGH; unused
-LEMO outputs are LOW. The native timing RX P/N pins are AA4/AB4, carrying the
-schematic's N/P nets. Both BICEP tops default `TIMING_RX_CLK_INVERT_G=true`,
-which selects 180-degree receiver PLL outputs; see the
-[clock convention](../FIRMWARE_GUIDE.md#bicep-timing-rx-clock-polarity). The current
-row permutation is still legacy. Power-cycle initialization, monitor drivers,
-front-end mapping and a BICEP Python board tree remain in the
-[implementation plan](../../docs/plans/bicep-support/README.md). `AnaPwrStatus`
-retains its existing enable-request meaning and does not indicate DAC readiness.
+**These are development targets, not qualified hardware-loading candidates.**
+Fast-DAC SLEEP and amplifier inhibits now depend on rail-qualified initialization
+and a separate explicit output enable. Requesting analog power starts automatic
+DAC programming; the column slow-DAC resets are released for that sequence.
+See the [startup/register contract](../FIRMWARE_GUIDE.md#bicep-dac-startup).
+Row ADC power-down remains HIGH and unused LEMO outputs LOW. Native timing RX
+pins AA4/AB4 carry reversed schematic N/P nets; both BICEP tops select 180-degree
+receiver PLL outputs. The row permutation is still legacy. Monitor drivers,
+front-end mapping, the full Python board tree and fresh Vivado/bench qualification
+remain in the [implementation plan](../../docs/plans/bicep-support/README.md).
+`AnaPwrStatus` retains its enable-output meaning and does not indicate DAC readiness.
 
 ## Retired targets
 

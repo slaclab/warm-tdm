@@ -56,11 +56,39 @@ uses test-only finite binary32 models. Their oracle uses independent exact
 arithmetic. Do not select VCS through `WARM_TDM_SIM` to turn this into a
 generated-IP test: use the native target below.
 
-The carrier foundation regression checks both legacy and BICEP profiles:
+The carrier/startup regression checks both legacy and BICEP profiles:
 
 ```bash
 .venv/bin/python -m pytest tests/warm_tdm/board_support software/tests/test_bicep_register_profiles.py -q
 ```
+
+The DAC startup cases exercise production `WarmTdmDacStartup`, row/fast DAC
+sequencers, `BicepDacSpi` and SURF SPI/shadow RAM. Pin scoreboards decode all
+initialization writes and check select/strobe separation. Parallel DAC RAM returns
+nonzero fixture values to verify that initialization ignores stale tables; AXI
+CDC transport is substituted in that fixture. Tests also cover faults, rearming,
+stopped timing clocks, stale acknowledgements and power loss during a host SPI
+transaction. These are functional tests, not routed timing or analog acceptance.
+The frequency-monitor CDC regression elaborates the actual `TimingTx`
+instantiations with real SURF `SyncClockFreq`/FIFO logic and distinct clocks.
+It checks that both results progress and change only on the destination clock.
+The common-clock bypass fails this deliberately different-frequency stress case,
+but passes the same check with ideal aligned 125 MHz clocks. Production AXI/TX
+clocks share a reference; this test does not establish a historical hardware
+failure, model metastability or qualify routed timing.
+
+After fresh Vivado 2024.1 builds, run the read-only CDC audit in a new evidence
+directory (use a checkpoint built with the current BICEP XDC clock groups):
+
+```sh
+vivado -mode batch -source tests/warm_tdm/board_support/audit_bicep_cdc.tcl \
+  -tclargs /path/to/new_routed.dcp /path/to/new-evidence
+```
+
+Review detailed crossings, clock interactions, ignored exceptions, bus skew and
+remaining setup/hold failures. The known XPM Gray max-delay overrides require
+physical qualification; the audit produces evidence, not an automatic CDC waiver.
+
 
 It covers reset/analog requests, independent carrier and ring identity, raw
 rail-good status, every regulator-output mode combination, reset/stopped power

@@ -12,22 +12,25 @@ The implemented interfaces and limits are in the
 Existing board tops retain the default legacy profile. The three development
 targets and their two physical wrappers/pinouts now exist; the
 [target catalog](../../../firmware/targets/README.md#bicep-development-targets)
-describes the initial role/part/depth choices and static inhibits. They remain
+describes the initial role/part/depth choices and default output inhibits. They remain
 outside the release build list. Development images have been built, but the BICEP device tree and hardware
 acceptance remain incomplete. No owning issue has been created.
 
-The first increment establishes the shared controls before adding pin-facing
-tops. `WarmTdmPowerSync` supports HIGH/OSC with HIGH initial/reset values and
+The shared controls are connected through the physical wrappers. `WarmTdmPowerSync` supports HIGH/OSC with HIGH initial/reset values and
 boundary-aligned transitions. Both profiles assert output reset asynchronously;
 legacy retains A/B LOW and C HIGH reset levels. `TimingTx` rejects LOW/reserved modes and allows
 divider writes only at idle, within 53–62 (default 57). This follows the October
 schematic's common 1.0–1.2 MHz synchronization band; the
 [derivation](../../reference/bicep-schematic-intake.md#bicep-osc-frequency-decision)
-also records the June population difference. The analog request
-resets off and amplifier enables remain low. This does not yet implement rail-
-qualified DAC startup, timeout/recovery or amplifier release. Raw rail status is
-not initialization readiness. Analog enable retains the existing sticky behavior
-through timing-lock loss until explicitly cleared or reset.
+also records the June population difference. The analog request resets off.
+Rail-qualified DAC initialization, timeouts, explicit output enable and repeatable
+startup are now implemented locally. Analog enable retains its sticky meaning;
+DAC readiness and output enable are separate. The
+[startup contract](../../../firmware/FIRMWARE_GUIDE.md#bicep-dac-startup) describes
+registers, handshake, settling and recovery. The column profile follows the
+user-selected schematic population: two AD5679R-2 devices with external 2.5 V
+references. It disables their internal references and initializes all slow/TES
+outputs to zero; parallel DACs initialize to midscale independently of RAM.
 
 Focused GHDL/cocotb coverage checks both profiles' reset/configuration, all power
 mode combinations, stopped power clocks, individual rail inputs and independent
@@ -41,38 +44,54 @@ These are not vendor simulation, full source elaboration, synthesis,
 clock-routing or bench evidence; see the
 [regression entry point](../../../tests/warm_tdm/board_support/test_board_support.py).
 
-**Next:** resolve CDC exception coverage and external timing budgets, then
-implement rail-qualified DAC initialization and reinitialization. Physical wrappers retain
-native AA4/AB4 P/N pins and select the documented 180-degree PLL outputs.
-Complete the row permutation and column channel/reference profile before
-releasing the fast-DAC sleep and slow-DAC reset inhibits.
-Vendor elaboration, placement and the BICEP physical pin checks are now covered.
-Clock/CDC and electrical acceptance remain open; development images retain the
-front-end inhibits.
+**Next:** restore remote Vivado access and rebuild all three BICEP targets with
+Vivado 2024.1. Both rdsrv419 and rdsrv401 SSH attempts timed out during this
+increment, so none of the new startup or CDC changes has vendor build evidence.
+Inspect detailed CDC/reset/RAM paths and Gray-transfer bounds with
+[`audit_bicep_cdc.tcl`](../../../tests/warm_tdm/board_support/audit_bicep_cdc.tcl).
+Clock groups do not establish CDC safety; review crossings structurally and fix
+missing synchronization in RTL with SURF blocks.
+Then complete row permutation, column functional conversions, monitoring and the
+full BICEP Python board tree before hardware loading. Physical timing inversion
+still uses the accepted native pins and 180-degree PLL outputs.
 
-The constraint follow-up removes follower SFP serial ports through null
-vectors, sets the schematic-confirmed 3.3 V configuration bank properties, and
-replaces overlapping asynchronous clock groups with independent reference
-families. Related AXI/PGP/timing-TX/Ethernet clocks now remain timed. Target
-`vivado/messages.tcl` overrides restore physical-I/O DRC errors after ruckus
-loads its defaults. Shared SFP pin assignments use direct XDC commands, verified
-with Vivado for both scalar and vector ports; ordinary Tcl execution alone did
-not catch an unsupported loop in the first attempt.
+The constraints now use XDC asynchronous clock groups for independent clock
+families and SURF-protected domain interfaces, retaining timed serializer
+bit/word relationships. The implementation-only endpoint-discovery script has
+been removed. DAC startup controls/status and raw carrier inputs already use
+SURF synchronizers. `TimingTx` frequency monitors now enable the SURF FIFO
+crossing from the AXI reference domain into the word-clock register bank.
+The SURF VHDL conventions now state the XDC clock-group policy explicitly.
+The previously reported XPM Gray max-delay overrides remain an open physical
+qualification item; inspect effective constraints and bus-skew requirements in
+the new Vivado build. The local constraint tests do not establish netlist CDC.
+No board/cable skew budgets are available. The
+[device-limit derivation](../../../firmware/FIRMWARE_GUIDE.md#bicep-external-timing-budget-inputs)
+records ADC/DAC limits and the missing signed board terms; no arbitrary zero-skew
+I/O constraints were added. The inherited 1G fabric GTX reference remains open.
 
-Local board-support/register checks pass (22). The row and column follower
-`make prom` builds pass. All three BICEP designs pass strict physical-I/O
-checks and negative controls. Corrected coordinator implementations meet routed timing and generate images
-from copied, fully linked `opt_design` checkpoints after fixing shared SFP
-constraints. The BICEP coordinator has only 0.025 ns setup margin. The
-source manifest, patch, reports and images are retained in ignored
-`build-evidence/bicep-qual-20261023/`. Detailed scope/results are in phase 3.
+Local board-support/register checks pass (30, including the frequency CDC
+regression with real SURF FIFOs and distinct clocks). The common-clock bypass
+fails that different-frequency stress case but passes with ideal aligned 125 MHz
+clocks. Earlier BICEP reports marked AXI/TX paths safely timed; the new FIFO
+setting follows the asynchronous constraint policy, not a demonstrated failure
+of the previous hardware. Pin-sequence scoreboards
+verify all 32 row and 32 column fast-DAC startup writes, both slow-DAC reference
+commands and 32 slow outputs, and eight TES writes followed by LDAC. Tests cover
+reinitialization, an in-flight host SPI transfer, stopped timing clocks, stale
+idle/completion acknowledgements, prerequisite loss, timeouts and explicit output
+arming. The parallel DAC fixture supplies nonzero RAM values and substitutes AXI
+CDC transport; the serial test uses the real SURF SPI engine/inferred shadow RAM.
+These checks do not establish analog behavior or implemented CDC/timing.
 
-The [constraint audit](../../../firmware/FIRMWARE_GUIDE.md#bicep-constraint-coverage)
-records external timing budgets still needed, overridden Gray-counter max-delay
-constraints and CDC findings, the inherited 1G fabric GTX reference, and the
-currently unsynchronized thermal-alert input. Monitoring
-integration must add that synchronizer. Positive internal slack alone must not
-close those obligations.
+The earlier row/follower full builds and corrected coordinator implementation
+results in phase 3 describe the **previous inhibited revision**, not the present
+source. Their manifests/reports/images remain in ignored
+`build-evidence/bicep-qual-20261023/`. SFP pin assignments, strict physical-I/O
+checks and the native timing input/PLL solution remain unchanged. Automatic DAC
+programming is now active after an analog-power request; output release still
+requires a separate post-readiness software enable. These targets remain outside
+the release list and are not qualified hardware-loading candidates.
 
 Evidence: [schematic analysis](../../reference/bicep-schematic-intake.md),
 [target conventions](../../../firmware/targets/README.md),

@@ -88,3 +88,21 @@ def test_power_sync_driver_profile(bicep):
         assert timing.PwrSyncIdle.mode == "RO"
         assert timing.SyncPeriodDiv2.minimum == 53
         assert timing.SyncPeriodDiv2.maximum == 62
+
+
+@pytest.mark.parametrize("bicep", [False, True])
+def test_dac_startup_profile(bicep):
+    config = driver("WarmTdmConfig")(bicep=bicep)
+    for name, offset, bit, size, mode in [
+        ("DacOutputEnable", 0x3C, 0, 1, "RW"),
+        ("DacReady", 0x40, 0, 1, "RO"),
+        ("DacOutputsEnabled", 0x40, 1, 1, "RO"),
+        ("DacInitRequest", 0x40, 2, 1, "RO"),
+        ("DacStartupState", 0x40, 8, 3, "RO"),
+        ("DacStartupFault", 0x44, 0, 6, "RO"),
+    ]:
+        assert (name in config.nodes) == bicep
+        if bicep:
+            node = config.nodes[name]
+            assert (node.offset, getattr(node, "bitOffset", 0), node.bitSize, node.mode) == (offset, bit, size, mode)
+            assert node.groups == ["NoConfig"]

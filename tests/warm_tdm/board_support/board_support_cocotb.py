@@ -27,6 +27,10 @@ async def setup(dut):
     for name in ("rst", "locked", "railgood", "boardid", "cfgA", "cfgB", "cfgC",
                  "pulse", "thermp", "thermn", "powerclk"):
         getattr(dut, name.lower()).value = 0
+    dut.tempalertl.value = 1
+    dut.initidle.value = 1
+    dut.initdone.value = 0
+    dut.initerror.value = 0
     master = AxiLiteMaster(AxiLiteBus.from_prefix(dut, "s_axi"), dut.clk,
                            dut.rst, reset_active_level=True)
     cocotb.start_soon(Clock(dut.clk, 8, unit="ns").start())
@@ -55,14 +59,14 @@ async def config_reset_status_and_compatibility(dut):
     assert int(dut.anapwren.value) == 0
     assert int(dut.amppdb.value) == (0 if BICEP else 255)
     assert await read(master, 0x30) == int(BICEP)
-    assert await read(master, 0x34) == (3 if BICEP else 0)
+    assert await read(master, 0x34) == (7 if BICEP else 0)
     assert await read(master, 0x38) == 0
 
     # Carrier identity never replaces the independent PGP ring address.
     dut.boardid.value = 5
     await settle(dut)
     assert await read(master, 0x2C) == 5
-    for addr, expected in ((0x30, int(BICEP)), (0x34, 3 if BICEP else 0)):
+    for addr, expected in ((0x30, int(BICEP)), (0x34, 7 if BICEP else 0)):
         await write(master, addr, 0xFFFFFFFF, AxiResp.DECERR)
         assert await read(master, addr) == expected
     await write(master, 0x28, 0xA7)
@@ -173,3 +177,106 @@ async def thermistor_pad_mapping(dut):
     await Timer(1, unit="ns")
     assert int(dut.auxp.value) == sum(1 << i for i in channels)
     assert int(dut.auxn.value) == sum(1 << i for i in channels)
+
+
+@cocotb.test()
+async def dac_readiness_faults_and_recovery(dut):
+    master = await setup(dut)
+    # The asynchronous alert now has a synchronizer, for both profiles.
+    dut.tempalertl.value = 0
+    await settle(dut)
+    assert await read(master, 0x18) == 0
+    dut.tempalertl.value = 1
+    await settle(dut)
+    assert await read(master, 0x18) == 1
+    if not BICEP:
+        await write(master, 0x3C, 1, AxiResp.DECERR)
+        assert int(dut.dacenable.value) == 1
+        return
+
+    async def power_off():
+        await write(master, 0, 0)
+        await settle(dut)
+        assert await read(master, 0x44) == 0
+        assert int(dut.dacenable.value) == 0
+        dut.initdone.value = 0
+        dut.initerror.value = 0
+        dut.initidle.value = 1
+
+    async def finish_init():
+        await settle(dut, 30)
+        assert int(dut.initrequest.value) == 1
+        assert await read(master, 0x40) & 3 == 0
+        dut.initidle.value = 0
+        dut.initdone.value = 1
+        await settle(dut, 24)
+        assert await read(master, 0x40) & 3 == 1
+        await write(master, 0x3C, 1)
+        await settle(dut)
+        assert await read(master, 0x40) & 3 == 3
+        assert int(dut.amppdb.value) == 255
+
+    dut.locked.value = 1
+    await write(master, 0, 1)
+    # A request made before readiness is not queued for automatic activation.
+    await write(master, 0x3C, 1)
+    assert await read(master, 0x3C) == 0
+    await settle(dut, 1030)
+    assert await read(master, 0x44) == 1  # missing rails/idle/lock timeout
+    assert int(dut.initrequest.value) == 0
+    await power_off()
+    dut.railgood.value = 0x7FF
+    # A stale done indication cannot satisfy a new initialization.
+    dut.initidle.value = 0
+    dut.initdone.value = 1
+    await write(master, 0, 1)
+    await settle(dut, 40)
+    assert int(dut.initrequest.value) == 0
+    dut.initidle.value = 1
+    dut.initdone.value = 0
+    await finish_init()
+
+    # Loss of any rail inhibits the pads and starts a fresh idle handshake.
+    dut.railgood.value = 0x7FE
+    await settle(dut)
+    assert int(dut.dacenable.value) == 0
+    assert int(dut.initrequest.value) == 0
+    assert await read(master, 0x3C) == 0
+    assert await read(master, 0x44) & 4
+    dut.railgood.value = 0x7FF
+    await settle(dut, 40)
+    assert int(dut.initrequest.value) == 0  # done is still stale
+    dut.initdone.value = 0
+    dut.initidle.value = 1
+    await finish_init()
+
+    # Timing loss is handled entirely by the live AXI clock domain.
+    dut.locked.value = 0
+    await settle(dut)
+    assert int(dut.amppdb.value) == 0
+    assert int(dut.initrequest.value) == 0
+    assert await read(master, 0x44) & 8
+    assert await read(master, 0) == 3  # analog supply retains sticky meaning
+    dut.initdone.value = 0
+    dut.initidle.value = 1
+    dut.locked.value = 1
+    await finish_init()
+    await power_off()
+    await write(master, 0, 1)
+    await settle(dut, 1100)
+    assert await read(master, 0x44) == 2  # engine completion timeout
+    await power_off()
+    await write(master, 0, 1)
+    await settle(dut, 40)
+    dut.initerror.value = 1
+    await settle(dut)
+    assert await read(master, 0x44) == 16
+    assert int(dut.initrequest.value) == 0
+
+    await power_off()
+    dut.locked.value = 0
+    await settle(dut)
+    await write(master, 0, 1)
+    await settle(dut, 1030)
+    assert await read(master, 0) == 1  # no initial clock: supply never enabled
+    assert await read(master, 0x44) == 1

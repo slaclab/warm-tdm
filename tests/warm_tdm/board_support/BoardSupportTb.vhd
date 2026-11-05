@@ -28,6 +28,9 @@ entity BoardSupportTb is
       powerClk      : in  sl;
       rst           : in  sl;
       locked        : in  sl;
+      tempAlertL    : in sl;
+      initIdle, initDone, initError : in sl;
+      initRequest, dacEnable : out sl;
       railGood      : in  slv(10 downto 0);
       boardId : in slv(2 downto 0);
       anaPwrEn : out sl;
@@ -97,13 +100,15 @@ begin
    s_axi_rresp <= rs.rresp;
    s_axi_rvalid <= rs.rvalid;
    rm.rready <= s_axi_rready;
+   initRequest <= config.dacInit;
+   dacEnable <= config.dacEnable;
    anaPwrEn <= config.anaPwrEn;
    ampPdB <= config.ampPdB;
    groupId <= config.groupId;
    filterEn <= config.adcFilterEn;
    U_Config : entity warm_tdm.WarmTdmConfig
       generic map (
-         BICEP_G => BICEP_G)
+         BICEP_G => BICEP_G, SIMULATION_G => true)
       port map (
          axilClk           => clk,                         -- [in]
          axilRst           => rst,                         -- [in]
@@ -112,7 +117,8 @@ begin
          axilReadMaster    => rm,                          -- [in]
          axilReadSlave     => rs,                          -- [out]
          timingRxClkLocked => locked,                      -- [in]
-         tempAlertL        => '1',                         -- [in]
+         tempAlertL        => tempAlertL,
+         dacInitIdle => initIdle, dacInitDone => initDone, dacInitError => initError,                         -- [in]
          boardId           => boardId,                     -- [in]
          railGood          => railGood,                    -- [in]
          config            => config);                     -- [out]

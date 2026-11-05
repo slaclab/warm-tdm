@@ -86,6 +86,8 @@ package WarmTdmPkg is
       anaPwrEn    : sl;
       ampPdB      : slv(7 downto 0);
       asicReset   : sl;
+      dacInit     : sl; -- axilClk-domain initialization request
+      dacEnable   : sl; -- axilClk-domain qualified output enable
    end record WarmTdmConfigType;
 
    constant WARM_TDM_CONFIG_INIT_C : WarmTdmConfigType := (
@@ -95,7 +97,9 @@ package WarmTdmPkg is
       ledEn       => '1',
       anaPwrEn    => '1',
       ampPdB      => (others => '1'),
-      asicReset   => '1');
+      asicReset   => '1',
+      dacInit     => '1',
+      dacEnable   => '1');
 
    function warmTdmConfigInit(bicep : boolean) return WarmTdmConfigType;
 
@@ -172,6 +176,8 @@ package body WarmTdmPkg is
       variable ret : WarmTdmConfigType := WARM_TDM_CONFIG_INIT_C;
    begin
       if bicep then
+         ret.dacInit := '0';
+         ret.dacEnable := '0';
          ret.anaPwrEn := '0';
          ret.ampPdB := (others => '0');
       end if;

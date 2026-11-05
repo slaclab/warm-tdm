@@ -116,6 +116,7 @@ entity RowFpgaBoard is
       tempAlertL : in    sl;
 
       -- Zero-width for legacy top-level targets: no extra physical pads.
+      dacSleep : out slv(ite(BICEP_G, 1, 0)-1 downto 0) := (others => '1');
       railGood : in slv(ite(BICEP_G, 11, 0)-1 downto 0) := (others => '0');
 
       -- Power Monitor I2C
@@ -280,11 +281,45 @@ architecture rtl of RowFpgaBoard is
 
    signal dacDb : slv(13 downto 0);
 
+   signal config : WarmTdmConfigType;
+   signal dacControl : slv(1 downto 0);
+   signal dacDone, dacDoneSync : slv(3 downto 0);
+   signal dacIdle, dacIdleSync : slv(3 downto 0);
+   signal dacInitIdle, dacInitDone : sl;
+   signal dacInitError : sl := '0';
    signal carrierRailGood : slv(10 downto 0);
 
 begin
 
+   dacDone(3 downto 1) <= (others => dacDone(0));
+   dacIdle(3 downto 1) <= (others => dacIdle(0));
+   dacInitIdle <= uAnd(dacIdleSync);
+   dacInitDone <= uAnd(dacDoneSync);
+
+   U_DacControlSync : entity surf.SynchronizerVector
+      generic map (
+         TPD_G   => TPD_G,
+         WIDTH_G => 2)
+      port map (
+         clk       => timingRxClk125,
+         rst       => timingRxRst125,
+         dataIn(0) => config.dacInit,
+         dataIn(1) => config.dacEnable,
+         dataOut   => dacControl);
+   U_DacDoneSync : entity surf.SynchronizerVector
+      generic map (
+         TPD_G   => TPD_G,
+         WIDTH_G => 8)
+      port map (
+         clk                 => axilClk,
+         rst                 => axilRst,
+         dataIn(3 downto 0)  => dacDone,
+         dataIn(7 downto 4)  => dacIdle,
+         dataOut(3 downto 0) => dacDoneSync,
+         dataOut(7 downto 4) => dacIdleSync);
+
    GEN_BICEP_RAILS : if BICEP_G generate
+      dacSleep(0) <= not config.dacEnable;
       carrierRailGood <= railGood;
    end generate GEN_BICEP_RAILS;
 
@@ -342,6 +377,9 @@ begin
          bootMiso         => bootMiso,            -- [in]
          locScl           => locScl,              -- [inout]
          locSda           => locSda,              -- [inout]
+         dacInitIdle      => dacInitIdle,
+         dacInitDone      => dacInitDone,
+         dacInitError     => dacInitError,
          railGood         => carrierRailGood,            -- [in]
          tempAlertL       => tempAlertL,          -- [in]
          pwrScl           => pwrScl,              -- [inout]
@@ -357,6 +395,7 @@ begin
          feThermistorP    => feThermistorP,       -- [in]
          feThermistorN    => feThermistorN,       -- [in]
          asicResetB       => open,                -- [out]
+         config           => config,
          ampPdB           => ampPdB,              -- [out]
          leds             => leds,                -- [out]
          conRxGreenLed    => conRxGreenLed,       -- [out]
@@ -408,11 +447,16 @@ begin
    -------------------------------------------------------------------------------------------------
    U_RowDacDriver_1 : entity warm_tdm.RowDacDriver
       generic map (
+         BICEP_G          => BICEP_G,
          TPD_G            => TPD_G,
          SIMULATION_G     => SIMULATION_G,
          ROW_ADDR_BITS_G  => ROW_ADDR_BITS_G,
          AXIL_BASE_ADDR_G => AXIL_XBAR_CFG_C(AXIL_DACS_C).baseAddr)
       port map (
+         initRequest => dacControl(0),
+         outputEnable => dacControl(1),
+         initDone => dacDone(0),
+         initIdle => dacIdle(0),
          timingRxClk125  => timingRxClk125,                    -- [in]
          timingRxRst125  => timingRxRst125,                    -- [in]
          timingRxData    => timingRxData,                      -- [in]

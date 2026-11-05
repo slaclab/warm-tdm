@@ -208,3 +208,93 @@ foreach check {NSTD-1 UCIO-1 CFGBVS-1} {
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.splitlines() == [
         'NSTD-1 Error', 'UCIO-1 Error', 'CFGBVS-1 Error']
+
+
+@pytest.mark.parametrize('target,top,role,row_bits', TARGETS)
+def test_cdc_clock_groups(tmp_path, target, top, role, row_bits):
+    """Execute XDC against a clock tree; check separation without self-cuts.
+
+    This validates group policy and XDC Tcl syntax, not Vivado clock discovery
+    or the synchronization structures in the implemented netlist.
+    """
+    if not shutil.which('tclsh'):
+        pytest.skip('Tcl is required')
+    fixture = tmp_path / 'clocks.tcl'
+    fixture.write_text(r'''
+proc get_ports args {return [lindex $args end]}
+proc get_pins args {return [lindex $args end]}
+proc create_clock args {}
+proc create_generated_clock args {}
+proc set_input_jitter args {}
+proc set_false_path args {}
+proc get_clocks args {
+    set result {}
+    foreach clock [lindex $args end] {
+        lappend result $clock
+        if {[lsearch -exact $args -include_generated_clocks] >= 0} {
+            switch $clock {
+                gtRefClk0 {
+                    lappend result fabRefClk0 axilClk pgpClk dnaDivClk locClkInvR icapClk idelayClk timingTxBitClk timingTxWordClk
+                    if {$::role eq "coordinator"} {lappend result ethClk ethClkDiv2}
+                }
+                timingRxClk {lappend result timingRxBitClk timingRxWordClk}
+                adcDClk0 {lappend result adcBitClk0 adcWordClk0}
+                adcDClk1 {lappend result adcBitClk1 adcWordClk1}
+                dnaDivClk {lappend result locClkInvR}
+            }
+        }
+    }
+    return $result
+}
+proc set_clock_groups args {
+    if {[lindex $args 0] ne "-asynchronous"} {error "Expected asynchronous groups"}
+    set seen {}
+    set groups {}
+    foreach {option clocks} [lrange $args 1 end] {
+        if {$option ne "-group" || ![llength $clocks]} {error "Invalid clock group"}
+        foreach clock $clocks {
+            if {$clock in $seen} {error "Clock in opposing groups: $clock"}
+            lappend seen $clock
+        }
+        lappend groups $clocks
+    }
+    for {set i 0} {$i < [llength $groups]} {incr i} {
+        for {set j [expr {$i+1}]} {$j < [llength $groups]} {incr j} {
+            foreach a [lindex $groups $i] {
+                foreach b [lindex $groups $j] {puts "CUT $a $b"}
+            }
+        }
+    }
+}
+set xdc [lindex $argv 0]
+set role [lindex $argv 1]
+source "$xdc/BicepCore.xdc"
+if {$role ne "row"} {source "$xdc/BicepAdc.xdc"}
+if {$role eq "coordinator"} {source "$xdc/BicepCore_1g.xdc"}
+''')
+    result = subprocess.run(['tclsh', str(fixture), str(XDC), role],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    cuts = {frozenset(line.split()[1:]) for line in result.stdout.splitlines()
+            if line.startswith('CUT ')}
+    domains = ['axilClk', 'pgpClk', 'timingTxWordClk', 'timingRxWordClk',
+               'dnaDivClk', 'icapClk']
+    for i, a in enumerate(domains):
+        for b in domains[i+1:]:
+            assert frozenset((a, b)) in cuts, (a, b)
+    for a, b in [('timingTxBitClk', 'timingTxWordClk'),
+                 ('timingRxBitClk', 'timingRxWordClk'),
+                 ('dnaDivClk', 'locClkInvR')]:
+        assert frozenset((a, b)) not in cuts, (a, b)
+    if role != 'row':
+        for adc in ['adcWordClk0', 'adcWordClk1']:
+            for other in domains:
+                assert frozenset((adc, other)) in cuts, (adc, other)
+        assert frozenset(('adcWordClk0', 'adcWordClk1')) in cuts
+        assert frozenset(('adcBitClk0', 'adcWordClk0')) not in cuts
+        assert frozenset(('adcBitClk1', 'adcWordClk1')) not in cuts
+    if role == 'coordinator':
+        assert frozenset(('ethClk', 'axilClk')) in cuts
+        assert frozenset(('ethClk', 'timingRxWordClk')) in cuts
+        assert frozenset(('ethClk', 'adcWordClk0')) in cuts
+        assert frozenset(('ethClk', 'ethClkDiv2')) not in cuts
