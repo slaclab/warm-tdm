@@ -32,7 +32,7 @@ def engines_compiled(tmp_path_factory):
         assert result.returncode == 0, result.stdout + result.stderr
 
     command('-a', *FLAGS, '--work=unisim', str(ROOT/'tests/common/vhdl/unisim_vcomponents.vhd'))
-    names = ['ArbiterPkg', 'AxiLiteCrossbar', 'SpiMaster', 'AxiSpiMaster',
+    names = ['ArbiterPkg', 'AxiLiteCrossbar', 'AxiLiteRegs', 'SpiMaster', 'AxiSpiMaster',
              'DualPortRam', 'TrueDualPortRamInferred', 'LutRam', 'PwrUpRst', 'RstSync']
     command('-i', *FLAGS, '--work=surf', *[str(SURF/f) for f in SOURCES],
             *[str(index[n]) for n in names])
@@ -60,7 +60,7 @@ def engines_compiled(tmp_path_factory):
         path.write_text(entity + f'architecture fixture of {name} is\nbegin\n{body}end architecture;\n')
         command('-i', *FLAGS, '--work=surf', str(path))
     command('-i', *FLAGS, '--work=warm_tdm', *[str(rtl/f'{n}.vhd') for n in
-            ['TimingPkg', 'FastDacDriver', 'RowDacDriver', 'BicepDacSpi']])
+            ['TimingPkg', 'FastDacDriver', 'RowDacDriver', 'BicepDacSpi', 'FeSpi']])
     command('-i', *FLAGS, str(HERE/'DacEnginesTb.vhd'))
     command('-m', *FLAGS, 'DacEnginesTb')
     return build

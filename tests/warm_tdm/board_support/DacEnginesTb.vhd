@@ -16,17 +16,17 @@ entity DacEnginesTb is
    generic (BICEP_G : boolean := true);
    port (
       clk, timingClk, rst, initRequest, outputEnable : in sl;
-      done : out slv(3 downto 0);
-      idle : out slv(1 downto 0);
+      done : out slv(2 downto 0);
+      idle : out sl;
       parallelIdle : out slv(1 downto 0);
-      error : out slv(1 downto 0);
+      error : out sl;
       fastDb, rowDb : out slv(13 downto 0);
       fastWrt, fastSel, fastClk : out slv(3 downto 0);
       rowWrt, rowSel, rowClk : out slv(15 downto 0);
-      feSclk, feMosi, feResetL, feLdacL : out sl;
-      feCsL : out slv(1 downto 0);
+      feSclk, feMosi : out sl;
+      feCsL, feResetL, feLdacL : out slv(ite(BICEP_G, 2, 3)-1 downto 0);
       tesSclk, tesMosi, tesLdacL : out sl;
-      tesCsL : out slv(7 downto 0);
+      tesCsL, tesDelatch : out slv(7 downto 0);
       s_axi_awaddr : in slv(31 downto 0 );
       s_axi_awvalid : in sl;
       s_axi_awready : out sl;
@@ -52,6 +52,10 @@ architecture rtl of DacEnginesTb is
    signal rm : AxiLiteReadMasterType := AXI_LITE_READ_MASTER_INIT_C;
    signal rs : AxiLiteReadSlaveType;
    signal controls : slv(1 downto 0);
+   signal writeMasters : AxiLiteWriteMasterArray(2 downto 0);
+   signal writeSlaves : AxiLiteWriteSlaveArray(2 downto 0);
+   signal readMasters : AxiLiteReadMasterArray(2 downto 0);
+   signal readSlaves : AxiLiteReadSlaveArray(2 downto 0);
 begin
    wm.awaddr <= s_axi_awaddr;
    wm.awvalid <= s_axi_awvalid;
@@ -95,19 +99,33 @@ begin
          axilClk => clk, axilRst => rst,
          axilWriteMaster => AXI_LITE_WRITE_MASTER_INIT_C, axilWriteSlave => open,
          axilReadMaster => AXI_LITE_READ_MASTER_INIT_C, axilReadSlave => open);
-   U_Fe : entity warm_tdm.BicepDacSpi
-      generic map (RESET_WAIT_CYCLES_G => 16, SPI_SCLK_PERIOD_G => 100.0e-9)
+   -- Test addresses: FE SPI 0x0000, TES controls 0x1000, TES SPI 0x2000.
+   U_Crossbar : entity surf.AxiLiteCrossbar
+      generic map (
+         NUM_SLAVE_SLOTS_G => 1, NUM_MASTER_SLOTS_G => 3,
+         MASTERS_CONFIG_G => genAxiLiteConfig(3, X"00000000", 16, 12))
       port map (
-         clk => clk, rst => rst, initRequest => initRequest, outputEnable => outputEnable,
-         initDone => done(2), initIdle => idle(0), initError => error(0),
-         axiWriteMaster => wm, axiWriteSlave => ws, axiReadMaster => rm, axiReadSlave => rs,
-         sclk => feSclk, mosi => feMosi, csL => feCsL, resetL => feResetL, ldacL => feLdacL);
-   U_Tes : entity warm_tdm.BicepDacSpi
-      generic map (TES_G => true, RESET_WAIT_CYCLES_G => 16, SPI_SCLK_PERIOD_G => 100.0e-9)
+         axiClk => clk, axiClkRst => rst,
+         sAxiWriteMasters(0) => wm, sAxiWriteSlaves(0) => ws,
+         sAxiReadMasters(0) => rm, sAxiReadSlaves(0) => rs,
+         mAxiWriteMasters => writeMasters, mAxiWriteSlaves => writeSlaves,
+         mAxiReadMasters => readMasters, mAxiReadSlaves => readSlaves);
+   U_FeSpi : entity warm_tdm.FeSpi
+      generic map (
+         BICEP_G => BICEP_G, FE_DAC_CHIPS_G => ite(BICEP_G, 2, 3),
+         RESET_WAIT_CYCLES_G => 16, SPI_SCLK_PERIOD_G => 100.0e-9)
       port map (
-         clk => clk, rst => rst, initRequest => initRequest, outputEnable => outputEnable,
-         initDone => done(3), initIdle => idle(1), initError => error(1),
-         axiWriteMaster => AXI_LITE_WRITE_MASTER_INIT_C, axiWriteSlave => open,
-         axiReadMaster => AXI_LITE_READ_MASTER_INIT_C, axiReadSlave => open,
-         sclk => tesSclk, mosi => tesMosi, csL => tesCsL, resetL => open, ldacL => tesLdacL);
+         axilClk => clk, axilRst => rst,
+         initRequest => initRequest, outputEnable => outputEnable,
+         initDone => done(2), initIdle => idle, initError => error,
+         feAxilWriteMaster => writeMasters(0), feAxilWriteSlave => writeSlaves(0),
+         feAxilReadMaster => readMasters(0), feAxilReadSlave => readSlaves(0),
+         ctrlAxilWriteMaster => writeMasters(1), ctrlAxilWriteSlave => writeSlaves(1),
+         ctrlAxilReadMaster => readMasters(1), ctrlAxilReadSlave => readSlaves(1),
+         tesAxilWriteMaster => writeMasters(2), tesAxilWriteSlave => writeSlaves(2),
+         tesAxilReadMaster => readMasters(2), tesAxilReadSlave => readSlaves(2),
+         feDacSclk => feSclk, feDacMiso => '0', feDacMosi => feMosi,
+         feDacSyncB => feCsL, feDacResetB => feResetL, feDacLdacB => feLdacL,
+         tesDacSclk => tesSclk, tesDacDin => tesMosi, tesDacCsL => tesCsL,
+         tesDacLdacL => tesLdacL, tesDelatch => tesDelatch);
 end architecture;

@@ -169,7 +169,7 @@ end package;
         analyze(path, library)
         complete.add(key)
 
-    for entity in ["WarmTdmDacStartup", "BicepDacSpi", "FastDacDriver", "RowDacDriver", "WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
+    for entity in ["WarmTdmDacStartup", "BicepDacSpi", "FeSpi", "FastDacDriver", "RowDacDriver", "WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
                    "TimingTx", "TimingRx", "Timing", "WarmTdmCommon", "WarmTdmCore",
                    "ColumnFpgaBoard", "RowFpgaBoard", "ColumnBicepBoard",
                    "RowBicepBoard"]:

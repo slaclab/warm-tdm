@@ -16,6 +16,8 @@ from cocotbext.axi import AxiLiteBus, AxiLiteMaster, AxiResp
 
 @cocotb.test()
 async def initialization_and_transaction_recovery(d):
+    bicep = os.environ['BICEP'] == '1'
+    fe_chips = 2 if bicep else 3
     d.rst.value = 1
     d.initrequest.value = 0
     d.outputenable.value = 0
@@ -24,7 +26,11 @@ async def initialization_and_transaction_recovery(d):
                            reset_active_level=True)
     cocotb.start_soon(Clock(d.clk, 8, unit='ns').start())
     timing = cocotb.start_soon(Clock(d.timingclk, 8, unit='ns').start())
-    await Timer(100, unit='ns')
+    await Timer(2, unit='ns')
+    # The legacy TES power-up pulse is independent of AXI reset. BICEP LDAC
+    # belongs to the initialization engine until outputs are enabled.
+    assert int(d.tesldacl.value) == int(bicep)
+    await Timer(98, unit='ns')
     d.rst.value = 0
     await Timer(100, unit='ns')
     fe, tes, fast, row = [], [], [], []
@@ -97,17 +103,44 @@ async def initialization_and_transaction_recovery(d):
         while True:
             await Timer(2, unit='ns')
             high = bool(int(d.tesldacl.value))
-            if was_high and not high:
+            if bicep and was_high and not high and not int(d.outputenable.value):
                 assert len(tes) >= 8 and tes[-8:] == [(chip, 16, 0) for chip in range(8)]
             was_high = high
 
     cocotb.start_soon(check_tes_load())
-    cocotb.start_soon(serial('fe', 2, 0, fe))  # AD5679 samples falling SCLK
+    cocotb.start_soon(serial('fe', fe_chips, 0, fe))  # AD5679 samples falling SCLK
     cocotb.start_soon(serial('tes', 8, 1, tes))  # AD5542 samples rising SCLK
     cocotb.start_soon(parallel('fast', 4, fast))
     cocotb.start_soon(parallel('row', 16, row))
     await Timer(2, unit='us')
-    if os.environ['BICEP'] == '0':
+    assert int(d.feresetl.value) == (0 if bicep else 7)
+    assert int(d.feldacl.value) == (1 << fe_chips)-1
+    assert int(d.tesldacl.value) == 1
+    assert int(d.tesdelatch.value) == 0
+
+    async def write_word(address, value):
+        result = await master.write(address, value.to_bytes(4, 'little'))
+        assert result.resp == AxiResp.OKAY
+
+    async def read_word(address):
+        result = await master.read(address, 4)
+        assert result.resp == AxiResp.OKAY
+        return int.from_bytes(result.data, 'little')
+
+    # Existing control offsets and full-word write requirement survive the move.
+    assert await read_word(0x1100) == 0
+    assert await read_word(0x1104) == 0xFFFFFFFF
+    result = await master.write(0x1100, b'\xa5')
+    assert result.resp == AxiResp.DECERR
+    assert await read_word(0x1100) == 0
+    await write_word(0x1100, 0xA5)
+    await write_word(0x1104, 0)
+    assert await read_word(0x1100) == 0xA5
+    assert await read_word(0x1104) == 0
+    assert int(d.tesdelatch.value) == (0 if bicep else 0xA5)
+    assert int(d.tesldacl.value) == int(bicep)
+
+    if not bicep:
         # Existing one-shot behavior still starts without BICEP qualification.
         assert len(fast) == 8 and {v for _, _, v in fast} == {16383}
         assert len(row) == 32 and {v for _, _, v in row} == {8192}
@@ -116,6 +149,28 @@ async def initialization_and_transaction_recovery(d):
         d.initrequest.value = 0
         await Timer(5, unit='us')
         assert len(fast) == 8 and len(row) == 32
+        assert not fe and not tes  # Legacy never starts automatic SPI writes.
+        assert int(d.idle.value) == 1 and int(d.done.value) & 4 == 0
+        assert int(d.error.value) == 0
+        # All three legacy selects and all eight TES selects remain host-driven,
+        # even with both initialization and output-enable inputs low.
+        for chip in range(3):
+            address = chip*1024 + (0x30+chip)*4
+            await write_word(address, 0x1234+chip)
+            assert await read_word(address) == 0x1234+chip
+        for chip in range(8):
+            await write_word(0x2000+chip*4, 0x5670+chip)
+            assert await read_word(0x2000+chip*4) == 0x5670+chip
+        assert fe == [(chip, 24, ((0x30+chip) << 16) | (0x1234+chip))
+                      for chip in range(3)]
+        assert tes == [(chip, 16, 0x5670+chip) for chip in range(8)]
+        await write_word(0x1104, 1)
+        assert int(d.tesldacl.value) == 1
+        # AXI reset clears the controls but does not retrigger power-up LDAC.
+        d.rst.value = 1
+        await Timer(100, unit='ns')
+        assert int(d.tesdelatch.value) == 0 and int(d.tesldacl.value) == 1
+        assert int(d.feresetl.value) == 7 and int(d.feldacl.value) == 7
         return
     assert not fe and not tes and not fast and not row
     denied = await master.write(0xC0, b'\x01\x00\x00\x00')
@@ -123,7 +178,7 @@ async def initialization_and_transaction_recovery(d):
 
     async def wait_done():
         for _ in range(1200):
-            if int(d.done.value) == 15:
+            if int(d.done.value) == 7:
                 return
             await Timer(100, unit='ns')
         assert False, f'Initialization timed out: done={d.done.value}'
@@ -145,7 +200,21 @@ async def initialization_and_transaction_recovery(d):
     # Shadow reads still use the established register map.
     readback = await master.read(0x1C0, 4)
     assert readback.resp == AxiResp.OKAY and int.from_bytes(readback.data, 'little') == 1
+    assert int(d.feresetl.value) == 3 and int(d.feldacl.value) == 3
+    # Saved controls remain masked through initialization and take effect only
+    # with explicit output enable from the startup controller.
+    assert int(d.tesdelatch.value) == 0 and int(d.tesldacl.value) == 1
+    denied = await master.write(0x2000, b'\x01\x00\x00\x00')
+    assert denied.resp == AxiResp.SLVERR
     d.outputenable.value = 1
+    await Timer(10, unit='ns')
+    assert int(d.tesdelatch.value) == 0xA5 and int(d.tesldacl.value) == 0
+    await write_word(0x1104, 1)
+    assert int(d.tesldacl.value) == 1
+    for chip in range(8):
+        await write_word(0x2000+chip*4, 0x5670+chip)
+        assert await read_word(0x2000+chip*4) == 0x5670+chip
+    assert tes[8:] == [(chip, 16, 0x5670+chip) for chip in range(8)]
     for addr in (0x180, 0x1C0):  # software reset/internal reference are startup-owned
         denied = await master.write(addr, b'\x00\x00\x00\x00')
         assert denied.resp == AxiResp.SLVERR
@@ -159,8 +228,10 @@ async def initialization_and_transaction_recovery(d):
     result = await with_timeout(pending, 10, 'us')
     assert result.resp == AxiResp.OKAY
     await Timer(100, unit='ns')
-    assert int(d.done.value) == 0 and int(d.idle.value) == 3
+    assert int(d.done.value) == 0 and int(d.idle.value) == 1
     assert fe[-1] == (0, 24, 0x301234)
+    assert int(d.feresetl.value) == 0
+    assert int(d.tesdelatch.value) == 0 and int(d.tesldacl.value) == 1
     before = len(fe), len(tes), len(fast), len(row)
     d.initrequest.value = 1
     await wait_done()
@@ -185,7 +256,7 @@ async def initialization_and_transaction_recovery(d):
     await Timer(500, unit='ns')
     d.initrequest.value = 0
     await Timer(4, unit='us')
-    assert int(d.done.value) == 0 and int(d.idle.value) == 3
+    assert int(d.done.value) == 0 and int(d.idle.value) == 1
     before_fe, before_tes = len(fe), len(tes)
     d.initrequest.value = 1
     await wait_done()

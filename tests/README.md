@@ -63,7 +63,10 @@ The carrier/startup regression checks both legacy and BICEP profiles:
 ```
 
 The DAC startup cases exercise production `WarmTdmDacStartup`, row/fast DAC
-sequencers, `BicepDacSpi` and SURF SPI/shadow RAM. Pin scoreboards decode all
+sequencers, `FeSpi` (including `BicepDacSpi`) and SURF SPI/shadow RAM. The serial
+subsystem checks cover legacy three-chip and BICEP two-chip FE SPI, all eight
+TES selects, shadow reads, TES control registers and partial-write rejection, output gating,
+and legacy power-up LDAC behavior. Pin scoreboards decode all
 initialization writes and check select/strobe separation. Parallel DAC RAM returns
 nonzero fixture values to verify that initialization ignores stale tables; AXI
 CDC transport is substituted in that fixture. Tests also cover faults, rearming,
