@@ -57,10 +57,10 @@ entity ColumnFpgaBoardAwaXe is
       ROW_ADDR_BITS_G         : integer range 3 to 8 := 7);
    port (
       -- Clocks
-      gtRefClk0P : in sl;
-      gtRefClk0N : in sl;
-      gtRefClk1P : in sl;
-      gtRefClk1N : in sl;
+      gtRefClk0P : in  sl;
+      gtRefClk0N : in  sl;
+      gtRefClk1P : in  sl;
+      gtRefClk1N : in  sl;
 
       -- PGP Interface
       pgpTxP : out slv(1 downto 0);
@@ -75,8 +75,8 @@ entity ColumnFpgaBoardAwaXe is
       xbarTimingSel : out slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
 
       -- MGT Timing
---       timingRxP : in sl;
---       timingRxN : in sl;
+--       timingRxP : in  sl;
+--       timingRxN : in  sl;
 --       timingTxP : out sl;
 --       timingTxN : out sl;
 
@@ -139,8 +139,8 @@ entity ColumnFpgaBoardAwaXe is
       conTxYellowLed : out sl              := '1';
 
       -- XADC
-      localThermistorP : in slv(5 downto 0);
-      localThermistorN : in slv(5 downto 0);
+      localThermistorP : in  slv(5 downto 0);
+      localThermistorN : in  slv(5 downto 0);
 
       ampPdB : out slv(7 downto 0) := (others => '1');
 
@@ -191,8 +191,8 @@ entity ColumnFpgaBoardAwaXe is
       ----------------------------------------------------------------------------------------------
       -- Front End Connector IO
       ----------------------------------------------------------------------------------------------
-      feThermistorP : in slv(1 downto 0);
-      feThermistorN : in slv(1 downto 0);
+      feThermistorP : in  slv(1 downto 0);
+      feThermistorN : in  slv(1 downto 0);
 
       -- ASIC I2C
       feI2cScl : inout slv(3 downto 0);
@@ -215,7 +215,6 @@ entity ColumnFpgaBoardAwaXe is
 
       -- TES Delatch
       tesDelatch : out slv(7 downto 0) := (others => '0')
-
       );
 
 end entity ColumnFpgaBoardAwaXe;
@@ -317,6 +316,8 @@ architecture rtl of ColumnFpgaBoardAwaXe is
 
    signal tesDelatchInt : slv(31 downto 0);
 
+   signal dacInitRequest : sl;
+
 begin
 
    -------------------------------------------------------------------------------------------------
@@ -382,7 +383,7 @@ begin
          feThermistorN    => feThermistorN,       -- [in]
          asicResetB       => resetB,              -- [out]
          ampPdB           => ampPdB,              -- [out]
-         config           => config,             -- [out]
+         config           => config,              -- [out]
          leds             => leds,                -- [out]
          conRxGreenLed    => conRxGreenLed,       -- [out]
          conRxYellowLed   => conRxYellowLed,      -- [out]
@@ -445,7 +446,7 @@ begin
          CPHA_G            => '1',
          CPOL_G            => '0',
          CLK_PERIOD_G      => 1.0/AXIL_CLK_FREQ_C,              --6.4e-9,
-         SPI_SCLK_PERIOD_G => ite(SIMULATION_G, 100.0e-9, 1.0E-6),
+         SPI_SCLK_PERIOD_G => ite(SIMULATION_G, 100.0E-9, 1.0E-6),
          SPI_NUM_CHIPS_G   => 3)
       port map (
          axiClk         => axilClk,                             -- [in]
@@ -485,8 +486,8 @@ begin
       generic map (
          TPD_G           => TPD_G,
          SIMULATION_G    => SIMULATION_G,
-         I2C_SCL_FREQ_G  => ite(SIMULATION_G, 2.0e6, 100.0E+3),
-         I2C_MIN_PULSE_G => ite(SIMULATION_G, 50.0e-9, 100.0E-9),
+         I2C_SCL_FREQ_G  => ite(SIMULATION_G, 2.0E6, 100.0E+3),
+         I2C_MIN_PULSE_G => ite(SIMULATION_G, 50.0E-9, 100.0E-9),
          AXIL_CLK_FREQ_G => AXIL_CLK_FREQ_C)
       port map (
          axilClk         => axilClk,                 -- [in]
@@ -508,18 +509,18 @@ begin
                   dataSize   => 8,
                   addrSize   => 16,
                   endianness => '1')),
-            I2C_SCL_FREQ_G   => ite(SIMULATION_G, 2.0e6, 100.0E+3),
-            I2C_MIN_PULSE_G  => ite(SIMULATION_G, 50.0e-9, 100.0E-9),
+            I2C_SCL_FREQ_G   => ite(SIMULATION_G, 2.0E6, 100.0E+3),
+            I2C_MIN_PULSE_G  => ite(SIMULATION_G, 50.0E-9, 100.0E-9),
             AXI_CLK_FREQ_G   => AXIL_CLK_FREQ_C)
          port map (
-            axiClk         => axilClk,                  -- [in]
-            axiRst         => axilRst,                  -- [in]
-            axiReadMaster  => i2cAxilReadMasters(i),    -- [in]
-            axiReadSlave   => i2cAxilReadSlaves(i),     -- [out]
-            axiWriteMaster => i2cAxilWriteMasters(i),   -- [in]
-            axiWriteSlave  => i2cAxilWriteSlaves(i),    -- [out]
-            scl            => feI2cScl(i),              -- [inout]
-            sda            => feI2cSda(i));             -- [inout]
+            axiClk         => axilClk,                 -- [in]
+            axiRst         => axilRst,                 -- [in]
+            axiReadMaster  => i2cAxilReadMasters(i),   -- [in]
+            axiReadSlave   => i2cAxilReadSlaves(i),    -- [out]
+            axiWriteMaster => i2cAxilWriteMasters(i),  -- [in]
+            axiWriteSlave  => i2cAxilWriteSlaves(i),   -- [out]
+            scl            => feI2cScl(i),             -- [inout]
+            sda            => feI2cSda(i));            -- [inout]
    end generate GEN_FE_I2C;
 
    -------------------------------------------------------------------------------------------------
@@ -550,7 +551,7 @@ begin
       generic map (
          TPD_G             => TPD_G,
          NUM_CHIPS_G       => 1,
-         SCLK_PERIOD_G     => ite(SIMULATION_G, 100.0e-9, 1.0E-6),
+         SCLK_PERIOD_G     => ite(SIMULATION_G, 100.0E-9, 1.0E-6),
          AXIL_CLK_PERIOD_G => 1.0/AXIL_CLK_FREQ_C)                   --6.4E-9)
       port map (
          axilClk         => axilClk,                                 -- [in]
@@ -559,7 +560,7 @@ begin
          axilReadSlave   => locAxilReadSlaves(AXIL_ADC_CONFIG_C),    -- [out]
          axilWriteMaster => locAxilWriteMasters(AXIL_ADC_CONFIG_C),  -- [in]
          axilWriteSlave  => locAxilWriteSlaves(AXIL_ADC_CONFIG_C),   -- [out]
---         adcPdwn(0)      => adcPdwn,                                 -- [out]
+                                                                     --         adcPdwn(0)      => adcPdwn,                                 -- [out]
          adcSclk         => adcSclk,                                 -- [out]
          adcSdio         => adcSdio,                                 -- [inout]
          adcCsb(0)       => adcCsb);                                 -- [out]
@@ -582,9 +583,9 @@ begin
       generic map (
          TPD_G => TPD_G)
       port map (
-         clkIn   => timingRxClk125,     -- [in]
-         clkOutP => adcClkP,            -- [out]
-         clkOutN => adcClkN);           -- [out]
+         clkIn   => timingRxClk125,  -- [in]
+         clkOutP => adcClkP,         -- [out]
+         clkOutN => adcClkN);        -- [out]
 
 
    -------------------------------------------------------------------------------------------------
@@ -629,6 +630,18 @@ begin
    -------------------------------------------------------------------------------------------------
    -- Fast DAC drivers
    -------------------------------------------------------------------------------------------------
+   -- One legacy initialization delay, restarted by timing reset, serves all four drivers.
+   U_DacInitDelay : entity surf.PwrUpRst
+      generic map (
+         TPD_G          => TPD_G,
+         SIM_SPEEDUP_G  => SIMULATION_G,
+         DURATION_G     => 250000000,  -- 2 seconds at 125 MHz
+         OUT_POLARITY_G => '0')
+      port map (
+         clk    => timingRxClk125,   -- [in]
+         arst   => timingRxRst125,   -- [in]
+         rstOut => dacInitRequest);  -- [out]
+
    U_FastDacDriver_SQ1_BIAS : entity warm_tdm.FastDacDriver
       generic map (
          TPD_G            => TPD_G,
@@ -637,6 +650,8 @@ begin
          timingRxClk125  => timingRxClk125,                            -- [in]
          timingRxRst125  => timingRxRst125,                            -- [in]
          timingRxData    => timingRxData,                              -- [in]
+         initRequest     => dacInitRequest,                            -- [in]
+         outputEnable    => '1',                                       -- [in]
          dacDb           => sq1BiasDb,                                 -- [out]
          dacWrt          => sq1BiasWrt,                                -- [out]
          dacClk          => sq1BiasClk,                                -- [out]
@@ -657,6 +672,8 @@ begin
          timingRxClk125  => timingRxClk125,                          -- [in]
          timingRxRst125  => timingRxRst125,                          -- [in]
          timingRxData    => timingRxData,                            -- [in]
+         initRequest     => dacInitRequest,                          -- [in]
+         outputEnable    => '1',                                     -- [in]
          dacOut          => sq1FbDacs,                               -- [out]
          dacDb           => sq1FbDb,                                 -- [out]
          dacWrt          => sq1FbWrt,                                -- [out]
@@ -678,6 +695,8 @@ begin
          timingRxClk125  => timingRxClk125,                         -- [in]
          timingRxRst125  => timingRxRst125,                         -- [in]
          timingRxData    => timingRxData,                           -- [in]
+         initRequest     => dacInitRequest,                         -- [in]
+         outputEnable    => '1',                                    -- [in]
          dacDb           => saFbDb,                                 -- [out]
          dacWrt          => saFbWrt,                                -- [out]
          dacClk          => saFbClk,                                -- [out]
@@ -698,6 +717,8 @@ begin
          timingRxClk125  => timingRxClk125,                       -- [in]
          timingRxRst125  => timingRxRst125,                       -- [in]
          timingRxData    => timingRxData,                         -- [in]
+         initRequest     => dacInitRequest,                       -- [in]
+         outputEnable    => '1',                                  -- [in]
          dacDb           => auxDb,                                -- [out]
          dacWrt          => auxWrt,                               -- [out]
          dacClk          => auxClk,                               -- [out]

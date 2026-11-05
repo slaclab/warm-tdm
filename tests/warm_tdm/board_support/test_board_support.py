@@ -48,7 +48,7 @@ def compiled(tmp_path_factory):
     command("-i", *FLAGS, "--work=surf", *[str(SURF / f) for f in SOURCES])
     command("-i", *FLAGS, "--work=warm_tdm",
             *[str(ROOT / "firmware/common/warm_tdm/rtl" / f) for f in [
-                "WarmTdmPkg.vhd", "TimingPkg.vhd", "WarmTdmDacStartup.vhd", "WarmTdmConfig.vhd", "WarmTdmPowerSync.vhd",
+                "WarmTdmPkg.vhd", "TimingPkg.vhd", "WarmTdmDacStartup.vhd", "WarmTdmBoardStartup.vhd", "WarmTdmConfig.vhd", "WarmTdmPowerSync.vhd",
                 "WarmTdmXadcWiring.vhd"]])
     command("-i", *FLAGS, str(HERE / "BoardSupportTb.vhd"))
     command("-m", *FLAGS, "BoardSupportTb")
@@ -169,8 +169,8 @@ end package;
         analyze(path, library)
         complete.add(key)
 
-    for entity in ["WarmTdmDacStartup", "BicepDacSpi", "FeSpi", "FastDacDriver", "RowDacDriver", "WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
+    for entity in ["WarmTdmDacStartup", "WarmTdmBoardStartup", "SerialDacDriver", "FeSpi", "FastDacDriver", "RowDacDriver", "WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
                    "TimingTx", "TimingRx", "Timing", "WarmTdmCommon", "WarmTdmCore",
-                   "ColumnFpgaBoard", "RowFpgaBoard", "ColumnBicepBoard",
+                   "ColumnFpgaBoard", "ColumnFpgaBoardAwaXe", "RowFpgaBoard", "ColumnBicepBoard",
                    "RowBicepBoard"]:
         load("warm_tdm", entity, full=True)

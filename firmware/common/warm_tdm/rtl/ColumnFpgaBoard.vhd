@@ -41,33 +41,33 @@ use warm_tdm.WarmTdmPkg.all;
 entity ColumnFpgaBoard is
 
    generic (
-      TPD_G                   : time                 := 1 ns;
-      BICEP_G                 : boolean              := false;
+      TPD_G                   : time                  := 1 ns;
+      BICEP_G                 : boolean               := false;
       TIMING_RX_CLK_INVERT_G  : boolean               := false;
-      SIMULATION_G            : boolean              := false;
-      SIMULATE_PGP_G          : boolean              := true;
-      SIM_PGP_PORT_NUM_G      : integer              := 0;
-      SIM_ETH_SRP_PORT_NUM_G  : integer              := 8000;
-      SIM_ETH_DATA_PORT_NUM_G : integer              := 9000;
+      SIMULATION_G            : boolean               := false;
+      SIMULATE_PGP_G          : boolean               := true;
+      SIM_PGP_PORT_NUM_G      : integer               := 0;
+      SIM_ETH_SRP_PORT_NUM_G  : integer               := 8000;
+      SIM_ETH_DATA_PORT_NUM_G : integer               := 9000;
       BUILD_INFO_G            : BuildInfoType;
-      RING_ADDR_0_G           : boolean              := false;
-      ETH_10G_G               : boolean              := false;
-      RSSI_WINDOW_ADDR_SIZE_G : positive             := 3;
-      DHCP_G                  : boolean              := false;
-      IP_ADDR_G               : slv(31 downto 0)     := x"0B03A8C0";  -- 192.168.3.11
-      MAC_ADDR_G              : slv(47 downto 0)     := x"0B_00_16_56_00_08";
-      GEN_ADC_FILTER_G        : boolean              := false;
-      USE_FLOAT_PID_G         : boolean              := true;
-      GEN_PID_DEBUG_G         : boolean              := true;
-      FAST_DAC_BRAM_G         : boolean              := false;
-      FE_DAC_CHIPS_G          : integer range 2 to 3 := 3;
-      ROW_ADDR_BITS_G         : integer range 3 to 8 := 7);  -- 128 rows
+      RING_ADDR_0_G           : boolean               := false;
+      ETH_10G_G               : boolean               := false;
+      RSSI_WINDOW_ADDR_SIZE_G : positive              := 3;
+      DHCP_G                  : boolean               := false;
+      IP_ADDR_G               : slv(31 downto 0)      := x"0B03A8C0";  -- 192.168.3.11
+      MAC_ADDR_G              : slv(47 downto 0)      := x"0B_00_16_56_00_08";
+      GEN_ADC_FILTER_G        : boolean               := false;
+      USE_FLOAT_PID_G         : boolean               := true;
+      GEN_PID_DEBUG_G         : boolean               := true;
+      FAST_DAC_BRAM_G         : boolean               := false;
+      FE_DAC_CHIPS_G          : integer range 2 to 3  := 3;
+      ROW_ADDR_BITS_G         : integer range 3 to 8  := 7);  -- 128 rows
    port (
       -- Clocks
-      gtRefClk0P : in sl;
-      gtRefClk0N : in sl;
-      gtRefClk1P : in sl;
-      gtRefClk1N : in sl;
+      gtRefClk0P : in  sl;
+      gtRefClk0N : in  sl;
+      gtRefClk1P : in  sl;
+      gtRefClk1N : in  sl;
 
       -- PGP Interface
       pgpTxP : out slv(1 downto 0);
@@ -82,8 +82,8 @@ entity ColumnFpgaBoard is
       xbarTimingSel : out slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
 
       -- MGT Timing
---       timingRxP : in sl;
---       timingRxN : in sl;
+--       timingRxP : in  sl;
+--       timingRxN : in  sl;
 --       timingTxP : out sl;
 --       timingTxN : out sl;
 
@@ -119,8 +119,8 @@ entity ColumnFpgaBoard is
       tempAlertL : in    sl;
 
       -- Zero-width for legacy top-level targets: no extra physical pads.
-      dacSleep : out slv(ite(BICEP_G, 1, 0)-1 downto 0) := (others => '1');
-      railGood : in slv(ite(BICEP_G, 11, 0)-1 downto 0) := (others => '0');
+      dacSleep : out slv(ite(BICEP_G, 1, 0)-1 downto 0)  := (others => '1');
+      railGood : in  slv(ite(BICEP_G, 11, 0)-1 downto 0) := (others => '0');
 
       -- Power Monitor I2C
       pwrScl : inout sl;
@@ -150,8 +150,8 @@ entity ColumnFpgaBoard is
       conTxYellowLed : out sl              := '1';
 
       -- XADC
-      localThermistorP : in slv(5 downto 0);
-      localThermistorN : in slv(5 downto 0);
+      localThermistorP : in  slv(5 downto 0);
+      localThermistorN : in  slv(5 downto 0);
 
       ampPdB : out slv(7 downto 0) := (others => ite(BICEP_G, '0', '1'));
 
@@ -202,8 +202,8 @@ entity ColumnFpgaBoard is
       ----------------------------------------------------------------------------------------------
       -- Front End Connector IO
       ----------------------------------------------------------------------------------------------
-      feThermistorP : in slv(1 downto 0);
-      feThermistorN : in slv(1 downto 0);
+      feThermistorP : in  slv(1 downto 0);
+      feThermistorN : in  slv(1 downto 0);
 
       -- TES DACS on FE
       tesDacSclk  : out sl;
@@ -231,7 +231,6 @@ entity ColumnFpgaBoard is
 
       -- TES Delatch
       tesDelatch : out slv(7 downto 0) := (others => '0')
-
       );
 
 end entity ColumnFpgaBoard;
@@ -336,39 +335,98 @@ architecture rtl of ColumnFpgaBoard is
 
    signal adc : Ad9681SerialType;
 
-   signal serialDone, serialIdle : sl;
-   signal dacControl : slv(1 downto 0);
-   signal dacDone, dacDoneSync : slv(3 downto 0);
-   signal dacIdle, dacIdleSync : slv(3 downto 0);
-   signal dacInitIdle, dacInitDone : sl;
-   signal dacInitError : sl := '0';
+   signal spiDone    : sl;
+
+   signal spiIdle    : sl;
+   signal dacInitRequest  : sl;
+   signal dacOutputEnable : sl;
+   signal dacDone         : slv(3 downto 0);
+   signal dacDoneSync     : slv(3 downto 0);
+   signal dacIdle         : slv(3 downto 0);
+   signal dacIdleSync     : slv(3 downto 0);
+   type RegType is record
+      dacInitIdle : sl;
+      dacInitDone : sl;
+   end record;
+   constant REG_INIT_C : RegType := (
+      dacInitIdle => '0',
+      dacInitDone => '0');
+   signal r               : RegType := REG_INIT_C;
+   signal rin             : RegType;
+   signal dacInitIdle     : sl;
+   signal dacInitDone     : sl;
+   signal dacInitError    : sl := '0';
    signal carrierRailGood : slv(10 downto 0);
 
 begin
 
-   U_DacControlSync : entity surf.SynchronizerVector
-      generic map (
-         TPD_G   => TPD_G,
-         WIDTH_G => 2)
-      port map (
-         clk       => timingRxClk125,
-         rst       => timingRxRst125,
-         dataIn(0) => config.dacInit,
-         dataIn(1) => config.dacEnable,
-         dataOut   => dacControl);
+   -- Register the all-engine reduction after the CDC. The board sequencer
+   -- consumes these acknowledgements on the following axilClk edge.
+   comb : process (all) is
+      variable v : RegType;
+   begin
+      v := r;
+      v.dacInitIdle := uAnd(dacIdleSync) and spiIdle;
+      v.dacInitDone := uAnd(dacDoneSync) and spiDone;
+      if axilRst = '1' then
+         v := REG_INIT_C;
+      end if;
+      rin <= v;
+      dacInitIdle <= r.dacInitIdle;
+      dacInitDone <= r.dacInitDone;
+   end process comb;
+
+   seq : process (axilClk) is
+   begin
+      if rising_edge(axilClk) then
+         r <= rin after TPD_G;
+      end if;
+   end process seq;
+
+   -- Board startup policy runs on axilClk; parallel DACs use the timing clock.
+   GEN_BICEP_DAC_CONTROLS : if BICEP_G generate
+      U_DacControlSync : entity surf.SynchronizerVector
+         generic map (
+            TPD_G   => TPD_G,
+            WIDTH_G => 2)
+         port map (
+            clk        => timingRxClk125,    -- [in]
+            rst        => timingRxRst125,    -- [in]
+            dataIn(0)  => config.dacInit,    -- [in]
+            dataIn(1)  => config.dacEnable,  -- [in]
+            dataOut(0) => dacInitRequest,    -- [out]
+            dataOut(1) => dacOutputEnable);  -- [out]
+   end generate GEN_BICEP_DAC_CONTROLS;
+
+   -- Legacy initialization repeats after timing reset; normal outputs stay enabled.
+   GEN_LEGACY_DAC_CONTROLS : if not BICEP_G generate
+      U_DacInitDelay : entity surf.PwrUpRst
+         generic map (
+            TPD_G          => TPD_G,
+            SIM_SPEEDUP_G  => SIMULATION_G,
+            DURATION_G     => 250000000,  -- 2 seconds at 125 MHz
+            OUT_POLARITY_G => '0')
+         port map (
+            clk    => timingRxClk125,   -- [in]
+            arst   => timingRxRst125,   -- [in]
+            rstOut => dacInitRequest);  -- [out]
+      dacOutputEnable <= '1';
+   end generate GEN_LEGACY_DAC_CONTROLS;
+
    U_DacDoneSync : entity surf.SynchronizerVector
       generic map (
          TPD_G   => TPD_G,
          WIDTH_G => 8)
       port map (
-         clk                 => axilClk,
-         rst                 => axilRst,
-         dataIn(3 downto 0)  => dacDone,
-         dataIn(7 downto 4)  => dacIdle,
-         dataOut(3 downto 0) => dacDoneSync,
-         dataOut(7 downto 4) => dacIdleSync);
+         clk                => axilClk,       -- [in]
+         rst                => axilRst,       -- [in]
+         dataIn(3 downto 0)  => dacDone,       -- [in]
+         dataIn(7 downto 4)  => dacIdle,       -- [in]
+         dataOut(3 downto 0) => dacDoneSync,   -- [out]
+         dataOut(7 downto 4) => dacIdleSync);  -- [out]
 
    GEN_BICEP_RAILS : if BICEP_G generate
+      -- Physical active-high sleep is the polarity inverse of registered enable.
       dacSleep(0) <= not config.dacEnable;
       carrierRailGood <= railGood;
    end generate GEN_BICEP_RAILS;
@@ -428,10 +486,10 @@ begin
          bootMiso         => bootMiso,            -- [in]
          locScl           => locScl,              -- [inout]
          locSda           => locSda,              -- [inout]
-         dacInitIdle      => dacInitIdle,
-         dacInitDone      => dacInitDone,
-         dacInitError     => dacInitError,
-         railGood         => carrierRailGood,            -- [in]
+         dacInitIdle      => dacInitIdle,         -- [in]
+         dacInitDone      => dacInitDone,         -- [in]
+         dacInitError     => dacInitError,        -- [in]
+         railGood         => carrierRailGood,     -- [in]
          tempAlertL       => tempAlertL,          -- [in]
          pwrScl           => pwrScl,              -- [inout]
          pwrSda           => pwrSda,              -- [inout]
@@ -447,7 +505,7 @@ begin
          feThermistorN    => feThermistorN,       -- [in]
          asicResetB       => resetB,              -- [out]
          ampPdB           => ampPdB,              -- [out]
-         config           => config,             -- [out]
+         config           => config,              -- [out]
          leds             => leds,                -- [out]
          conRxGreenLed    => conRxGreenLed,       -- [out]
          conRxYellowLed   => conRxYellowLed,      -- [out]
@@ -503,45 +561,43 @@ begin
    U_FeSpi : entity warm_tdm.FeSpi
       generic map (
          TPD_G               => TPD_G,
-         BICEP_G             => BICEP_G,
+         AUTO_INIT_G         => BICEP_G,
          FE_DAC_CHIPS_G      => FE_DAC_CHIPS_G,
          CLK_PERIOD_G        => 1.0/AXIL_CLK_FREQ_C,
-         SPI_SCLK_PERIOD_G   => ite(SIMULATION_G, 100.0e-9, 1.0e-6),
+         SPI_SCLK_PERIOD_G   => ite(SIMULATION_G, 100.0E-9, 1.0E-6),
          RESET_WAIT_CYCLES_G => ite(SIMULATION_G, 16, 125000))
       port map (
-         axilClk             => axilClk,
-         axilRst             => axilRst,
-         initRequest         => config.dacInit,
-         outputEnable        => config.dacEnable,
-         initIdle            => serialIdle,
-         initDone            => serialDone,
-         initError           => dacInitError,
-         feAxilReadMaster    => locAxilReadMasters(AXIL_FE_SPI_C),
-         feAxilReadSlave     => locAxilReadSlaves(AXIL_FE_SPI_C),
-         feAxilWriteMaster   => locAxilWriteMasters(AXIL_FE_SPI_C),
-         feAxilWriteSlave    => locAxilWriteSlaves(AXIL_FE_SPI_C),
-         tesAxilReadMaster   => locAxilReadMasters(AXIL_FE_TES_SPI_C),
-         tesAxilReadSlave    => locAxilReadSlaves(AXIL_FE_TES_SPI_C),
-         tesAxilWriteMaster  => locAxilWriteMasters(AXIL_FE_TES_SPI_C),
-         tesAxilWriteSlave   => locAxilWriteSlaves(AXIL_FE_TES_SPI_C),
-         ctrlAxilReadMaster  => locAxilReadMasters(AXIL_TES_DELATCH_C),
-         ctrlAxilReadSlave   => locAxilReadSlaves(AXIL_TES_DELATCH_C),
-         ctrlAxilWriteMaster => locAxilWriteMasters(AXIL_TES_DELATCH_C),
-         ctrlAxilWriteSlave  => locAxilWriteSlaves(AXIL_TES_DELATCH_C),
-         feDacSclk           => feDacSclk,
-         feDacMiso           => feDacMiso,
-         feDacMosi           => feDacMosi,
-         feDacSyncB          => feDacSyncB,
-         feDacResetB         => feDacResetB,
-         feDacLdacB          => feDacLdacB,
-         tesDacSclk          => tesDacSclk,
-         tesDacDin           => tesDacDin,
-         tesDacCsL           => tesDacCsL,
-         tesDacLdacL         => tesDacLdacL,
-         tesDelatch          => tesDelatch);
+         axilClk             => axilClk,                                  -- [in]
+         axilRst             => axilRst,                                  -- [in]
+         initRequest         => config.dacInit,                           -- [in]
+         outputEnable        => config.dacEnable,                         -- [in]
+         initIdle            => spiIdle,                                  -- [out]
+         initDone            => spiDone,                                  -- [out]
+         initError           => dacInitError,                             -- [out]
+         feAxilReadMaster    => locAxilReadMasters(AXIL_FE_SPI_C),        -- [in]
+         feAxilReadSlave     => locAxilReadSlaves(AXIL_FE_SPI_C),         -- [out]
+         feAxilWriteMaster   => locAxilWriteMasters(AXIL_FE_SPI_C),       -- [in]
+         feAxilWriteSlave    => locAxilWriteSlaves(AXIL_FE_SPI_C),        -- [out]
+         tesAxilReadMaster   => locAxilReadMasters(AXIL_FE_TES_SPI_C),    -- [in]
+         tesAxilReadSlave    => locAxilReadSlaves(AXIL_FE_TES_SPI_C),     -- [out]
+         tesAxilWriteMaster  => locAxilWriteMasters(AXIL_FE_TES_SPI_C),   -- [in]
+         tesAxilWriteSlave   => locAxilWriteSlaves(AXIL_FE_TES_SPI_C),    -- [out]
+         ctrlAxilReadMaster  => locAxilReadMasters(AXIL_TES_DELATCH_C),   -- [in]
+         ctrlAxilReadSlave   => locAxilReadSlaves(AXIL_TES_DELATCH_C),    -- [out]
+         ctrlAxilWriteMaster => locAxilWriteMasters(AXIL_TES_DELATCH_C),  -- [in]
+         ctrlAxilWriteSlave  => locAxilWriteSlaves(AXIL_TES_DELATCH_C),   -- [out]
+         feDacSclk           => feDacSclk,                                -- [out]
+         feDacMiso           => feDacMiso,                                -- [in]
+         feDacMosi           => feDacMosi,                                -- [out]
+         feDacSyncB          => feDacSyncB,                               -- [out]
+         feDacResetB         => feDacResetB,                              -- [out]
+         feDacLdacB          => feDacLdacB,                               -- [out]
+         tesDacSclk          => tesDacSclk,                               -- [out]
+         tesDacDin           => tesDacDin,                                -- [out]
+         tesDacCsL           => tesDacCsL,                                -- [out]
+         tesDacLdacL         => tesDacLdacL,                              -- [out]
+         tesDelatch          => tesDelatch);                              -- [out]
 
-   dacInitIdle <= uAnd(dacIdleSync) and serialIdle;
-   dacInitDone <= uAnd(dacDoneSync) and serialDone;
 
    -------------------------------------------------------------------------------------------------
    -- ADC Config
@@ -550,7 +606,7 @@ begin
       generic map (
          TPD_G             => TPD_G,
          NUM_CHIPS_G       => 1,
-         SCLK_PERIOD_G     => ite(SIMULATION_G, 100.0e-9, 1.0E-6),
+         SCLK_PERIOD_G     => ite(SIMULATION_G, 100.0E-9, 1.0E-6),
          AXIL_CLK_PERIOD_G => 1.0/AXIL_CLK_FREQ_C)                   --6.4E-9)
       port map (
          axilClk         => axilClk,                                 -- [in]
@@ -559,7 +615,7 @@ begin
          axilReadSlave   => locAxilReadSlaves(AXIL_ADC_CONFIG_C),    -- [out]
          axilWriteMaster => locAxilWriteMasters(AXIL_ADC_CONFIG_C),  -- [in]
          axilWriteSlave  => locAxilWriteSlaves(AXIL_ADC_CONFIG_C),   -- [out]
---         adcPdwn(0)      => adcPdwn,                                 -- [out]
+                                                                     --         adcPdwn(0)      => adcPdwn,                                 -- [out]
          adcSclk         => adcSclk,                                 -- [out]
          adcSdio         => adcSdio,                                 -- [inout]
          adcCsb(0)       => adcCsb);                                 -- [out]
@@ -582,9 +638,9 @@ begin
       generic map (
          TPD_G => TPD_G)
       port map (
-         clkIn   => timingRxClk125,     -- [in]
-         clkOutP => adcClkP,            -- [out]
-         clkOutN => adcClkN);           -- [out]
+         clkIn   => timingRxClk125,  -- [in]
+         clkOutP => adcClkP,         -- [out]
+         clkOutN => adcClkN);        -- [out]
 
 
    -------------------------------------------------------------------------------------------------
@@ -633,20 +689,20 @@ begin
    -------------------------------------------------------------------------------------------------
    U_FastDacDriver_SQ1_BIAS : entity warm_tdm.FastDacDriver
       generic map (
-         BICEP_G          => BICEP_G,
+         INIT_FROM_RAM_G  => not BICEP_G,
+         SEPARATE_SEL_G   => BICEP_G,
          TPD_G            => TPD_G,
-         SIMULATION_G     => SIMULATION_G,
          USE_BRAM_G       => FAST_DAC_BRAM_G,
          ROW_ADDR_BITS_G  => ROW_ADDR_BITS_G,
          AXIL_BASE_ADDR_G => AXIL_XBAR_CFG_C(AXIL_SQ1_BIAS_DAC_C).baseAddr)
       port map (
-         initRequest => dacControl(0),
-         outputEnable => dacControl(1),
-         initDone => dacDone(0),
-         initIdle => dacIdle(0),
          timingRxClk125  => timingRxClk125,                            -- [in]
          timingRxRst125  => timingRxRst125,                            -- [in]
          timingRxData    => timingRxData,                              -- [in]
+         initRequest     => dacInitRequest,                            -- [in]
+         outputEnable    => dacOutputEnable,                           -- [in]
+         initDone        => dacDone(0),                                -- [out]
+         initIdle        => dacIdle(0),                                -- [out]
          dacDb           => sq1BiasDb,                                 -- [out]
          dacWrt          => sq1BiasWrt,                                -- [out]
          dacClk          => sq1BiasClk,                                -- [out]
@@ -661,20 +717,20 @@ begin
 
    U_FastDacDriver_SQ1_FB : entity warm_tdm.FastDacDriver
       generic map (
-         BICEP_G          => BICEP_G,
+         INIT_FROM_RAM_G  => not BICEP_G,
+         SEPARATE_SEL_G   => BICEP_G,
          TPD_G            => TPD_G,
-         SIMULATION_G     => SIMULATION_G,
          USE_BRAM_G       => FAST_DAC_BRAM_G,
          ROW_ADDR_BITS_G  => ROW_ADDR_BITS_G,
          AXIL_BASE_ADDR_G => AXIL_XBAR_CFG_C(AXIL_SQ1_FB_DAC_C).baseAddr)
       port map (
-         initRequest => dacControl(0),
-         outputEnable => dacControl(1),
-         initDone => dacDone(1),
-         initIdle => dacIdle(1),
          timingRxClk125  => timingRxClk125,                          -- [in]
          timingRxRst125  => timingRxRst125,                          -- [in]
          timingRxData    => timingRxData,                            -- [in]
+         initRequest     => dacInitRequest,                          -- [in]
+         outputEnable    => dacOutputEnable,                         -- [in]
+         initDone        => dacDone(1),                              -- [out]
+         initIdle        => dacIdle(1),                              -- [out]
          dacOut          => sq1FbDacs,                               -- [out]
          dacDb           => sq1FbDb,                                 -- [out]
          dacWrt          => sq1FbWrt,                                -- [out]
@@ -690,20 +746,20 @@ begin
 
    U_FastDacDriver_SA_FB : entity warm_tdm.FastDacDriver
       generic map (
-         BICEP_G          => BICEP_G,
+         INIT_FROM_RAM_G  => not BICEP_G,
+         SEPARATE_SEL_G   => BICEP_G,
          TPD_G            => TPD_G,
-         SIMULATION_G     => SIMULATION_G,
          USE_BRAM_G       => FAST_DAC_BRAM_G,
          ROW_ADDR_BITS_G  => ROW_ADDR_BITS_G,
          AXIL_BASE_ADDR_G => AXIL_XBAR_CFG_C(AXIL_SA_FB_DAC_C).baseAddr)
       port map (
-         initRequest => dacControl(0),
-         outputEnable => dacControl(1),
-         initDone => dacDone(2),
-         initIdle => dacIdle(2),
          timingRxClk125  => timingRxClk125,                         -- [in]
          timingRxRst125  => timingRxRst125,                         -- [in]
          timingRxData    => timingRxData,                           -- [in]
+         initRequest     => dacInitRequest,                         -- [in]
+         outputEnable    => dacOutputEnable,                        -- [in]
+         initDone        => dacDone(2),                             -- [out]
+         initIdle        => dacIdle(2),                             -- [out]
          dacDb           => saFbDb,                                 -- [out]
          dacWrt          => saFbWrt,                                -- [out]
          dacClk          => saFbClk,                                -- [out]
@@ -718,19 +774,20 @@ begin
 
    U_FastDacDriver_AUX : entity warm_tdm.FastDacDriver
       generic map (
-         BICEP_G          => BICEP_G,
+         INIT_FROM_RAM_G  => not BICEP_G,
+         SEPARATE_SEL_G   => BICEP_G,
          TPD_G            => TPD_G,
          USE_BRAM_G       => FAST_DAC_BRAM_G,
          ROW_ADDR_BITS_G  => ROW_ADDR_BITS_G,
          AXIL_BASE_ADDR_G => AXIL_XBAR_CFG_C(AXIL_AUX_DAC_C).baseAddr)
       port map (
-         initRequest => dacControl(0),
-         outputEnable => dacControl(1),
-         initDone => dacDone(3),
-         initIdle => dacIdle(3),
          timingRxClk125  => timingRxClk125,                       -- [in]
          timingRxRst125  => timingRxRst125,                       -- [in]
          timingRxData    => timingRxData,                         -- [in]
+         initRequest     => dacInitRequest,                       -- [in]
+         outputEnable    => dacOutputEnable,                      -- [in]
+         initDone        => dacDone(3),                           -- [out]
+         initIdle        => dacIdle(3),                           -- [out]
          dacDb           => auxDb,                                -- [out]
          dacWrt          => auxWrt,                               -- [out]
          dacClk          => auxClk,                               -- [out]

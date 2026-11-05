@@ -31,21 +31,23 @@ entity RowDacDriver is
 
    generic (
       TPD_G            : time                  := 1 ns;
-      BICEP_G          : boolean              := false;
-      SIMULATION_G     : boolean               := false;
+      -- Keep IQSEL transitions separate from strobe edges when selected.
+      SEPARATE_SEL_G   : boolean               := false;
       ROW_ADDR_BITS_G  : integer range 3 to 8  := 7;
       AXIL_BASE_ADDR_G : slv(31 downto 0)      := (others => '0'));
 
    port (
-      timingRxClk125 : in sl;
-      timingRxRst125 : in sl;
+      timingRxClk125 : in  sl;
+      timingRxRst125 : in  sl;
 
-      timingRxData : in LocalTimingType;
-      -- Controls are already synchronized to timingRxClk125 by the application.
-      initRequest : in sl := '1';
-      outputEnable : in sl := '1';
-      initDone : out sl := '0';
-      initIdle : out sl := '1';
+      timingRxData : in  LocalTimingType;
+      -- Board-neutral execution handshake, already in timingRxClk125.
+      -- Request high programs once and holds done; low rearms/aborts init.
+      -- Enable permits normal updates; it is not required for initialization.
+      initRequest  : in  sl := '1';
+      outputEnable : in  sl := '1';
+      initDone     : out sl := '0';
+      initIdle     : out sl := '1';
 
       dacDb    : out slv(13 downto 0);
       dacWrt   : out slv(15 downto 0);
@@ -169,8 +171,6 @@ architecture rtl of RowDacDriver is
    signal r   : RegType := REG_INIT_C;
    signal rin : RegType;
 
-   signal pwrUpWaitDone : sl;
-
    signal rsOnDout    : slv(15 downto 0) := (others => '0');
    signal rsOnWrValid : sl               := '0';
    signal rsOnWrAddr  : slv(4 downto 0);
@@ -289,16 +289,16 @@ begin
          DATA_WIDTH_G     => 16,
          INIT_G           => X"8080")                            -- init to midscale for DAC
       port map (
-         axiClk         => axilClk,                              -- [in]
-         axiRst         => axilRst,                              -- [in]
-         axiReadMaster  => locAxilReadMasters(MAP_RAM_AXIL_C),   -- [in]
-         axiReadSlave   => locAxilReadSlaves(MAP_RAM_AXIL_C),    -- [out]
-         axiWriteMaster => locAxilWriteMasters(MAP_RAM_AXIL_C),  -- [in]
-         axiWriteSlave  => locAxilWriteSlaves(MAP_RAM_AXIL_C),   -- [out]
-         clk            => timingRxClk125,                       -- [in]
-         rst            => timingRxRst125,                       -- [in]
+         axiClk         => axilClk,                                   -- [in]
+         axiRst         => axilRst,                                   -- [in]
+         axiReadMaster  => locAxilReadMasters(MAP_RAM_AXIL_C),        -- [in]
+         axiReadSlave   => locAxilReadSlaves(MAP_RAM_AXIL_C),         -- [out]
+         axiWriteMaster => locAxilWriteMasters(MAP_RAM_AXIL_C),       -- [in]
+         axiWriteSlave  => locAxilWriteSlaves(MAP_RAM_AXIL_C),        -- [out]
+         clk            => timingRxClk125,                            -- [in]
+         rst            => timingRxRst125,                            -- [in]
          addr           => r.mapRamAddr(ROW_ADDR_BITS_G-1 downto 0),  -- [in]
-         dout           => mapRamOut);                           -- [out]
+         dout           => mapRamOut);                                -- [out]
 
 
    -- Store RS_ON and OFF value for each physical row select DAC on this board
@@ -358,27 +358,6 @@ begin
          axiWrValid     => rsOffWrValid,                             -- [out]
          axiWrAddr      => rsOffWrAddr,                              -- [out]
          axiWrData      => rsOffWrData);                             -- [out]
-
-
-
-   -- The startup midscale (zero-current) DAC init is a one-shot write gated by
-   -- this timer.  The board has no analog-rail PGOOD, and anaPwrEn self-enables
-   -- on the same timing-clock lock that starts this countdown, so the wait must
-   -- comfortably outlast the DAC supply ramp.  2 s (250e6 @ 125 MHz) replaces the
-   -- old 0.5 s (62.5e6), which could expire before the rails settled and leave
-   -- the row-select DACs at their power-on default (dumping current into the
-   -- cryo).  Software ZeroFastDacs commands provide a re-arm path after bring-up.
-   -- BICEP ignores this legacy timer; the AXI-domain rail sequencer owns
-   -- settling and the repeatable initRequest/initIdle/initDone handshake.
-   U_PwrUpRst_1 : entity surf.PwrUpRst
-      generic map (
-         TPD_G         => TPD_G,
-         SIM_SPEEDUP_G => SIMULATION_G,
-         DURATION_G    => 250000000)
-      port map (
-         arst   => timingRxRst125,      -- [in]
-         clk    => timingRxClk125,      -- [in]
-         rstOut => pwrUpWaitDone);      -- [out]
 
 
 
@@ -451,7 +430,7 @@ begin
       case r.state is
 
          when STARTUP_S =>
-            if (BICEP_G or pwrUpWaitDone = '0') then
+            if initRequest = '1' then
                v.state := INIT_A_S;
             end if;
 
@@ -467,7 +446,7 @@ begin
             if (r.dacWrt(0) = '1') then
                -- After write, set channel 1 and clear wrt
                v.dacWrt := (others => '0');
-               if BICEP_G then
+               if SEPARATE_SEL_G then
                   v.state := INIT_B_HOLD_S;
                else
                   v.dacSel := (others => '1');
@@ -488,7 +467,7 @@ begin
                -- After wrt, clean everything and clock the outputs
                -- Will return to IDLE_S after clocking
                v.dacWrt := (others => '0');
-               if not BICEP_G then
+               if not SEPARATE_SEL_G then
                   v.dacDb := (others => '0');
                   v.dacSel := (others => '0');
                end if;
@@ -623,10 +602,10 @@ begin
             v.state  := CLK_0_RISE_S;
 
          when CLK_0_RISE_S =>
-            if BICEP_G and r.dacWrt /= 0 then
+            if SEPARATE_SEL_G and r.dacWrt /= 0 then
                -- Drop WRT first and retain the selected channel for a cycle.
                null;
-            elsif BICEP_G and r.dacSel /= 0 then
+            elsif SEPARATE_SEL_G and r.dacSel /= 0 then
                -- Then change SEL while both strobes have already been low.
                v.dacSel := (others => '0');
                v.dacDb := (others => '0');
@@ -648,33 +627,31 @@ begin
          when others => null;
       end case;
 
-      if BICEP_G then
-         v.initIdle := not initRequest;
-         -- The second update pulse falls on entry to IDLE. Acknowledge only
-         -- after that final edge, not when the input latches were written.
-         if r.state = IDLE_S and r.dacClk(0) = '1' then
-            v.initDone := '1';
-         end if;
-         if r.initDone = '1' and outputEnable = '0' then
-            v.state := IDLE_S;
-            v.dacWrt := (others => '0');
-            v.dacClk := (others => '0');
-            v.dacSel := (others => '0');
-         end if;
-         if initRequest = '0' then
-            v.initDone := '0';
-            v.startup := '1';
-            v.state := STARTUP_S;
-            v.dacDb := (others => '0');
-            v.dacWrt := (others => '0');
-            v.dacClk := (others => '0');
-            v.dacSel := (others => '0');
-         end if;
-         if initRequest = '0' or outputEnable = '0' then
-            v.manualSetPending := '0';
-            v.activeRowValid := '0';
-            v.dacReset := (others => '0');
-         end if;
+      v.initIdle := not initRequest;
+      -- Completion describes the initialization sequence, not a normal update.
+      if r.startup = '1' and r.state = IDLE_S and r.dacClk(0) = '1' then
+         v.initDone := '1';
+         v.startup := '0';
+      end if;
+      if r.initDone = '1' and outputEnable = '0' then
+         v.state := IDLE_S;
+         v.dacWrt := (others => '0');
+         v.dacClk := (others => '0');
+         v.dacSel := (others => '0');
+      end if;
+      if initRequest = '0' then
+         v.initDone := '0';
+         v.startup := '1';
+         v.state := STARTUP_S;
+         v.dacDb := (others => '0');
+         v.dacWrt := (others => '0');
+         v.dacClk := (others => '0');
+         v.dacSel := (others => '0');
+      end if;
+      if outputEnable = '0' then
+         v.manualSetPending := '0';
+         v.activeRowValid := '0';
+         v.dacReset := (others => '0');
       end if;
 
       if (timingRxRst125 = '1') then

@@ -2,7 +2,7 @@
 -- Title      : Warm TDM Common Components
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
--- Platform   : 
+-- Platform   :
 -- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
 -- Description: Common components that are in all variants of the firmware
@@ -69,15 +69,15 @@ entity WarmTdmCommon is
       sfpScl : inout slv(1 downto 0);
       sfpSda : inout slv(1 downto 0);
 
-      -- Raw carrier rail-good inputs; synchronized by WarmTdmConfig.
-      railGood : in slv(10 downto 0) := (others => '0');
+      -- Raw carrier rail-good inputs; synchronized by WarmTdmBoardStartup.
+      railGood : in  slv(10 downto 0) := (others => '0');
       -- Application feedback, already synchronized to axilClk.
-      dacInitIdle  : in sl := '1';
-      dacInitDone  : in sl := '0';
-      dacInitError : in sl := '0';
+      dacInitIdle  : in  sl := '1';
+      dacInitDone  : in  sl := '0';
+      dacInitError : in  sl := '0';
 
       -- PGP ring address (status input, aggregated into the config bus)
-      boardId : in slv(2 downto 0) := "000";
+      boardId : in  slv(2 downto 0) := "000";
       -- Aggregated config/identity bus for the datapath (boardId/groupId/
       -- adcFilterEn). The pin-facing config fields are also broken out to the
       -- individual pin ports below for the board top.
@@ -91,13 +91,13 @@ entity WarmTdmCommon is
 
       asicResetB : out sl;
 
-      timingRxClkLocked : in sl;
+      timingRxClkLocked : in  sl;
 
       -- XADC
-      localThermistorP : in slv(5 downto 0);
-      localThermistorN : in slv(5 downto 0);
-      feThermistorP    : in slv(1 downto 0);
-      feThermistorN    : in slv(1 downto 0);
+      localThermistorP : in  slv(5 downto 0);
+      localThermistorN : in  slv(5 downto 0);
+      feThermistorP    : in  slv(1 downto 0);
+      feThermistorN    : in  slv(1 downto 0);
 
       -- Amplifier power down
       ampPdB : out slv(7 downto 0) := (others => ite(BICEP_G, '0', '1')));
@@ -183,6 +183,9 @@ architecture rtl of WarmTdmCommon is
 
    constant SEQ_VAUX_SEL_EN_C : BooleanArray(15 downto 0) := genSeqVauxSelEn;
 
+   signal startupRequest : WarmTdmStartupRequestType;
+   signal startupStatus : WarmTdmStartupStatusType;
+
 begin
 
    -------------------------------------------------------------------------------------------------
@@ -235,10 +238,8 @@ begin
    -------------------------------------------------------------------------------------------------
    U_WarmTdmConfig_1 : entity warm_tdm.WarmTdmConfig
       generic map (
-         BICEP_G         => BICEP_G,
-         TPD_G           => TPD_G,
-         SIMULATION_G    => SIMULATION_G,
-         AXIL_CLK_FREQ_G => AXIL_CLK_FREQ_G)
+         BICEP_G => BICEP_G,
+         TPD_G   => TPD_G)
       port map (
          axilClk           => axilClk,                             -- [in]
          axilRst           => axilRst,                             -- [in]
@@ -246,14 +247,28 @@ begin
          axilWriteSlave    => locAxilWriteSlaves(AXIL_CONFIG_C),   -- [out]
          axilReadMaster    => locAxilReadMasters(AXIL_CONFIG_C),   -- [in]
          axilReadSlave     => locAxilReadSlaves(AXIL_CONFIG_C),    -- [out]
-         timingRxClkLocked => timingRxClkLocked,                   -- [in]
          tempAlertL        => tempAlertL,                          -- [in]
-         railGood          => railGood,
-         dacInitIdle       => dacInitIdle,
-         dacInitDone       => dacInitDone,
-         dacInitError      => dacInitError,
+         startupRequest    => startupRequest,                      -- [out]
+         startupStatus     => startupStatus,                       -- [in]
          boardId           => boardId,                             -- [in]
          config            => config);                             -- [out]
+
+   U_BoardStartup : entity warm_tdm.WarmTdmBoardStartup
+      generic map (
+         TPD_G            => TPD_G,
+         RAIL_QUALIFIED_G => BICEP_G,
+         SIMULATION_G     => SIMULATION_G,
+         AXIL_CLK_FREQ_G  => AXIL_CLK_FREQ_G)
+      port map (
+         axilClk      => axilClk,            -- [in]
+         axilRst      => axilRst,            -- [in]
+         request      => startupRequest,     -- [in]
+         status       => startupStatus,      -- [out]
+         timingLocked => timingRxClkLocked,  -- [in]
+         railGood     => railGood,           -- [in]
+         initIdle     => dacInitIdle,        -- [in]
+         initDone     => dacInitDone,        -- [in]
+         initError    => dacInitError);      -- [in]
 
    -- Break the pin-facing config fields out to physical pin ports for the board
    -- top. asicResetB is open-drain: drive '0' when asserted, tristate otherwise.
@@ -270,12 +285,12 @@ begin
          LOC_XADC_AUX_CHANS_G => LOC_XADC_AUX_CHANS_G,
          FE_XADC_AUX_CHANS_G  => FE_XADC_AUX_CHANS_G)
       port map (
-         localThermistorP => localThermistorP,            -- [in]
-         localThermistorN => localThermistorN,            -- [in]
-         feThermistorP    => feThermistorP,               -- [in]
-         feThermistorN    => feThermistorN,               -- [in]
-         vAuxP            => locAuxP,                     -- [out]
-         vAuxN            => locAuxN);                    -- [out]
+         localThermistorP => localThermistorP,  -- [in]
+         localThermistorN => localThermistorN,  -- [in]
+         feThermistorP    => feThermistorP,     -- [in]
+         feThermistorN    => feThermistorN,     -- [in]
+         vAuxP            => locAuxP,           -- [out]
+         vAuxN            => locAuxN);          -- [out]
 
    U_XadcSimpleCore_1 : entity surf.XadcSimpleCore
       generic map (
@@ -316,8 +331,8 @@ begin
          axilWriteSlave      => locAxilWriteSlaves(AXIL_XADC_C),   -- [out]
          xadcClk             => axilClk,                           -- [in]
          xadcRst             => axilClk,                           -- [in]
-         vAuxP               => locAuxP,
-         vAuxN               => locAuxN,
+         vAuxP               => locAuxP,                           -- [in]
+         vAuxN               => locAuxN,                           -- [in]
          alm                 => open,                              -- [out]
          ot                  => open);                             -- [out]
 
@@ -331,18 +346,18 @@ begin
          SPI_CLK_FREQ_G => (AXIL_CLK_FREQ_G/12))  --(125.0E+6/12.0))
       port map (
          -- FLASH Memory Ports
-         csL            => bootCsL,
-         sck            => bootSck,
-         mosi           => bootMosi,
-         miso           => bootMiso,
+         csL            => bootCsL,                           -- [out]
+         sck            => bootSck,                           -- [out]
+         mosi           => bootMosi,                          -- [out]
+         miso           => bootMiso,                          -- [in]
          -- AXI-Lite Register Interface
-         axiReadMaster  => locAxilReadMasters(AXIL_BOOT_C),
-         axiReadSlave   => locAxilReadSlaves(AXIL_BOOT_C),
-         axiWriteMaster => locAxilWriteMasters(AXIL_BOOT_C),
-         axiWriteSlave  => locAxilWriteSlaves(AXIL_BOOT_C),
+         axiReadMaster  => locAxilReadMasters(AXIL_BOOT_C),   -- [in]
+         axiReadSlave   => locAxilReadSlaves(AXIL_BOOT_C),    -- [out]
+         axiWriteMaster => locAxilWriteMasters(AXIL_BOOT_C),  -- [in]
+         axiWriteSlave  => locAxilWriteSlaves(AXIL_BOOT_C),   -- [out]
          -- Clocks and Resets
-         axiClk         => axilClk,
-         axiRst         => axilRst);
+         axiClk         => axilClk,                           -- [in]
+         axiRst         => axilRst);                          -- [in]
 
    -----------------------------------------------------
    -- Using the STARTUPE2 to access the FPGA's CCLK port

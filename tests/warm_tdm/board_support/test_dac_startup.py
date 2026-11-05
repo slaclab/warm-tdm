@@ -60,7 +60,7 @@ def engines_compiled(tmp_path_factory):
         path.write_text(entity + f'architecture fixture of {name} is\nbegin\n{body}end architecture;\n')
         command('-i', *FLAGS, '--work=surf', str(path))
     command('-i', *FLAGS, '--work=warm_tdm', *[str(rtl/f'{n}.vhd') for n in
-            ['TimingPkg', 'FastDacDriver', 'RowDacDriver', 'BicepDacSpi', 'FeSpi']])
+            ['TimingPkg', 'FastDacDriver', 'RowDacDriver', 'SerialDacDriver', 'FeSpi']])
     command('-i', *FLAGS, str(HERE/'DacEnginesTb.vhd'))
     command('-m', *FLAGS, 'DacEnginesTb')
     return build

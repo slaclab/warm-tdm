@@ -1,4 +1,8 @@
 -------------------------------------------------------------------------------
+-- Company    : SLAC National Accelerator Laboratory
+-- Standard   : VHDL 2008
+-- Description: Rail-qualified DAC initialization sequencer
+-------------------------------------------------------------------------------
 -- This file is part of Warm TDM. It is subject to the license terms in the
 -- LICENSE.txt file found in the top-level directory of this distribution and at:
 --    https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
@@ -8,14 +12,16 @@
 -- Rail-qualified, repeatable DAC initialization. All ports use axilClk.
 -- initRequest/initIdle/initDone form a return-to-zero handshake: every engine
 -- must acknowledge idle before a new initialization can be accepted.
+
 library ieee;
 use ieee.std_logic_1164.all;
+
 library surf;
 use surf.StdRtlPkg.all;
 
 entity WarmTdmDacStartup is
    generic (
-      TPD_G               : time := 1 ns;
+      TPD_G               : time     := 1 ns;
       SETTLE_CYCLES_G     : positive := 250000000; -- 2 s at 125 MHz
       TIMEOUT_CYCLES_G    : positive := 625000000; -- 5 s per phase
       DAC_SETTLE_CYCLES_G : positive := 125000); -- 1 ms after programming
@@ -35,6 +41,7 @@ entity WarmTdmDacStartup is
 end entity WarmTdmDacStartup;
 
 architecture rtl of WarmTdmDacStartup is
+
    type StateType is (OFF_S, QUALIFY_S, INIT_S, SETTLE_S, READY_S, FAULT_S);
    type RegType is record
       state   : StateType;
@@ -51,9 +58,11 @@ architecture rtl of WarmTdmDacStartup is
       request => '0',
       ready   => '0',
       fault   => (others => '0'));
-   signal r : RegType := REG_INIT_C;
+   signal r   : RegType := REG_INIT_C;
    signal rin : RegType;
+
 begin
+
    comb : process (all) is
       variable v : RegType;
    begin
@@ -129,11 +138,11 @@ begin
       if powerEnable = '0' or rst = '1' then
          v := REG_INIT_C;
       end if;
-      rin <= v;
+      rin         <= v;
       initRequest <= r.request;
-      ready <= r.ready;
-      state <= toSlv(StateType'pos(r.state), 3);
-      fault <= r.fault;
+      ready       <= r.ready;
+      state       <= toSlv(StateType'pos(r.state), 3);
+      fault       <= r.fault;
    end process;
    seq : process (clk) is
    begin
@@ -141,4 +150,5 @@ begin
          r <= rin after TPD_G;
       end if;
    end process;
+
 end architecture rtl;

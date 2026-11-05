@@ -17,6 +17,12 @@ Generic defaults may therefore reference earlier generics, as in
 When using an existing Vivado project, reload its sources or update the affected
 files' `FILE_TYPE` to `VHDL 2008` so the project reflects loader changes.
 
+Follow [SURF's VHDL conventions](submodules/surf/docs/vhdl-conventions.md) for
+project RTL and testbenches, including its two-process pattern, registered
+interfaces, clock-domain grouping and port-map annotations. Check edited files
+with `vsg -c firmware/submodules/surf/vsg-linter.yml -f <files>` from the repository
+root; the written conventions also apply where lint rules are disabled.
+
 ## Timing Protocol
 
 The timing system distributes synchronization across all boards via a dedicated SelectIO LVDS link (not MGT). The protocol is defined in `common/warm_tdm/rtl/TimingPkg.vhd`. For the full protocol specification — control character semantics, row-boundary sequencing, `pwrSync` hold/release behavior, and the `LocalTimingType` record contract — see [`common/TimingProtocol.md`](common/TimingProtocol.md).
@@ -372,6 +378,95 @@ reset/handshake/RAM structures and repair any raw crossings in RTL using SURF
 blocks. Clock groups remove inter-domain timing analysis; they do not establish
 CDC correctness. Earlier routed results do **not** qualify this revision.
 
+### DAC startup architecture
+
+On `bicep-support`, startup policy lives outside the register bank and DAC
+engines. `WarmTdmCommon` instantiates two siblings:
+
+```text
+WarmTdmConfig -- software requests --> WarmTdmBoardStartup
+              <-- status / clear ---
+                                      |
+                              config.dacInit / dacEnable
+                                      |
+                     +----------------+----------------+
+                     |                                 |
+             Board timing controls                   FeSpi
+              (timing clock)                       (AXI clock)
+                     |                                 |
+              FastDacDriver /                   SerialDacDriver
+              RowDacDriver
+```
+
+`WarmTdmStartupRequestType` carries analog-power and DAC-enable requests.
+`WarmTdmStartupStatusType` carries actual power, synchronized rails, readiness,
+qualified enable, initialization request, state, faults and a hardware-clear
+signal for the enable-request register. `WarmTdmConfig` retains the existing
+register addresses, reset values and hardware-clear semantics; it has no rail
+qualification timer, power sequencer or DAC startup FSM. It also assembles the
+existing configuration bus from register values and controller status.
+
+`WarmTdmBoardStartup` synchronizes raw rails and timing lock, implements sticky
+analog enable, and selects the startup policy via `RAIL_QUALIFIED_G`. The BICEP
+integration selects this policy and uses `WarmTdmDacStartup` for qualification,
+timeouts, settling and recovery. Legacy integration retains automatic analog
+power after lock and continuously enabled outputs.
+
+The board tops connect startup controls directly to SURF primitives. BICEP
+row and column boards use `SynchronizerVector` to cross the qualified request
+and enable into the timing clock domain. Legacy boards use one `PwrUpRst`
+instance for the two-second initialization delay after timing reset, with normal
+outputs continuously enabled. AwaXe uses the same legacy delay. Simulation
+shortens it through `SIM_SPEEDUP_G`. The named `dacInitRequest` and
+`dacOutputEnable` signals feed the parallel drivers; AwaXe connects enable to
+`'1'` explicitly. Startup policy remains in `WarmTdmBoardStartup`.
+
+The parallel drivers have no board identity or power-up timers. Their controls
+are already in the timing clock domain:
+
+| Port | Execution contract |
+| --- | --- |
+| `initRequest` | High executes initialization once and holds completion; low rearms/aborts initialization. |
+| `initDone` | Held completion after the final DAC update-clock falling edge; cleared by low request or timing reset. |
+| `initIdle` | Acknowledges observing low request/rearming; not the ordinary transaction-FSM idle indication. |
+| `outputEnable` | Permits normal updates; initialization itself does not require it. |
+
+The board combines synchronized parallel acknowledgements with serial-engine
+acknowledgements. The rail-qualified controller waits for every engine to rearm
+before issuing another request, including when the timing clock has stopped.
+The legacy fast driver can still accept ordinary updates while its timer runs;
+the row driver waits for its startup initialization before normal operation.
+
+`FastDacDriver.INIT_FROM_RAM_G` selects the legacy logical-row-zero RAM values
+or fixed `0x2000` initialization. `SEPARATE_SEL_G` on both parallel drivers
+selects the existing separated IQSEL/strobe edges used by BICEP; legacy
+integrations retain their existing pin sequencing. These describe execution
+and device-interface behavior rather than board power policy.
+
+`FeSpi.AUTO_INIT_G` selects host-only or initialized serial DAC operation.
+`SerialDacDriver` (formerly `BicepDacSpi`) executes the device reset/reference/
+programming sequence; `AD5542_G` selects the eight TES DACs instead of the two
+AD5679R devices. Device reset/LDAC delays remain inside that serial engine.
+
+Startup policy and selection follow the [SURF VHDL conventions](submodules/surf/docs/vhdl-conventions.md):
+behavior lives in `RegType`/`comb`/`seq`, and functional decisions are registered.
+Raw rails and lock first pass through synchronizers. If a synchronized
+prerequisite or power request is low before AXI edge N, the board publishes
+inhibited enable and hardware-clear after N. `WarmTdmConfig` consumes that
+clear at N+1; `FeSpi` applies the inhibited relay/LDAC selection after N+1.
+Parallel engines receive enable through the timing-domain synchronizer.
+The sequencer receives the registered all-rails qualification one AXI cycle
+after it is computed. FE status reduction and the board's all-engine reduction
+each add one AXI cycle; the return-to-zero handshake tolerates these delays.
+Already accepted serial transfers still drain before reporting idle.
+
+FE relay/LDAC selection samples controls on each AXI rising edge. A host control
+register update therefore reaches the pins on the following edge. Those pin
+registers keep sampling through AXI reset: resetting them to their configuration
+initializers would incorrectly repeat the legacy cold-start LDAC pulse.
+`SerialDacDriver.initIdle` is registered from resolved next state, keeping it
+aligned with completion and cancellation without adding a handshake cycle.
+
 ### BICEP DAC startup
 
 This interface is implemented on `bicep-support`; legacy targets retain their
@@ -413,7 +508,7 @@ require both serial engines, while either engine can report an error. The legacy
 profile retains host-driven SPI, reset/LDAC defaults and the TES power-up pulse;
 its startup status is idle=1, done=0, error=0.
 
-The BICEP profile instantiates `BicepDacSpi` inside `FeSpi`, using the existing
+The BICEP profile instantiates `SerialDacDriver` inside `FeSpi`, using the existing
 SURF SPI engine and shadow-address layout.
 It releases the two AD5679R-2 resets, waits 1 ms, sends `0x700001` to each chip,
 then sends write-and-update zero codes to all 16 channels on each. This implements

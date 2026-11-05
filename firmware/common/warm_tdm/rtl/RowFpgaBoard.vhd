@@ -42,7 +42,7 @@ entity RowFpgaBoard is
 
    generic (
       TPD_G                   : time                  := 1 ns;
-      BICEP_G                 : boolean              := false;
+      BICEP_G                 : boolean               := false;
       TIMING_RX_CLK_INVERT_G  : boolean               := false;
       SIMULATION_G            : boolean               := false;
       SIMULATE_PGP_G          : boolean               := true;
@@ -61,10 +61,10 @@ entity RowFpgaBoard is
       MAC_ADDR_G              : slv(47 downto 0)      := x"0B_00_16_56_00_08");
    port (
       -- Clocks
-      gtRefClk0P : in sl;
-      gtRefClk0N : in sl;
-      gtRefClk1P : in sl;
-      gtRefClk1N : in sl;
+      gtRefClk0P : in  sl;
+      gtRefClk0N : in  sl;
+      gtRefClk1P : in  sl;
+      gtRefClk1N : in  sl;
 
       -- PGP Interface
       pgpTxP : out slv(1 downto 0);
@@ -79,8 +79,8 @@ entity RowFpgaBoard is
       xbarTimingSel : out slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
 
       -- MGT Timing
---       timingRxP : in sl;
---       timingRxN : in sl;
+--       timingRxP : in  sl;
+--       timingRxN : in  sl;
 --       timingTxP : out sl;
 --       timingTxN : out sl;
 
@@ -116,8 +116,8 @@ entity RowFpgaBoard is
       tempAlertL : in    sl;
 
       -- Zero-width for legacy top-level targets: no extra physical pads.
-      dacSleep : out slv(ite(BICEP_G, 1, 0)-1 downto 0) := (others => '1');
-      railGood : in slv(ite(BICEP_G, 11, 0)-1 downto 0) := (others => '0');
+      dacSleep : out slv(ite(BICEP_G, 1, 0)-1 downto 0)  := (others => '1');
+      railGood : in  slv(ite(BICEP_G, 11, 0)-1 downto 0) := (others => '0');
 
       -- Power Monitor I2C
       pwrScl : inout sl;
@@ -147,8 +147,8 @@ entity RowFpgaBoard is
       conTxYellowLed : out sl              := '1';
 
       -- XADC
-      localThermistorP : in slv(5 downto 0);
-      localThermistorN : in slv(5 downto 0);
+      localThermistorP : in  slv(5 downto 0);
+      localThermistorN : in  slv(5 downto 0);
 
       ampPdB : out slv(7 downto 0) := (others => '0');
 
@@ -182,8 +182,8 @@ entity RowFpgaBoard is
       ----------------------------------------------------------------------------------------------
       -- Front End Connector IO
       ----------------------------------------------------------------------------------------------
-      feThermistorP : in slv(1 downto 0);
-      feThermistorN : in slv(1 downto 0);
+      feThermistorP : in  slv(1 downto 0);
+      feThermistorN : in  slv(1 downto 0);
 
       -- ASIC I2C
       feI2cScl : inout slv(3 downto 0);
@@ -206,7 +206,6 @@ entity RowFpgaBoard is
 
       -- TES Delatch
       tesDelatch : out slv(7 downto 0) := (others => '0')
-
       );
 
 end entity RowFpgaBoard;
@@ -282,43 +281,98 @@ architecture rtl of RowFpgaBoard is
    signal dacDb : slv(13 downto 0);
 
    signal config : WarmTdmConfigType;
-   signal dacControl : slv(1 downto 0);
-   signal dacDone, dacDoneSync : slv(3 downto 0);
-   signal dacIdle, dacIdleSync : slv(3 downto 0);
-   signal dacInitIdle, dacInitDone : sl;
-   signal dacInitError : sl := '0';
+   signal dacInitRequest  : sl;
+   signal dacOutputEnable : sl;
+   signal dacDone         : slv(3 downto 0);
+   signal dacDoneSync     : slv(3 downto 0);
+   signal dacIdle         : slv(3 downto 0);
+   signal dacIdleSync     : slv(3 downto 0);
+   type RegType is record
+      dacInitIdle : sl;
+      dacInitDone : sl;
+   end record;
+   constant REG_INIT_C : RegType := (
+      dacInitIdle => '0',
+      dacInitDone => '0');
+   signal r               : RegType := REG_INIT_C;
+   signal rin             : RegType;
+   signal dacInitIdle     : sl;
+   signal dacInitDone     : sl;
+   signal dacInitError    : sl := '0';
    signal carrierRailGood : slv(10 downto 0);
 
 begin
 
    dacDone(3 downto 1) <= (others => dacDone(0));
    dacIdle(3 downto 1) <= (others => dacIdle(0));
-   dacInitIdle <= uAnd(dacIdleSync);
-   dacInitDone <= uAnd(dacDoneSync);
 
-   U_DacControlSync : entity surf.SynchronizerVector
-      generic map (
-         TPD_G   => TPD_G,
-         WIDTH_G => 2)
-      port map (
-         clk       => timingRxClk125,
-         rst       => timingRxRst125,
-         dataIn(0) => config.dacInit,
-         dataIn(1) => config.dacEnable,
-         dataOut   => dacControl);
+   -- Register the all-engine reduction after the CDC. The board sequencer
+   -- consumes these acknowledgements on the following axilClk edge.
+   comb : process (all) is
+      variable v : RegType;
+   begin
+      v := r;
+      v.dacInitIdle := uAnd(dacIdleSync);
+      v.dacInitDone := uAnd(dacDoneSync);
+      if axilRst = '1' then
+         v := REG_INIT_C;
+      end if;
+      rin <= v;
+      dacInitIdle <= r.dacInitIdle;
+      dacInitDone <= r.dacInitDone;
+   end process comb;
+
+   seq : process (axilClk) is
+   begin
+      if rising_edge(axilClk) then
+         r <= rin after TPD_G;
+      end if;
+   end process seq;
+
+   -- Board startup policy runs on axilClk; parallel DACs use the timing clock.
+   GEN_BICEP_DAC_CONTROLS : if BICEP_G generate
+      U_DacControlSync : entity surf.SynchronizerVector
+         generic map (
+            TPD_G   => TPD_G,
+            WIDTH_G => 2)
+         port map (
+            clk        => timingRxClk125,    -- [in]
+            rst        => timingRxRst125,    -- [in]
+            dataIn(0)  => config.dacInit,    -- [in]
+            dataIn(1)  => config.dacEnable,  -- [in]
+            dataOut(0) => dacInitRequest,    -- [out]
+            dataOut(1) => dacOutputEnable);  -- [out]
+   end generate GEN_BICEP_DAC_CONTROLS;
+
+   -- Legacy initialization repeats after timing reset; normal outputs stay enabled.
+   GEN_LEGACY_DAC_CONTROLS : if not BICEP_G generate
+      U_DacInitDelay : entity surf.PwrUpRst
+         generic map (
+            TPD_G          => TPD_G,
+            SIM_SPEEDUP_G  => SIMULATION_G,
+            DURATION_G     => 250000000,  -- 2 seconds at 125 MHz
+            OUT_POLARITY_G => '0')
+         port map (
+            clk    => timingRxClk125,   -- [in]
+            arst   => timingRxRst125,   -- [in]
+            rstOut => dacInitRequest);  -- [out]
+      dacOutputEnable <= '1';
+   end generate GEN_LEGACY_DAC_CONTROLS;
+
    U_DacDoneSync : entity surf.SynchronizerVector
       generic map (
          TPD_G   => TPD_G,
          WIDTH_G => 8)
       port map (
-         clk                 => axilClk,
-         rst                 => axilRst,
-         dataIn(3 downto 0)  => dacDone,
-         dataIn(7 downto 4)  => dacIdle,
-         dataOut(3 downto 0) => dacDoneSync,
-         dataOut(7 downto 4) => dacIdleSync);
+         clk                => axilClk,       -- [in]
+         rst                => axilRst,       -- [in]
+         dataIn(3 downto 0)  => dacDone,       -- [in]
+         dataIn(7 downto 4)  => dacIdle,       -- [in]
+         dataOut(3 downto 0) => dacDoneSync,   -- [out]
+         dataOut(7 downto 4) => dacIdleSync);  -- [out]
 
    GEN_BICEP_RAILS : if BICEP_G generate
+      -- Physical active-high sleep is the polarity inverse of registered enable.
       dacSleep(0) <= not config.dacEnable;
       carrierRailGood <= railGood;
    end generate GEN_BICEP_RAILS;
@@ -377,10 +431,10 @@ begin
          bootMiso         => bootMiso,            -- [in]
          locScl           => locScl,              -- [inout]
          locSda           => locSda,              -- [inout]
-         dacInitIdle      => dacInitIdle,
-         dacInitDone      => dacInitDone,
-         dacInitError     => dacInitError,
-         railGood         => carrierRailGood,            -- [in]
+         dacInitIdle      => dacInitIdle,         -- [in]
+         dacInitDone      => dacInitDone,         -- [in]
+         dacInitError     => dacInitError,        -- [in]
+         railGood         => carrierRailGood,     -- [in]
          tempAlertL       => tempAlertL,          -- [in]
          pwrScl           => pwrScl,              -- [inout]
          pwrSda           => pwrSda,              -- [inout]
@@ -395,7 +449,7 @@ begin
          feThermistorP    => feThermistorP,       -- [in]
          feThermistorN    => feThermistorN,       -- [in]
          asicResetB       => open,                -- [out]
-         config           => config,
+         config           => config,              -- [out]
          ampPdB           => ampPdB,              -- [out]
          leds             => leds,                -- [out]
          conRxGreenLed    => conRxGreenLed,       -- [out]
@@ -447,19 +501,18 @@ begin
    -------------------------------------------------------------------------------------------------
    U_RowDacDriver_1 : entity warm_tdm.RowDacDriver
       generic map (
-         BICEP_G          => BICEP_G,
+         SEPARATE_SEL_G   => BICEP_G,
          TPD_G            => TPD_G,
-         SIMULATION_G     => SIMULATION_G,
          ROW_ADDR_BITS_G  => ROW_ADDR_BITS_G,
          AXIL_BASE_ADDR_G => AXIL_XBAR_CFG_C(AXIL_DACS_C).baseAddr)
       port map (
-         initRequest => dacControl(0),
-         outputEnable => dacControl(1),
-         initDone => dacDone(0),
-         initIdle => dacIdle(0),
          timingRxClk125  => timingRxClk125,                    -- [in]
          timingRxRst125  => timingRxRst125,                    -- [in]
          timingRxData    => timingRxData,                      -- [in]
+         initRequest     => dacInitRequest,                    -- [in]
+         outputEnable    => dacOutputEnable,                   -- [in]
+         initDone        => dacDone(0),                        -- [out]
+         initIdle        => dacIdle(0),                        -- [out]
          dacDb           => dacDb,                             -- [out]
          dacWrt          => dacWrt,                            -- [out]
          dacClk          => dacClk,                            -- [out]
@@ -494,12 +547,12 @@ begin
          SLAVE_AXI_STREAM_CONFIG_G => AXIS_CONFIG_C,
          SLAVE_AXI_PIPE_STAGES_G   => 1)
       port map (
-         sAxisClk       => axisClk,     -- [in]
-         sAxisRst       => axisRst,     -- [in]
-         sAxisMaster    => dataRxAxisMaster,  -- [in]
-         sAxisSlave     => dataRxAxisSlave,   -- [out]
-         axiClk         => axilClk,     -- [in]
-         axiRst         => axilRst,     -- [in]
+         sAxisClk       => axisClk,                              -- [in]
+         sAxisRst       => axisRst,                              -- [in]
+         sAxisMaster    => dataRxAxisMaster,                     -- [in]
+         sAxisSlave     => dataRxAxisSlave,                      -- [out]
+         axiClk         => axilClk,                              -- [in]
+         axiRst         => axilRst,                              -- [in]
          axiReadMaster  => locAxilReadMasters(AXIL_PRBS_RX_C),   -- [in]
          axiReadSlave   => locAxilReadSlaves(AXIL_PRBS_RX_C),    -- [out]
          axiWriteMaster => locAxilWriteMasters(AXIL_PRBS_RX_C),  -- [in]

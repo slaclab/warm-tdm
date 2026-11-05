@@ -9,7 +9,7 @@
 import os
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import Timer, with_timeout
+from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
 from cocotb.utils import get_sim_time
 from cocotbext.axi import AxiLiteBus, AxiLiteMaster, AxiResp
 
@@ -22,6 +22,9 @@ async def initialization_and_transaction_recovery(d):
     d.initrequest.value = 0
     d.outputenable.value = 0
     d.timingclk.value = 0
+    d.running.value = 0
+    d.stagenextrow.value = 0
+    d.rowstrobe.value = 0
     master = AxiLiteMaster(AxiLiteBus.from_prefix(d, 's_axi'), d.clk, d.rst,
                            reset_active_level=True)
     cocotb.start_soon(Clock(d.clk, 8, unit='ns').start())
@@ -112,7 +115,9 @@ async def initialization_and_transaction_recovery(d):
     cocotb.start_soon(serial('tes', 8, 1, tes))  # AD5542 samples rising SCLK
     cocotb.start_soon(parallel('fast', 4, fast))
     cocotb.start_soon(parallel('row', 16, row))
-    await Timer(2, unit='us')
+    await Timer(500, unit='ns')
+    assert not fast and not row  # Neither controller may initialize this early.
+    await Timer(1500, unit='ns')
     assert int(d.feresetl.value) == (0 if bicep else 7)
     assert int(d.feldacl.value) == (1 << fe_chips)-1
     assert int(d.tesldacl.value) == 1
@@ -140,6 +145,26 @@ async def initialization_and_transaction_recovery(d):
     assert int(d.tesdelatch.value) == (0 if bicep else 0xA5)
     assert int(d.tesldacl.value) == int(bicep)
 
+    async def timed_update(enabled):
+        before = len(fast)
+        d.running.value = 1
+        d.stagenextrow.value = 1
+        await Timer(8, unit='ns')
+        d.stagenextrow.value = 0
+        await Timer(500, unit='ns')
+        d.rowstrobe.value = 1
+        await Timer(8, unit='ns')
+        d.rowstrobe.value = 0
+        await Timer(100, unit='ns')
+        d.running.value = 0
+        if enabled:
+            assert len(fast)-before == 8
+            assert set(fast[before:]) == {(chip, sel, 16383)
+                                         for chip in range(4) for sel in range(2)}
+        else:
+            assert len(fast) == before
+        assert int(d.done.value) & 3 == 3
+
     if not bicep:
         # Existing one-shot behavior still starts without BICEP qualification.
         assert len(fast) == 8 and {v for _, _, v in fast} == {16383}
@@ -150,7 +175,7 @@ async def initialization_and_transaction_recovery(d):
         await Timer(5, unit='us')
         assert len(fast) == 8 and len(row) == 32
         assert not fe and not tes  # Legacy never starts automatic SPI writes.
-        assert int(d.idle.value) == 1 and int(d.done.value) & 4 == 0
+        assert int(d.idle.value) == 1 and int(d.done.value) == 3
         assert int(d.error.value) == 0
         # All three legacy selects and all eight TES selects remain host-driven,
         # even with both initialization and output-enable inputs low.
@@ -166,11 +191,22 @@ async def initialization_and_transaction_recovery(d):
         assert tes == [(chip, 16, 0x5670+chip) for chip in range(8)]
         await write_word(0x1104, 1)
         assert int(d.tesldacl.value) == 1
-        # AXI reset clears the controls but does not retrigger power-up LDAC.
+        await timed_update(True)
+        # Reset clears controls without retriggering TES power-up LDAC, while
+        # the board's timed controller repeats the parallel DAC delay/programming.
+        before_fast, before_row = len(fast), len(row)
         d.rst.value = 1
         await Timer(100, unit='ns')
         assert int(d.tesdelatch.value) == 0 and int(d.tesldacl.value) == 1
         assert int(d.feresetl.value) == 7 and int(d.feldacl.value) == 7
+        d.rst.value = 0
+        await Timer(500, unit='ns')
+        assert (len(fast), len(row)) == (before_fast, before_row)
+        await Timer(2, unit='us')
+        assert len(fast)-before_fast == 8 and len(row)-before_row == 32
+        assert {v for _, _, v in fast[before_fast:]} == {16383}
+        assert {v for _, _, v in row[before_row:]} == {8192}
+        assert int(d.done.value) == 3
         return
     assert not fe and not tes and not fast and not row
     denied = await master.write(0xC0, b'\x01\x00\x00\x00')
@@ -206,8 +242,25 @@ async def initialization_and_transaction_recovery(d):
     assert int(d.tesdelatch.value) == 0 and int(d.tesldacl.value) == 1
     denied = await master.write(0x2000, b'\x01\x00\x00\x00')
     assert denied.resp == AxiResp.SLVERR
-    d.outputenable.value = 1
-    await Timer(10, unit='ns')
+    await timed_update(False)
+
+    async def set_enable_at_clock_boundary(value, old_pins, new_pins):
+        # Change enable between edges: selection must hold until the next AXI
+        # rising edge, then publish the new relay/LDAC pair together (TPD=1 ns).
+        await FallingEdge(d.clk)
+        await Timer(1, unit='ns')
+        d.outputenable.value = value
+        await Timer(1, unit='ns')
+        assert (int(d.tesdelatch.value), int(d.tesldacl.value)) == old_pins
+        await RisingEdge(d.clk)
+        await Timer(2, unit='ns')
+        assert (int(d.tesdelatch.value), int(d.tesldacl.value)) == new_pins
+
+    await set_enable_at_clock_boundary(1, (0, 1), (0xA5, 0))
+    await set_enable_at_clock_boundary(0, (0xA5, 0), (0, 1))
+    await set_enable_at_clock_boundary(1, (0, 1), (0xA5, 0))
+    await Timer(100, unit='ns')
+    await timed_update(True)
     assert int(d.tesdelatch.value) == 0xA5 and int(d.tesldacl.value) == 0
     await write_word(0x1104, 1)
     assert int(d.tesldacl.value) == 1

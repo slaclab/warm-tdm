@@ -62,8 +62,11 @@ The carrier/startup regression checks both legacy and BICEP profiles:
 .venv/bin/python -m pytest tests/warm_tdm/board_support software/tests/test_bicep_register_profiles.py -q
 ```
 
-The DAC startup cases exercise production `WarmTdmDacStartup`, row/fast DAC
-sequencers, `FeSpi` (including `BicepDacSpi`) and SURF SPI/shadow RAM. The serial
+The DAC startup cases exercise the separate production `WarmTdmConfig` and
+`WarmTdmBoardStartup` modules, `WarmTdmDacStartup`, the board-level SURF
+synchronizers and startup delay, row/fast DAC sequencers, `FeSpi` (including `SerialDacDriver`) and SURF SPI/shadow RAM.
+They check the legacy delay and reset/reinitialization, initialized versus
+normal RAM codes, and inhibition/release of normal timed updates. The serial
 subsystem checks cover legacy three-chip and BICEP two-chip FE SPI, all eight
 TES selects, shadow reads, TES control registers and partial-write rejection, output gating,
 and legacy power-up LDAC behavior. Pin scoreboards decode all

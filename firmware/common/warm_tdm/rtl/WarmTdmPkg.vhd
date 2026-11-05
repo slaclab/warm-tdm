@@ -2,10 +2,10 @@
 -- Title      : Warm TDM Support package
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
--- Platform   : 
+-- Platform   :
 -- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
--- Description: 
+-- Description:
 -------------------------------------------------------------------------------
 -- This file is part of Warm TDM. It is subject to
 -- the license terms in the LICENSE.txt file found in the top-level directory
@@ -61,6 +61,32 @@ package WarmTdmPkg is
    constant APP_BASE_ADDR_C : slv(31 downto 0) := X"C0000000";
 
    constant DATA_AXIS_CONFIG_C : AxiStreamConfigType := ssiAxiStreamConfig(dataBytes => 8, tDestBits => 4, tUserBits => 2);
+
+   -- Register requests and board startup status, all in the AXI clock domain.
+   -- WarmTdmConfig stores requests; WarmTdmBoardStartup owns sequencing.
+   type WarmTdmStartupRequestType is record
+      analogPower : sl;
+      dacEnable   : sl;
+   end record;
+   type WarmTdmStartupStatusType is record
+      analogPower : sl;
+      railGood    : slv(10 downto 0);
+      initRequest : sl;
+      ready       : sl;
+      enabled     : sl;
+      state       : slv(2 downto 0);
+      fault       : slv(5 downto 0);
+      clearEnable : sl; -- hardware clear of the software enable request
+   end record;
+   constant WARM_TDM_STARTUP_STATUS_INIT_C : WarmTdmStartupStatusType := (
+      analogPower => '0',
+      railGood    => (others => '0'),
+      initRequest => '0',
+      ready       => '0',
+      enabled     => '0',
+      state       => (others => '0'),
+      fault       => (others => '0'),
+      clearEnable => '1');
 
    -- Board-level configuration + identity bus produced by WarmTdmConfig and
    -- distributed through the core to the board top (where the pin-facing fields

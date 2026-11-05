@@ -2,7 +2,7 @@
 -- Title      : Fast DAC Driver
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
--- Platform   : 
+-- Platform   :
 -- Standard   : VHDL 2008
 -------------------------------------------------------------------------------
 -- Description: Drives AD9767 DACs for SQ1 Bias, SQ1 Feedback or SA Feedback
@@ -31,22 +31,25 @@ entity FastDacDriver is
 
    generic (
       TPD_G            : time                 := 1 ns;
-      BICEP_G          : boolean              := false;
-      SIMULATION_G     : boolean              := false;
+      -- Initialization data and pin timing are device-interface choices.
+      INIT_FROM_RAM_G  : boolean              := true;
+      SEPARATE_SEL_G   : boolean              := false;
       USE_BRAM_G       : boolean              := false;
       ROW_ADDR_BITS_G  : integer range 3 to 8 := 8;
       AXIL_BASE_ADDR_G : slv(31 downto 0)     := (others => '0'));
 
    port (
-      timingRxClk125 : in sl;
-      timingRxRst125 : in sl;
+      timingRxClk125 : in  sl;
+      timingRxRst125 : in  sl;
 
-      timingRxData : in LocalTimingType;
-      -- Controls are already synchronized to timingRxClk125 by the application.
-      initRequest : in sl := '1';
-      outputEnable : in sl := '1';
-      initDone : out sl := '0';
-      initIdle : out sl := '1';
+      timingRxData : in  LocalTimingType;
+      -- Board-neutral execution handshake, already in timingRxClk125.
+      -- Request high programs once and holds done; low rearms/aborts init.
+      -- Enable permits normal updates; it is not required for initialization.
+      initRequest  : in  sl := '1';
+      outputEnable : in  sl := '1';
+      initDone     : out sl := '0';
+      initIdle     : out sl := '1';
 
       -- Currently driven dac values
       dacOut : out slv14Array(7 downto 0);
@@ -104,7 +107,7 @@ architecture rtl of FastDacDriver is
    type RegType is record
       initDone       : sl;
       initIdle       : sl;
-      startup        : sl;
+      initActive     : sl;
       logicalRow       : slv(7 downto 0);
       state          : StateType;
       ramWaitCnt     : integer range 0 to 3;
@@ -122,7 +125,7 @@ architecture rtl of FastDacDriver is
    constant REG_INIT_C : RegType := (
       initDone       => '0',
       initIdle       => '1',
-      startup        => '1',
+      initActive     => '0',
       logicalRow       => (others => '0'),
       state          => IDLE_S,
       ramWaitCnt     => 0,
@@ -144,8 +147,6 @@ architecture rtl of FastDacDriver is
    signal overrideWrValid : sl;
    signal overrideWrAddr  : slv(2 downto 0);
    signal overrideWrData  : slv(15 downto 0);
-
-   signal pwrUpWaitDone : sl;
 
    signal timingAxilWriteMaster : AxiLiteWriteMasterType;
    signal timingAxilWriteSlave  : AxiLiteWriteSlaveType;
@@ -187,18 +188,18 @@ begin
             DATA_WIDTH_G     => 16,
             INIT_G           => X"2000")               -- init to midscale for DAC
          port map (
-            axiClk         => axilClk,                 -- [in]
-            axiRst         => axilRst,                 -- [in]
-            axiReadMaster  => locAxilReadMasters(i),   -- [in]
-            axiReadSlave   => locAxilReadSlaves(i),    -- [out]
-            axiWriteMaster => locAxilWriteMasters(i),  -- [in]
-            axiWriteSlave  => locAxilWriteSlaves(i),   -- [out]
-            clk            => timingRxClk125,                          -- [in]
---            we             => r.ramWrite,                              -- [in]
-            rst            => timingRxRst125,                          -- [in]
-            addr           => r.logicalRow(ROW_ADDR_BITS_G-1 downto 0), -- [in]
---            din            => r.ramDin,                                -- [in]
-            dout           => ramDout(i));                             -- [out]
+            axiClk         => axilClk,                                   -- [in]
+            axiRst         => axilRst,                                   -- [in]
+            axiReadMaster  => locAxilReadMasters(i),                     -- [in]
+            axiReadSlave   => locAxilReadSlaves(i),                      -- [out]
+            axiWriteMaster => locAxilWriteMasters(i),                    -- [in]
+            axiWriteSlave  => locAxilWriteSlaves(i),                     -- [out]
+            clk            => timingRxClk125,                            -- [in]
+                                                                         --            we             => r.ramWrite,                              -- [in]
+            rst            => timingRxRst125,                            -- [in]
+            addr           => r.logicalRow(ROW_ADDR_BITS_G-1 downto 0),  -- [in]
+                                                                         --            din            => r.ramDin,                                -- [in]
+            dout           => ramDout(i));                               -- [out]
    end generate GEN_AXIL_RAM;
 
    U_AxiDualPortRam_OVERRIDE : entity surf.AxiDualPortRam
@@ -215,8 +216,8 @@ begin
          DATA_WIDTH_G     => 16,
          INIT_G           => X"2000")   -- init to midscale for DAC         )
       port map (
-         axiClk         => axilClk,     -- [in]
-         axiRst         => axilRst,     -- [in]
+         axiClk         => axilClk,                               -- [in]
+         axiRst         => axilRst,                               -- [in]
          axiReadMaster  => locAxilReadMasters(OVERRIDE_AXIL_C),   -- [in]
          axiReadSlave   => locAxilReadSlaves(OVERRIDE_AXIL_C),    -- [out]
          axiWriteMaster => locAxilWriteMasters(OVERRIDE_AXIL_C),  -- [in]
@@ -224,7 +225,7 @@ begin
          clk            => timingRxClk125,                        -- [in]
          rst            => timingRxRst125,                        -- [in]
          addr           => (others => '0'),                       -- [in]
-         dout           => open,        -- [out]
+         dout           => open,                                  -- [out]
          axiWrValid     => overrideWrValid,                       -- [out]
          axiWrAddr      => overrideWrAddr,                        -- [out]
          axiWrData      => overrideWrData);                       -- [out]
@@ -245,26 +246,6 @@ begin
          mAxiReadSlave   => timingAxilReadSlave,                -- [in]
          mAxiWriteMaster => timingAxilWriteMaster,              -- [out]
          mAxiWriteSlave  => timingAxilWriteSlave);              -- [in]
-
-   -- The startup DAC init (loads logicalRow[0] RAM, defaulting to midscale =
-   -- zero current) is a one-shot write gated by this timer.  The board has no
-   -- analog-rail PGOOD, and anaPwrEn self-enables on the same timing-clock lock
-   -- that starts this countdown, so the wait must comfortably outlast the DAC
-   -- supply ramp.  2 s (250e6 @ 125 MHz) replaces the old 0.5 s (62.5e6), which
-   -- could expire before the rails settled and leave the fast DACs at their
-   -- power-on default.  Software ZeroFastDacs commands provide a re-arm path
-   -- after bring-up.
-   -- BICEP ignores this legacy timer; the AXI-domain rail sequencer owns
-   -- settling and the repeatable initRequest/initIdle/initDone handshake.
-   U_PwrUpRst_1 : entity surf.PwrUpRst
-      generic map (
-         TPD_G         => TPD_G,
-         SIM_SPEEDUP_G => SIMULATION_G,
-         DURATION_G    => 250000000)
-      port map (
-         arst   => timingRxRst125,      -- [in]
-         clk    => timingRxClk125,      -- [in]
-         rstOut => pwrUpWaitDone);      -- [out]
 
    comb : process (all) is
       variable v       : RegType;
@@ -290,9 +271,10 @@ begin
       case r.state is
          when IDLE_S =>
             v.dacNum := (others => '0');
-            -- At startup, load logicalRow[0] ram values into dacs
-            if (r.startup = '1' and (BICEP_G or pwrUpWaitDone = '0')) then
---               v.startup  := '0';
+            -- Execute one initialization per held request. The board controller
+            -- supplies the delay/rail policy; the engine only programs the DACs.
+            if initRequest = '1' and r.initDone = '0' and r.initActive = '0' then
+               v.initActive := '1';
                v.logicalRow := (others => '0');
                if (RAM_READ_LATENCY_C > 0) then
                   v.ramWaitCnt := RAM_WAIT_INIT_C;
@@ -301,7 +283,8 @@ begin
                   v.state := DATA_S;
                end if;
 
-            elsif (timingRxData.stageNextRow = '1') then
+            elsif timingRxData.stageNextRow = '1' and outputEnable = '1' and
+                  (initRequest = '0' or r.initDone = '1') then
                v.logicalRow := timingRxData.nextLogicalRow;
                if (RAM_READ_LATENCY_C > 0) then
                   v.ramWaitCnt := RAM_WAIT_INIT_C;
@@ -311,7 +294,8 @@ begin
                end if;
             end if;
 
-            if (overrideWrValid = '1' and (not BICEP_G or (r.initDone = '1' and outputEnable = '1'))) then
+            if overrideWrValid = '1' and outputEnable = '1' and
+               (initRequest = '0' or r.initDone = '1') then
                v.dacDb := overrideWrData(13 downto 0);
 
                v.dacNum := overrideWrAddr;
@@ -329,7 +313,7 @@ begin
             v.dacSel(dacChip)    := not r.dacNum(0);
             v.dacDb              := ramDout(dacInt)(13 downto 0);
             v.dacOutNext(dacInt) := ramDout(dacInt)(13 downto 0);
-            if BICEP_G and r.startup = '1' then
+            if not INIT_FROM_RAM_G and r.initActive = '1' then
                -- Power-cycle initialization must not replay stale RAM contents.
                v.dacDb := toSlv(8192, 14);
                v.dacOutNext(dacInt) := toSlv(8192, 14);
@@ -346,8 +330,7 @@ begin
             v.dacNum := r.dacNum + 1;
             v.state  := DATA_S;
             if (r.dacNum = 7) then
-               v.startup := '0';
-               if (r.startup = '0') then
+               if (r.initActive = '0') then
                   v.state := CLK_0_RISE_S;
                else
                   v.state := OVER_CLK_0_RISE_S;
@@ -390,7 +373,7 @@ begin
 
          when CLK_1_RISE_S =>
             v.dacClk := (others => '1');
-            if not BICEP_G then
+            if not SEPARATE_SEL_G then
                v.dacSel := (others => '0');
             end if;
             v.state  := IDLE_S;
@@ -415,24 +398,26 @@ begin
       axiSlaveDefault(axilEp, v.axilWriteSlave, v.axilReadSlave, AXI_RESP_DECERR_C);
 
 
-      if BICEP_G then
-         v.initIdle := not initRequest;
-         -- The second update pulse falls on entry to IDLE. Acknowledge only
-         -- after that final edge, not when the input latches were written.
-         if r.state = IDLE_S and r.dacClk(0) = '1' then
-            v.initDone := '1';
+      -- Acknowledge initialization only after the final update-clock edge.
+      v.initIdle := not initRequest;
+      if r.initActive = '1' and r.state = IDLE_S and r.dacClk(0) = '1' then
+         v.initDone := '1';
+         v.initActive := '0';
+      end if;
+      if outputEnable = '0' and (r.initDone = '1' or initRequest = '0') then
+         v.state := IDLE_S;
+         v.dacWrt := (others => '0');
+         v.dacClk := (others => '0');
+         if r.dacClk = 0 and r.dacWrt = 0 then
+            v.dacSel := (others => '0');
          end if;
-         if r.initDone = '1' and outputEnable = '0' then
-            v.state := IDLE_S;
-            v.dacWrt := (others => '0');
-            v.dacClk := (others => '0');
-            if r.dacClk = 0 and r.dacWrt = 0 then
-               v.dacSel := (others => '0');
-            end if;
-         end if;
-         if initRequest = '0' then
-            v.initDone := '0';
-            v.startup := '1';
+      end if;
+      if initRequest = '0' then
+         v.initDone := '0';
+         v.initActive := '0';
+         -- An unenabled engine is held quiet; a legacy controller can permit
+         -- normal updates while its startup timer runs. Cancel active init.
+         if outputEnable = '0' or r.initActive = '1' then
             v.state := IDLE_S;
             v.dacDb := (others => '0');
             v.dacWrt := (others => '0');

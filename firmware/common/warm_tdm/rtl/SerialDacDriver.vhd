@@ -1,4 +1,8 @@
 -------------------------------------------------------------------------------
+-- Company    : SLAC National Accelerator Laboratory
+-- Standard   : VHDL 2008
+-- Description: Automatic initialization and host access for serial DACs
+-------------------------------------------------------------------------------
 -- This file is part of Warm TDM. It is subject to the license terms in the
 -- LICENSE.txt file found in the top-level directory of this distribution and at:
 --    https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
@@ -9,46 +13,53 @@
 -- FE: two AD5679R-2, external 2.5 V reference, GAIN=0. TES: eight AD5542.
 -- An in-flight host transaction drains even if power/enable is revoked; a new
 -- initialization cannot overtake it. AXI shadows remain the SURF engine's map.
+
 library ieee;
 use ieee.std_logic_1164.all;
+
 library surf;
 use surf.StdRtlPkg.all;
 use surf.AxiLitePkg.all;
 
-entity BicepDacSpi is
+entity SerialDacDriver is
    generic (
-      TPD_G               : time := 1 ns;
-      TES_G               : boolean := false;
-      CLK_PERIOD_G        : real := 8.0e-9;
-      SPI_SCLK_PERIOD_G   : real := 1.0e-6;
+      TPD_G               : time     := 1 ns;
+      AD5542_G            : boolean  := false;
+      CLK_PERIOD_G        : real     := 8.0E-9;  -- seconds
+      SPI_SCLK_PERIOD_G   : real     := 1.0E-6;  -- seconds
       RESET_WAIT_CYCLES_G : positive := 125000);
    port (
-      clk            : in sl;
-      rst            : in sl;
-      initRequest    : in sl;
-      outputEnable   : in sl;
+      -- Controller clock domain
+      clk            : in  sl;
+      rst            : in  sl;
+      initRequest    : in  sl;
+      outputEnable   : in  sl;
       initDone       : out sl := '0';
       initIdle       : out sl := '1';
       initError      : out sl := '0';
-      axiReadMaster  : in AxiLiteReadMasterType;
+      axiReadMaster  : in  AxiLiteReadMasterType;
       axiReadSlave   : out AxiLiteReadSlaveType;
-      axiWriteMaster : in AxiLiteWriteMasterType;
+      axiWriteMaster : in  AxiLiteWriteMasterType;
       axiWriteSlave  : out AxiLiteWriteSlaveType;
-      sclk           : out sl;
-      mosi           : out sl;
-      csL            : out slv(ite(TES_G, 8, 2)-1 downto 0);
-      resetL         : out sl := '0';
-      ldacL          : out sl := '1');
-end entity BicepDacSpi;
 
-architecture rtl of BicepDacSpi is
-   constant NUM_WRITES_C : positive := ite(TES_G, 8, 34);
+      -- Serial device pins
+      sclk   : out sl;
+      mosi   : out sl;
+      csL    : out slv(ite(AD5542_G, 8, 2)-1 downto 0);
+      resetL : out sl := '0';
+      ldacL  : out sl := '1');
+end entity SerialDacDriver;
+
+architecture rtl of SerialDacDriver is
+
+   constant NUM_WRITES_C : positive := ite(AD5542_G, 8, 34);
    type StateType is (IDLE_S, RESET_WAIT_S, INIT_WRITE_S, WRITE_S, READ_S, LOAD_S);
    type RegType is record
       state       : StateType;
       count       : natural range 0 to RESET_WAIT_CYCLES_G;
       index       : natural range 0 to NUM_WRITES_C-1;
       autoTxn     : sl;
+      idle        : sl;
       done        : sl;
       error       : sl;
       load        : sl;
@@ -62,6 +73,7 @@ architecture rtl of BicepDacSpi is
       count       => 0,
       index       => 0,
       autoTxn     => '0',
+      idle        => '1',
       done        => '0',
       error       => '0',
       load        => '1',
@@ -69,39 +81,41 @@ architecture rtl of BicepDacSpi is
       readMaster  => AXI_LITE_READ_MASTER_INIT_C,
       writeSlave  => AXI_LITE_WRITE_SLAVE_INIT_C,
       readSlave   => AXI_LITE_READ_SLAVE_INIT_C);
-   signal r : RegType := REG_INIT_C;
-   signal rin : RegType;
+   signal r          : RegType := REG_INIT_C;
+   signal rin        : RegType;
    signal writeSlave : AxiLiteWriteSlaveType;
-   signal readSlave : AxiLiteReadSlaveType;
+   signal readSlave  : AxiLiteReadSlaveType;
+
 begin
+
    U_Spi : entity surf.AxiSpiMaster
       generic map (
          TPD_G             => TPD_G,
-         ADDRESS_SIZE_G    => ite(TES_G, 0, 8),
+         ADDRESS_SIZE_G    => ite(AD5542_G, 0, 8),
          DATA_SIZE_G       => 16,
          MODE_G            => "WO",
          SHADOW_EN_G       => true,
          SHADOW_MEM_TYPE_G => "distributed",
-         CPHA_G            => ite(TES_G, '0', '1'),
+         CPHA_G            => ite(AD5542_G, '0', '1'),
          CPOL_G            => '0',
          CLK_PERIOD_G      => CLK_PERIOD_G,
          SPI_SCLK_PERIOD_G => SPI_SCLK_PERIOD_G,
-         SPI_NUM_CHIPS_G   => ite(TES_G, 8, 2))
+         SPI_NUM_CHIPS_G   => ite(AD5542_G, 8, 2))
       port map (
-         axiClk         => clk,
-         axiRst         => rst,
-         axiWriteMaster => r.writeMaster,
-         axiWriteSlave  => writeSlave,
-         axiReadMaster  => r.readMaster,
-         axiReadSlave   => readSlave,
-         coreSclk       => sclk,
-         coreSDin       => '0',
-         coreSDout      => mosi,
-         coreMCsb       => csL);
+         axiClk         => clk,            -- [in]
+         axiRst         => rst,            -- [in]
+         axiWriteMaster => r.writeMaster,  -- [in]
+         axiWriteSlave  => writeSlave,     -- [out]
+         axiReadMaster  => r.readMaster,   -- [in]
+         axiReadSlave   => readSlave,      -- [out]
+         coreSclk       => sclk,           -- [out]
+         coreSDin       => '0',            -- [in]
+         coreSDout      => mosi,           -- [out]
+         coreMCsb       => csL);           -- [out]
 
    comb : process (all) is
-      variable v : RegType;
-      variable status : AxiLiteStatusType;
+      variable v       : RegType;
+      variable status  : AxiLiteStatusType;
       variable address : natural;
       variable command : slv(3 downto 0);
    begin
@@ -140,7 +154,7 @@ begin
                -- Reset/reference commands would invalidate readiness or drive
                -- against the fitted external reference. They are startup-owned.
                if initRequest = '1' and r.done = '1' and outputEnable = '1' and
-                  (TES_G or (command /= X"6" and command /= X"7")) then
+                  (AD5542_G or (command /= X"6" and command /= X"7")) then
                   v.writeMaster := axiWriteMaster;
                   v.writeMaster.awvalid := '1';
                   v.writeMaster.wvalid := '1';
@@ -163,7 +177,7 @@ begin
             v.writeMaster.wstrb := "1111";
             v.writeMaster.bready := '1';
             v.writeMaster.wdata := (others => '0');
-            if TES_G then
+            if AD5542_G then
                address := r.index*4; -- eight AD5542 zero-scale codes
             elsif r.index < 2 then
                address := r.index*1024 + 16#70#*4;
@@ -185,7 +199,7 @@ begin
                      v.error := '1';
                   elsif r.index = NUM_WRITES_C-1 then
                      v.count := 0;
-                     v.load := ite(TES_G, '0', '1');
+                     v.load := ite(AD5542_G, '0', '1');
                      v.state := LOAD_S;
                   else
                      v.index := r.index + 1;
@@ -226,22 +240,26 @@ begin
             v.state := IDLE_S;
          end if;
       end if;
+      -- Decode resolved state before the register so idle and done agree on
+      -- the same edge, including completion and cancellation.
+      v.idle := ite(v.state = IDLE_S and v.done = '0', '1', '0');
       if rst = '1' then
          v := REG_INIT_C;
       end if;
-      rin <= v;
+      rin           <= v;
       axiWriteSlave <= r.writeSlave;
-      axiReadSlave <= r.readSlave;
-      initDone <= r.done;
-      initError <= r.error;
-      initIdle <= ite(r.state = IDLE_S and r.done = '0', '1', '0');
-      resetL <= initRequest;
-      ldacL <= r.load;
-   end process;
+      axiReadSlave  <= r.readSlave;
+      initDone      <= r.done;
+      initError     <= r.error;
+      initIdle      <= r.idle;
+      resetL        <= initRequest;
+      ldacL         <= r.load;
+   end process comb;
    seq : process (clk) is
    begin
       if rising_edge(clk) then
          r <= rin after TPD_G;
       end if;
-   end process;
+   end process seq;
+
 end architecture rtl;
