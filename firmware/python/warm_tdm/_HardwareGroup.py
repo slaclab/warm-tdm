@@ -61,6 +61,15 @@ class HardwareGroup(pyrogue.Device):
 
         super().__init__(**kwargs)
 
+        self.add(pyrogue.LocalVariable(
+            name='IVReadbackEnable', value=False, mode='RW',
+            groups=['NoConfig', 'NoStream'],
+            description='Record host-cache TES bias observations on file channel 10.'))
+        self.add(pyrogue.LocalVariable(
+            name='IVReadbackColumns', value=list(range(8)), mode='RW',
+            groups=['NoConfig', 'NoStream'],
+            description='Board-local TES bias channels to record; single-column-board IV only.'))
+
         # Two distinct quantities, deliberately not conflated:
         #   rowAddrBits -> the deployed RTL generic ROW_ADDR_BITS_G (3..8). The
         #     firmware row RAMs are 2**rowAddrBits deep. A property of the bitfile.
@@ -158,6 +167,12 @@ class HardwareGroup(pyrogue.Device):
                 packetizer.application(9) >> dataFifo
 
                 dataFifo >> dataWriter.getChannel(9)
+                sampler = warm_tdm.IVReadbackSampler(
+                    data_writer=dataWriter, board=self.ColumnBoard[index],
+                    board_index=index, enable=self.IVReadbackEnable,
+                    columns=self.IVReadbackColumns)
+                self.addInterface(sampler)
+                dataFifo >> sampler
 #                dataFifo >> dataDbg
 
 

@@ -15,6 +15,7 @@ The `TesBiasWaveformProcess` class is the main entry point for generating wavefo
 The available waveform types are:
 - Sine wave
 - Square wave
+- Repeating ramp and one-shot ramp
 - None (hold the original bias)
 """
 
@@ -56,6 +57,18 @@ def wfsquare(t, f, low, high):
         float: The value of the square wave waveform at time `t`.
     """
     return (high - low) * (np.floor(t * 2 * f) % 2 >= 1).astype(float) + low
+
+def wframp(t, f, low, high, ramp_up=False):
+    """Repeating linear ramp; frequency is cycles per second."""
+    phase = np.mod(t * f, 1.0)
+    return low + (high - low) * phase if ramp_up else high - (high - low) * phase
+
+
+def wfoneramp(t, f, low, high, ramp_up=False):
+    """Linear ramp of duration 1/f, holding its endpoint until Stop."""
+    phase = np.clip(t * f, 0.0, 1.0)
+    return low + (high - low) * phase if ramp_up else high - (high - low) * phase
+
 
 def wfconst(t, const):
     """Constant waveform — the 'None' mode; holds `const`, ignoring `t`."""
@@ -102,6 +115,12 @@ class TesBiasWaveformProcess(pr.Process):
         # ColumnBoards * 8 == config.numColumns, so size the generator list from
         # config at construction time (the parent isn't attached yet in __init__,
         # and mutating the device tree at run time would desync connected clients).
+        self.add(pr.LocalVariable(
+            name='BypassColEnableMask', value=False, mode='RW',
+            description='Drive active waveform channels even if excluded by ColEnableMask.'))
+        self.add(pr.LocalVariable(
+            name='CompletedRamps', value=0, mode='RO', groups=['NoConfig'],
+            description='Completion counter: all active OneRamp endpoints have been written.'))
         self._waveformGeneratorCount = config.numColumns
         for i in range(self._waveformGeneratorCount):
             self.add(TesBiasWaveformGenerator(
@@ -136,8 +155,9 @@ def tesBiasWaveform(*, group, process):
         return
 
     wfs = []
-    valid_modes = {'None', 'Sine', 'Square'}
+    valid_modes = {'None', 'Sine', 'Square', 'Ramp', 'OneRamp'}
     modes = []
+    ramp_durations = []
     for ii in range(num_generators):
         gen = process.TesBiasWaveformGenerator[ii]
         mode_value = gen.Mode.get()
@@ -160,8 +180,17 @@ def tesBiasWaveform(*, group, process):
                 raise ValueError(
                     f"Generator {ii}: frequency must be finite and nonnegative; "
                     "TES bias levels must be finite.")
-            waveform = wfsin if mode == 'Sine' else wfsquare
-            wfs.append(partial(waveform, f=f_hz, low=low_ua, high=high_ua))
+            if mode in {'Ramp', 'OneRamp'}:
+                if f_hz <= 0 or not np.isfinite(1.0 / f_hz):
+                    raise ValueError('Ramp frequency must be finite and positive')
+                waveform = wframp if mode == 'Ramp' else wfoneramp
+                wfs.append(partial(waveform, f=f_hz, low=low_ua, high=high_ua,
+                                   ramp_up=bool(gen.RampUp.get())))
+                if mode == 'OneRamp':
+                    ramp_durations.append(1.0 / f_hz)
+            else:
+                waveform = wfsin if mode == 'Sine' else wfsquare
+                wfs.append(partial(waveform, f=f_hz, low=low_ua, high=high_ua))
 
     if all(mode == 'None' for mode in modes):
         process._log.warning("All generators configured for 'None', nothing to do. Stopping TesBiasWaveformProcess.")
@@ -175,12 +204,42 @@ def tesBiasWaveform(*, group, process):
     if not np.isfinite(dt):
         raise ValueError("UpdateRate is too small for a finite update interval.")
 
+    active_indices = [i for i, mode in enumerate(modes) if mode != 'None']
+    direct = bool(process.BypassColEnableMask.get())
+    direct_nodes = {}
+    if direct:
+        # Current Group columns are board-major, eight channels per board.
+        direct_nodes = {i: group.HardwareGroup.ColumnBoard[i // 8].TesBias.BiasCurrent[i % 8]
+                        for i in active_indices}
+        for i, node in direct_nodes.items():
+            orig_tes_bias[i] = node.get()
+        if not np.all(np.isfinite(orig_tes_bias)):
+            raise ValueError('Initial TES biases must be finite')
+
+    def write_bias(values, restore=False, force=False):
+        if not direct:
+            group.TesBias.set(values)
+            return
+        errors = []
+        for i, node in direct_nodes.items():
+            if restore or force or not np.isclose(values[i], last_tes_bias[i]):
+                try:
+                    node.set(float(values[i]))
+                except Exception as exc:
+                    if not restore:
+                        raise
+                    process._log.exception('Failed to restore TES bias column %s', i)
+                    errors.append(exc)
+        if errors:
+            raise errors[0]
+
     last_tes_bias = orig_tes_bias.copy()
     t0 = time.monotonic()
     counter = 0
     lag_warned = False
     write_attempted = False
     playback_failed = False
+    ramp_reported = False
     try:
         while process._runEn:
             deadline = t0 + counter * dt
@@ -197,11 +256,18 @@ def tesBiasWaveform(*, group, process):
                 raise ValueError("Waveform generated a non-finite TES bias.")
             if not process._runEn:
                 break
-            if not np.allclose(new_tes_bias, last_tes_bias):
+            endpoint_due = (not ramp_reported and bool(ramp_durations)
+                            and all(mode in {'None', 'OneRamp'} for mode in modes)
+                            and elapsed >= max(ramp_durations))
+            if endpoint_due or not np.allclose(new_tes_bias, last_tes_bias):
                 # A set can fail after writing only some of the channels.
                 write_attempted = True
-                group.TesBias.set(new_tes_bias)
+                write_bias(new_tes_bias, force=endpoint_due)
                 last_tes_bias = new_tes_bias.copy()
+
+            if endpoint_due:
+                process.CompletedRamps.set(process.CompletedRamps.get() + 1)
+                ramp_reported = True
 
             if not lag_warned and time.monotonic() - deadline > dt:
                 process._log.warning(
@@ -215,7 +281,7 @@ def tesBiasWaveform(*, group, process):
     finally:
         if write_attempted:
             try:
-                group.TesBias.set(orig_tes_bias)
+                write_bias(orig_tes_bias, restore=True)
             except Exception:
                 process._log.exception(
                     "Failed to restore original TES biases; outputs may remain "
@@ -249,7 +315,13 @@ class TesBiasWaveformGenerator(pr.Device):
             enum={
                 0: 'None',
                 1: 'Square',
-                2: 'Sine'}))
+                2: 'Sine',
+                3: 'Ramp',
+                4: 'OneRamp'}))
+
+        self.add(pr.LocalVariable(
+            name='RampUp', value=False, mode='RW',
+            description='Ramp from low to high; otherwise ramp from high to low.'))
 
         self.add(pr.LocalVariable(name='Frequency',
                                   value=1.0,

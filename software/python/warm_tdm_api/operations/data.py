@@ -52,6 +52,9 @@ class StreamData:
         self.config = {}
         # PID-debug timeseries (channels 0-7); populated by load_data().
         self.pid = {}
+        self.iv_bias_current_frames = []
+        self.iv_bias = {}
+        self.tes_biases = []
 
         # Try to load the data from the file
         if os.path.exists(self.file_path):
@@ -101,6 +104,10 @@ class StreamData:
         # file has no config frame. Used to derive unit-conversion factors
         # (sample rate, DAC->current) from the capture itself.
         self.config = sr.config
+        self.iv_bias_current_frames = sr.iv_bias_current_frames
+        self.iv_bias = sr.iv_bias
+        # Legacy UIUC frame-level view. Plotting uses iv_bias[col][row] instead.
+        self.tes_biases = [record['tes_bias'] for record in self.iv_bias_current_frames]
 
     def pid_data(self):
         """Return a PidDebugData view over this file's PID-debug stream.

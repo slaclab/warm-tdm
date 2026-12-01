@@ -36,48 +36,55 @@ class AcquisitionMixin:
         Raises:
             TimeoutError: if no new waveform file appears within timeout_sec.
         """
+        for name, value in [('check_delay_sec', check_delay_sec), ('timeout_sec', timeout_sec)]:
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
         wcr = self.hwg.WaveformCaptureReceiver
+        if wcr.SaveData.get():
+            raise RuntimeError('Waveform saving is already enabled')
         last_raw0 = wcr.LastSavedFileName.get()
-
         board, chan = self.col_to_board_chan(col)
         cb = self.cbs[board]
-
         if outputdir is None:
             outputdir = self._require_output()
-
-        wcr.SavedFilePath.set(outputdir)
-        wcr.SaveData.set(True)
-
-        cb.DataPath.WaveformCapture.AllChannels.set(False)
-        cb.DataPath.WaveformCapture.SelectedChannel.set(chan)
-        cb.DataPath.WaveformCapture.Decimation.set(decimation)
-        wcr.PlotColumn.set(chan)
-        wcr.PlotWaveform.set(True)
-
-        if synch:
-            cb.WarmTdmCore.Timing.TimingTx.WaveformCapture()
-        else:
-            cb.DataPath.WaveformCapture.CaptureWaveform()
-
-        # Wait for the waveform to be saved to disk (bounded by timeout_sec).
-        last_raw = None
-        deadline = time.time() + timeout_sec
+        previous_ms = wcr.MillisecondTimestamp.get()
+        failed = False
         try:
+            wcr.MillisecondTimestamp.set(True)
+            wcr.SavedFilePath.set(outputdir)
+            wcr.SaveData.set(True)
+            cb.DataPath.WaveformCapture.AllChannels.set(False)
+            cb.DataPath.WaveformCapture.SelectedChannel.set(chan)
+            cb.DataPath.WaveformCapture.Decimation.set(decimation)
+            wcr.PlotColumn.set(chan)
+            wcr.PlotWaveform.set(True)
+            if synch:
+                cb.WarmTdmCore.Timing.TimingTx.WaveformCapture()
+            else:
+                cb.DataPath.WaveformCapture.CaptureWaveform()
+            deadline = time.monotonic() + timeout_sec
             while True:
-                if last_raw is not None:
-                    if last_raw != last_raw0 and os.path.getsize(last_raw) > 0:
-                        break
-                if time.time() > deadline:
-                    raise TimeoutError(
-                        f"take_raw: no new waveform file for column {col} within "
-                        f"{timeout_sec} s (last seen: {last_raw!r}).")
-                time.sleep(check_delay_sec)
                 last_raw = wcr.LastSavedFileName.get()
+                if (last_raw and last_raw != last_raw0 and os.path.isfile(last_raw)
+                        and os.path.getsize(last_raw) > 0):
+                    return last_raw
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(f'No new waveform file for column {col} within {timeout_sec} s')
+                time.sleep(min(check_delay_sec, remaining))
+        except BaseException:
+            failed = True
+            raise
         finally:
-            # Always disable waveform capture, even if we timed out.
-            wcr.SaveData.set(False)
-
-        return last_raw
+            errors = []
+            for node, value in [(wcr.SaveData, False), (wcr.MillisecondTimestamp, previous_ms)]:
+                try:
+                    node.set(value)
+                except BaseException as exc:
+                    errors.append(exc)
+                    log.exception('take_raw: failed to restore capture settings')
+            if errors and not failed:
+                raise errors[0]
 
     def multi_raw(self, col, nraw, synch=False, decimation=0):
         """Capture nraw waveforms for one column into a raw_<ctime>/ dir.

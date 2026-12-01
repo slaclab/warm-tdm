@@ -162,6 +162,20 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.writes, [])
         self.assertEqual(self.remote.Message.get(), 'Done')
 
+    def test_one_ramp_endpoint_counter_is_visible_to_virtual_client(self):
+        gen = self.remote.TesBiasWaveformGenerator[0]
+        gen.Mode.setDisp('OneRamp')
+        gen.RampUp.set(True)
+        gen.Frequency.set(10.0)
+        self.remote.UpdateRate.set(50.0)
+        original = self.bias.copy()
+        self.remote.Start()
+        self.wait_for(lambda: self.remote.CompletedRamps.get() == 1)
+        self.assertEqual(self.bias[0], 10.25)
+        self.assertTrue(self.remote.Running.get())
+        self.remote.Stop()
+        np.testing.assert_array_equal(self.bias, original)
+
 if __name__ == '__main__':
     print('Python:', sys.version, 'Rogue:', rogue.Version.current(), 'NumPy:', np.__version__)
     unittest.main(verbosity=2)

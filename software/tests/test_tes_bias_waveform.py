@@ -245,7 +245,7 @@ class WaveformTests(unittest.TestCase):
         self.configure([3.0] * 16)
         self.assertEqual(len(self.process.TesBiasWaveformGenerator), 16)
         gen = self.process.TesBiasWaveformGenerator[15]
-        self.assertEqual(gen.Mode.enum, {0: 'None', 1: 'Square', 2: 'Sine'})
+        self.assertEqual(gen.Mode.enum, {0: 'None', 1: 'Square', 2: 'Sine', 3: 'Ramp', 4: 'OneRamp'})
         self.assertIsInstance(gen.TESBiasLow.get(), float)
         self.assertIsInstance(gen.TESBiasHigh.get(), float)
 
@@ -297,6 +297,64 @@ class WaveformTests(unittest.TestCase):
         self.assertEqual(len(self.bias.writes), 2)
         self.assert_restored([3.0])
 
+    def test_ramp_directions_and_endpoint_hold(self):
+        times = np.array([0, 0.5, 1, 1.5])
+        np.testing.assert_allclose(waveform.wfoneramp(times, 1, 2, 6), [6, 4, 2, 2])
+        np.testing.assert_allclose(waveform.wfoneramp(times, 1, 2, 6, True), [2, 4, 6, 6])
+        np.testing.assert_allclose(waveform.wframp(times, 1, 2, 6), [6, 4, 6, 4])
 
+    def test_one_ramp_confirms_exact_endpoint_then_restores_on_stop(self):
+        gen = self.process.TesBiasWaveformGenerator[0]
+        gen.Mode.set(4)
+        gen.TESBiasLow.set(9.99999)  # allclose must not suppress the endpoint write
+        gen.TESBiasHigh.set(10.0)
+        self.process.UpdateRate.set(10)
+        complete_set = self.process.CompletedRamps.set
+        def complete(value):
+            self.assertEqual(self.bias.writes[-1][0], 9.99999)
+            complete_set(value)
+            self.stop()
+        self.process.CompletedRamps.set = complete
+        self.run_waveform()
+        self.assertEqual(self.process.CompletedRamps.get(), 1)
+        self.assert_restored([3.0])
+
+    def test_direct_ramp_ignores_column_mask_but_never_writes_none_channels(self):
+        self.configure([3.0, 4.0])
+        gen = self.process.TesBiasWaveformGenerator[0]
+        gen.Mode.set(4)
+        self.process.TesBiasWaveformGenerator[1].Mode.set(0)
+        self.process.BypassColEnableMask.set(True)
+        active = SimpleNamespace(get=Mock(return_value=7.0), set=Mock())
+        inactive = SimpleNamespace(get=Mock(return_value=8.0), set=Mock())
+        self.group.HardwareGroup = SimpleNamespace(ColumnBoard={0: SimpleNamespace(
+            TesBias=SimpleNamespace(BiasCurrent={0: active, 1: inactive}))})
+        self.clock.on_sleep = self.stop
+        self.run_waveform()
+        self.assertEqual([c.args[0] for c in active.set.call_args_list], [10.0, 7.0])
+        inactive.set.assert_not_called()
+        self.assertEqual(self.bias.writes, [])
+
+    def test_direct_partial_write_failure_restores_all_selected_channels(self):
+        self.configure([3.0, 4.0])
+        self.process.BypassColEnableMask.set(True)
+        nodes = {i: SimpleNamespace(get=Mock(return_value=v), set=Mock())
+                 for i, v in enumerate([7.0, 8.0])}
+        nodes[1].set.side_effect = [OSError('partial write'), None]
+        self.group.HardwareGroup = SimpleNamespace(ColumnBoard={0: SimpleNamespace(
+            TesBias=SimpleNamespace(BiasCurrent=nodes))})
+        with self.assertRaisesRegex(OSError, 'partial write'):
+            self.run_waveform()
+        self.assertEqual(nodes[0].set.call_args.args, (7.0,))
+        self.assertEqual(nodes[1].set.call_args.args, (8.0,))
+
+    def test_ramp_invalid_frequency_rejected_before_writes(self):
+        self.process.TesBiasWaveformGenerator[0].Mode.set(4)
+        for value in (0, -1, float('nan'), float('inf')):
+            with self.subTest(value=value):
+                self.process.TesBiasWaveformGenerator[0].Frequency.set(value)
+                with self.assertRaises(ValueError):
+                    self.run_waveform()
+                self.assertEqual(self.bias.writes, [])
 if __name__ == '__main__':
     unittest.main()

@@ -6,12 +6,16 @@
 ##   - channels 0-7  : per-column PID-debug frames (data model #3), present only
 ##                     when AdcDsp[col].PidDebugEnable was set during the run.
 ##   - channel  9    : the readout stream (per-(col,row) SQ1FB values) -> `data`.
+##   - channel  10   : optional UIUC host-cache bias observations -> `iv_bias`.
 ##   - channel  255  : the tree config/status YAML dump -> `config`.
 ## StreamReader reads all of them in a single pass; StreamData exposes the
 ## readout + config, PidDebugData exposes the PID-debug timeseries.
 
 import re
+import json
+import numpy as np
 from collections import defaultdict
+from .iv import align_iv_bias
 
 import pyrogue
 import rogue.utilities
@@ -71,6 +75,8 @@ class StreamReader():
         # Parsed tree configuration captured in the file (channel 255), or {} if
         # the file predates config capture / has no config frame.
         self.config = {}
+        self.iv_bias_current_frames = []
+        self.iv_bias = {}
 
     def readStream(self, filename):
         # clear the dictionaries
@@ -78,6 +84,9 @@ class StreamReader():
         self.pid = nesteddict()
         self.config = {}
         configBlobs = []
+        self.iv_bias_current_frames = []
+        self.iv_bias = {}
+        readouts = []
         with pyrogue.utilities.fileio.FileReader(files=[filename]) as fd:
             for header, data in fd.records():
                 # Config/status frame (tree YAML dump). Collect the raw payload
@@ -88,17 +97,28 @@ class StreamReader():
                 # readout
                 elif header.channel == READOUT_CHANNEL:
                     dr = warm_tdm.DataReadout.from_numpy(data)
+                    # Keep only compact identities for the optional metadata
+                    # join; retaining every decoded sample object doubles up
+                    # the readout storage even for ordinary non-IV captures.
+                    identities = np.rec.fromarrays(
+                        ([s.col for s in dr.samples], [s.row for s in dr.samples]),
+                        dtype=[('col', 'u1'), ('row', 'u1')])
+                    readouts.append(((dr.readoutCount, dr.rowSeqCount, dr.runTime), identities))
                     for s in dr.samples:
                         if not self.data[s.col][s.row]:
                             self.data[s.col][s.row] = []
 
                         self.data[s.col][s.row].append(s.value)
+                elif header.channel == 10:
+                    self.iv_bias_current_frames.append(json.loads(bytes(data).decode('utf-8')))
                 # PID-debug (one channel per column; col/row come from the frame)
                 elif header.channel in PID_DEBUG_CHANNELS:
                     self._accept_pid(data)
 
         if configBlobs:
             self.config = self._parseConfig(''.join(configBlobs))
+        if self.iv_bias_current_frames:
+            self.iv_bias = align_iv_bias(readouts, self.iv_bias_current_frames)
 
     def _accept_pid(self, data):
         """Decode one PID-debug frame into pid[col][row][field] timeseries."""
