@@ -8,6 +8,7 @@ The `TesBiasWaveformProcess` class is the main entry point for generating wavefo
 The available waveform types are:
 - Sine wave
 - Square wave
+- Repeating and one-shot ramps
 - Nothing (no waveform)
 """
 
@@ -47,6 +48,52 @@ def wfstep(t, f, low, high):
     """
     return (high - low) * (np.floor(t * 2 * f) % 2 >= 1).astype(float) + low
 
+def wframp(t, f, low, high, ramp_up=False):
+    """
+    Generate a repeating ramp between `low` and `high`.
+
+    Args:
+        t (float): Elapsed time in seconds.
+        f (float): Ramp repetition frequency in Hz.
+        low (float): Lower limit of the waveform.
+        high (float): Upper limit of the waveform.
+        ramp_up (bool): If True, ramp from low to high and reset to low;
+            otherwise ramp from high to low and reset to high.
+
+    Returns:
+        float: The repeating ramp value at time `t`.
+    """
+    if f <= 0:
+        raise ValueError("Ramp frequency must be positive")
+
+    phase = np.mod(t * f, 1.0)
+    if ramp_up:
+        return low + (high - low) * phase
+    return high - (high - low) * phase
+
+def wfoneramp(t, f, low, high, ramp_up=False):
+    """
+    Generate a one-shot ramp between `low` and `high`, then hold at the endpoint.
+
+    Args:
+        t (float): Elapsed time in seconds.
+        f (float): Inverse ramp duration in Hz.
+        low (float): Lower limit of the waveform.
+        high (float): Upper limit of the waveform.
+        ramp_up (bool): If True, ramp from low to high; otherwise ramp from high
+            to low.
+
+    Returns:
+        float: The one-shot ramp value at time `t`.
+    """
+    if f <= 0:
+        raise ValueError("Ramp frequency must be positive")
+
+    phase = np.clip(t * f, 0.0, 1.0)
+    if ramp_up:
+        return low + (high - low) * phase
+    return high - (high - low) * phase
+
 def wfconst(t, const):
     """
     Generate a constant waveform.
@@ -81,6 +128,12 @@ class TesBiasWaveformProcess(pr.Process):
                                   units='Hz',
                                   mode='RW',
                                   description='Software update rate.'))
+
+        self.add(pr.LocalVariable(
+            name='BypassColTuneEnable',
+            value=False,
+            mode='RW',
+            description='Write changed TES biases even when ColTuneEnable is false.'))
 
         self._waveformGeneratorCount = 0
         self._ensureWaveformGenerators(getattr(self, 'parent', None))
@@ -142,17 +195,12 @@ def tesBiasWaveform(*, group, process=None):
     # Prepare waveforms
     wfs = []
 
-    # Assumes all generators support same modes
-    num_generators = 8  # SHOULD REMOVE HARDCODE
-    if len(orig_tes_bias) != num_generators:
-        raise ValueError(
-            f"TES bias vector length ({len(orig_tes_bias)}) does not match "
-            f"the number of waveform generators ({num_generators}).")
+    num_generators = len(orig_tes_bias)
 
     enum0 = process.tesBiasWaveformGenerator[0].Mode.enum
-    valid_modes = {'None', 'Sine', 'Square'}
+    valid_modes = {'None', 'Sine', 'Square', 'Ramp', 'OneRamp'}
     modes = []
-    for ii in range(num_generators):  # SHOULD REMOVE HARDCODE
+    for ii in range(num_generators):
         mode_value = process.tesBiasWaveformGenerator[ii].Mode.get()
         mode = enum0.get(mode_value)
         if mode is None or mode not in valid_modes:
@@ -175,6 +223,15 @@ def tesBiasWaveform(*, group, process=None):
             low_ua = process.tesBiasWaveformGenerator[ii].TESBiasLow.get()
             high_ua = process.tesBiasWaveformGenerator[ii].TESBiasHigh.get()
             wfs.append(partial(wfstep, f=f_hz, low=low_ua, high=high_ua))
+        elif mode in {'Ramp', 'OneRamp'}:
+            f_hz = process.tesBiasWaveformGenerator[ii].Frequency.get()
+            low_ua = process.tesBiasWaveformGenerator[ii].TESBiasLow.get()
+            high_ua = process.tesBiasWaveformGenerator[ii].TESBiasHigh.get()
+            ramp_up = process.tesBiasWaveformGenerator[ii].RampUp.get()
+            ramp_function = wframp if mode == 'Ramp' else wfoneramp
+            wfs.append(partial(
+                ramp_function, f=f_hz, low=low_ua, high=high_ua,
+                ramp_up=ramp_up))
         else:
             raise ValueError(
                 f"Unhandled TES bias waveform mode for generator {ii}: {mode!r}")
@@ -192,26 +249,46 @@ def tesBiasWaveform(*, group, process=None):
     new_tes_bias = orig_tes_bias.copy()
     last_tes_bias = orig_tes_bias.copy()
     clk_hz = process.SoftwareClock.get()
+    if not np.isfinite(clk_hz) or clk_hz <= 0:
+        raise ValueError("SoftwareClock must be finite and positive")
     dt = 1. / clk_hz
-    t0 = time.time()
+    t0 = time.monotonic()
     counter = 0
+
+    def set_direct_bias_indices(values, indices):
+        for index in indices:
+            physical_column = group.config.columnMap[index]
+            group.HardwareGroup.ColumnBoard[
+                physical_column.board
+            ].TesBias.BiasCurrent[physical_column.channel].set(values[index])
+
     while True:
         step_t = counter * dt
-        t = time.time()
+        t = time.monotonic()
         # No rest for the wicked
         while t - t0 < step_t:
             time.sleep(0.000010) # 10 us delay to reduce cpu usage 
-            t = time.time()
+            t = time.monotonic()
 
         new_tes_bias = np.array([wf(t - t0) for wf in wfs])
         if not np.allclose(new_tes_bias, last_tes_bias):
-            group.TesBias.set(new_tes_bias)
+            if process.BypassColTuneEnable.get():
+                changed_indices = np.flatnonzero(
+                    ~np.isclose(new_tes_bias, last_tes_bias))
+                set_direct_bias_indices(new_tes_bias, changed_indices)
+            else:
+                group.TesBias.set(new_tes_bias)
             last_tes_bias = new_tes_bias.copy()
 
         # Check for stopped process
         if process is not None and process._runEn == False:
             print(f'TesBiasWaveformProcess stopped, returning TES biases to original values')
-            group.TesBias.set(orig_tes_bias)
+            if process.BypassColTuneEnable.get():
+                changed_indices = np.flatnonzero(
+                    ~np.isclose(orig_tes_bias, last_tes_bias))
+                set_direct_bias_indices(orig_tes_bias, changed_indices)
+            else:
+                group.TesBias.set(orig_tes_bias)
             break
 
         counter += 1
@@ -238,13 +315,21 @@ class tesBiasWaveformGenerator(pr.Device):
             enum={
                 0: 'None',
                 1: 'Square',
-                2: 'Sine'}))
+                2: 'Sine',
+                3: 'Ramp',
+                4: 'OneRamp',}))
+
+        self.add(pr.LocalVariable(
+            name='RampUp',
+            value=False,
+            mode='RW',
+            description='Ramp from TESBiasLow to TESBiasHigh instead of downward.'))
 
         self.add(pr.LocalVariable(name='Frequency',
                                   value=1.0,
                                   units='Hz',
                                   mode='RW',
-                                  description='Frequency of waveform generated on TES bias line.'))
+                                  description='Frequency of waveform, or inverse ramp duration for OneRamp.'))
 
         self.add(pr.LocalVariable(name='TESBiasLow',
                                   value=0,

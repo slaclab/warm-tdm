@@ -13,6 +13,61 @@ SIM_DATA_PORT = 20000
 SRP_PORT = 8192
 DATA_PORT = 8193
 
+
+class IVReadbackSampler(rogue.interfaces.stream.Slave):
+    """Record each readout sample with its source-frame bias-current snapshot."""
+
+    def __init__(self, *, data_writer, board, board_index, enable, columns):
+        super().__init__()
+        self._board = board
+        self._board_index = board_index
+        self._enable = enable
+        self._columns = columns
+        self._writer = rogue.interfaces.stream.Master()
+        self._writer >> data_writer.getChannel(10)
+
+    def _acceptFrame(self, frame):
+        if not self._enable.value():
+            return
+
+        import json
+
+        data = frame.getNumpy(0, frame.getPayload())
+        readout = warm_tdm.DataReadout.from_numpy(data)
+        if not readout.samples:
+            return
+
+        columns = self._columns.value()
+        if not columns:
+            return
+
+        from statistics import median
+
+        tes_bias = median(
+            float(self._board.TesBias.BiasCurrent[channel].value())
+            for channel in columns
+        )
+        payload = json.dumps({
+            'board_index': self._board_index,
+            'readout_count': readout.readoutCount,
+            'row_seq_count': readout.rowSeqCount,
+            'run_time': readout.runTime,
+            'tes_bias': tes_bias,
+            'samples': [
+                {
+                    'sample_index': sample_index,
+                    'row': int(sample.row),
+                    'col': int(sample.col),
+                }
+                for sample_index, sample in enumerate(readout.samples)
+            ],
+        }, separators=(',', ':')).encode('utf-8')
+
+        out_frame = self._writer._reqFrame(len(payload), True)
+        out_frame.write(bytearray(payload), 0)
+        self._writer._sendFrame(out_frame)
+
+
 class DataDebug(rogue.interfaces.stream.Slave):
 
     def _acceptFrame(self, frame):
@@ -61,6 +116,18 @@ class HardwareGroup(pyrogue.Device):
         super().__init__(**kwargs)
 
         print(f'Starting HardwareGroup with {colBoards=}')
+        self.add(pyrogue.LocalVariable(
+            name='IVReadbackEnable',
+            description='Enable per-sample TES bias-current readback recording',
+            mode='RW',
+            value=False,
+            groups=['NoConfig', 'NoStream']))
+        self.add(pyrogue.LocalVariable(
+            name='IVReadbackColumns',
+            description='Column channels included in the IV TES bias readback median',
+            mode='RW',
+            value=list(range(8)),
+            groups=['NoConfig', 'NoStream']))
 
         rows = 256 #num_row_selects * num_chip_selects        
 #        print(f'HardwareGroup with {rows} rows')
@@ -156,10 +223,17 @@ class HardwareGroup(pyrogue.Device):
                 dataDbg.setDebug(100, 'FinalFrame')
 
                 dataFifo = rogue.interfaces.stream.Fifo(0, 0, False)
-                self.addInterface(dataFifo)
+                sampler = IVReadbackSampler(
+                    data_writer=dataWriter,
+                    board=self.ColumnBoard[index],
+                    board_index=index,
+                    enable=self.IVReadbackEnable,
+                    columns=self.IVReadbackColumns)
+                self.addInterface(dataFifo, sampler)
                 packetizer.application(9) >> dataFifo
 
                 dataFifo >> dataWriter.getChannel(9)
+                dataFifo >> sampler
 #                dataFifo >> dataDbg
 
 
@@ -248,7 +322,3 @@ class HardwareGroup(pyrogue.Device):
             self.add(waveGui)
             for i in range(8):
                 self.add(pidDebug[i])
-
-
-
-
