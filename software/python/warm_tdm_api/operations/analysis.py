@@ -34,6 +34,7 @@ from .unit_conversions import resolve_fs, resolve_sq1fb_to_pA
 import os
 import math
 import re
+import warnings
 import numpy as np
 import matplotlib.pylab as plt
 import matplotlib.colors as mcolors
@@ -292,8 +293,82 @@ def _resolve_sq1fb_arg(sq1fb_to_pA, sd, col):
     return val
 
 
+def func_step_stitch(data, step=1000.0, loop_max=1000, verbose=False):
+    """Return a copy with large discontinuities removed (display aid, not calibration).
+
+    Threshold has the units of data, pA when called by the plotting helpers.
+    Raw values and ASD inputs are preserved by those helpers.
+    """
+    result = np.asarray(data, dtype=float).copy()
+    if result.ndim != 1 or not np.all(np.isfinite(result)):
+        raise ValueError('Step stitching requires a finite one-dimensional array')
+    if not np.isfinite(step) or step <= 0 or not isinstance(loop_max, int) or loop_max < 1:
+        raise ValueError('step and loop_max must be positive')
+    for _ in range(loop_max):
+        if len(result) < 2:
+            return result
+        delta = np.diff(result)
+        index = int(np.argmax(np.abs(delta)))
+        if abs(delta[index]) < step:
+            return result
+        result[index + 1:] -= delta[index]
+        if verbose:
+            print(f'Stitched step at sample {index + 1}')
+    if len(result) > 1 and np.any(np.abs(np.diff(result)) >= step):
+        warnings.warn('Step stitching reached loop_max', RuntimeWarning, stacklevel=2)
+    return result
+
+
+def plot_IV_data(crstring, exclude=None, stream_data_id=-1, yoffset=2,
+                 sq1fb_to_pA=None, step_stitch=False, fix_step_size=10000,
+                 bias_source='channel'):
+    """Plot detector response against channel-10 host-cache TES bias (uA).
+
+    bias_source='channel' uses each observed channel's bias; 'reference' uses
+    the explicitly selected reference median. Versions 0/1 retain their legacy
+    implicit median fallback; version 2 leaves unobserved channel biases NaN.
+    Supports original UIUC files and versioned observations. Missing
+    bias is NaN and remains a gap; no time interpolation is performed. Returned
+    response is pA, display is nA, and bias is aligned to each detector sample.
+    This host observation is not a measurement of acquisition-time TES current.
+    """
+    sd = _resolve_stream_data(stream_data_id)
+    channels = expand_channels(crstring, sd.data, exclude)
+    if not channels:
+        raise ValueError('No matching readout channels')
+    if bias_source not in ('channel', 'reference'):
+        raise ValueError("bias_source must be 'channel' or 'reference'")
+    biases = sd.iv_bias if bias_source == 'channel' else sd.iv_reference_bias
+    if not biases:
+        raise ValueError('File has no aligned IV bias metadata')
+    fig, ax = plt.subplots(figsize=(12, 8))
+    ax.set_title(sd.file_name)
+    results = {}
+    for i, channel in enumerate(channels):
+        col, row = get_row_col(channel)
+        y = np.asarray(sd.data[col][row], dtype=float) * _resolve_sq1fb_arg(sq1fb_to_pA, sd, col)
+        bias = np.asarray(biases.get(col, {}).get(row, []), dtype=float)
+        if len(bias) != len(y):
+            raise ValueError(f'IV bias/sample length mismatch for {channel}')
+        if not np.any(np.isfinite(bias)):
+            hint = ("; choose bias_source='reference' to use the selected reference median"
+                    if bias_source == 'channel' else '')
+            raise ValueError(f'No {bias_source} bias observations for {channel}{hint}')
+        centered = y - np.mean(y)
+        display = func_step_stitch(centered, fix_step_size) if step_stitch else centered.copy()
+        display -= np.mean(display)
+        results[channel] = dict(y=y, y_ms=centered, bias=bias, y_display=display, bias_source=bias_source)
+        ax.plot(bias, display / 1e3 - i * yoffset, label=channel)
+    label = 'Reference TES' if bias_source == 'reference' else 'TES'
+    ax.set_xlabel(f'{label} bias host-cache observation (uA)')
+    ax.set_ylabel('TES current equivalent (nA)')
+    ax.legend()
+    fig.tight_layout()
+    return results, sd
+
+
 def plot_stream_data(crstring, exclude=None, stream_data_id=-1, yoffset=2, nperseg=10,
-                     fs=None, sq1fb_to_pA=None):
+                     fs=None, sq1fb_to_pA=None, step_stitch=False, fix_step_size=10000):
     """
     Plot time-domain waveforms and frequency-domain ASDs for stream data channels.
 
@@ -360,7 +435,10 @@ def plot_stream_data(crstring, exclude=None, stream_data_id=-1, yoffset=2, npers
         results[cr] = ts
         ylens.append(len(ts['y']))
         # Offset each channel vertically so waveforms don't overlap
-        ax1.plot(ts['t'], (ts['y_ms'] / 1.e3 - idx * yoffset),
+        display = func_step_stitch(ts['y_ms'], fix_step_size) if step_stitch else ts['y_ms'].copy()
+        display -= np.mean(display)
+        ts['y_display'] = display
+        ax1.plot(ts['t'], (display / 1.e3 - idx * yoffset),
                  alpha=1.0, color=next(color_cycle), label=f'{cr}')
 
     if len(np.unique(ylens)) != 1:
@@ -600,54 +678,62 @@ def get_mean_raw_asd(col, idxpath, fsamp=125e6):
     return freqs, mean_asd, rms
 
 
-def plot_sq1curves(sq1tuneOutput, cols, rows):
-    """
-    Plot SQ1 tune curves (SA FB vs SQ1 FB) for each requested column/row.
+def plot_sq1curves(sq1tuneOutput, cols, rows, row_names=None,
+                   compact_plot=False, figname=None):
+    """Plot SQ1 curves, optionally one grid per column with named rows.
 
-    One figure per (col, row) pair. Each figure shows curves for all bias values,
-    with the best-bias curve drawn thicker, peak/trough markers, and the selected
-    tune point highlighted.
-
-    Args:
-        sq1tuneOutput (dict): Nested dict sq1tuneOutput[row][col] containing:
-            'biasValues', 'bestIndex', 'peaks', 'phinots', 'xValues', 'curves',
-            'highPoints', 'lowPoints', 'xOut', 'yOut'.
-        cols (list): Column indices to plot.
-        rows (list): Row indices to plot.
+    Input rows index the tuning result, which follows the tuning row order.
+    Supply row_names to display physical/logical labels without reindexing it.
+    Compact plots are saved only when figname is provided, as
+    sq1_tune_col_<column>_<figname>.png (the UIUC naming convention).
     """
+    rows = list(rows)
+    cols = list(cols)
+    labels = [f'Row {row}' for row in rows] if row_names is None else list(row_names)
+    if len(labels) != len(rows):
+        raise ValueError('row_names must have one label per requested row')
+    if not rows or not cols:
+        raise ValueError('Select at least one row and column')
+
+    def draw(ax, curve, col, label):
+        ax.set_title(f'Column {col} {label}')
+        for bidx, bias in enumerate(curve['biasValues']):
+            linewidth = 2.0 if bidx == curve['bestIndex'] else 1.0
+            peak = curve['peaks'][bidx]
+            phi = curve['phinots'][bidx]
+            line, = ax.plot(curve['xValues'], curve['curves'][bidx],
+                            label=f'{bias:1.3f} - P-P: {peak:1.3f} - phi: {phi:.2f}',
+                            linewidth=linewidth)
+            ax.plot(*curve['highPoints'][bidx], '^', color=line.get_color())
+            ax.plot(*curve['lowPoints'][bidx], 'v', color=line.get_color())
+        ax.plot(curve['xOut'], curve['yOut'], 's', label='Tune Point')
+        ax.axhline(curve['yOut'], linestyle='--')
+        ax.axvline(curve['xOut'], linestyle='--')
+        ax.set_xlabel('SQ1 FB (uA)')
+        ax.set_ylabel('SA FB (uA)')
+        ax.legend(fontsize=8)
+        ax.grid(True)
+
     for col in cols:
-        for row in rows:
-            sq1crdict = sq1tuneOutput[row][col]
-
-            plt.figure(tight_layout=True, figsize=(20, 10))
-            plt.suptitle('SA FB (μA) vs. SQ1 FB (μA)')
-            plt.title(f'Row {row} Column {col}')
-
-            for bidx, bias in enumerate(sq1crdict['biasValues']):
-                # Highlight the best bias with a thicker line
-                linewidth = 2.0 if bidx == sq1crdict['bestIndex'] else 1.0
-                peak = sq1crdict['peaks'][bidx]
-                phinot = sq1crdict['phinots'][bidx]
-                label = f'{bias:1.3f} - P-P: {peak:1.3f} - $\\phi_o$: {phinot:.2f}'
-                color = plt.gca()._get_lines.get_next_color()
-
-                plt.plot(sq1crdict['xValues'], sq1crdict['curves'][bidx],
-                         label=label, linewidth=linewidth, color=color)
-                # Mark peak (^) and trough (v)
-                plt.plot(*sq1crdict['highPoints'][bidx], '^', color=color)
-                plt.plot(*sq1crdict['lowPoints'][bidx], 'v', color=color)
-
-            # Mark and annotate the selected tune point
-            plt.plot(sq1crdict['xOut'], sq1crdict['yOut'], 's', label='Tune Point')
-            plt.axhline(y=sq1crdict['yOut'], linestyle='--')
-            plt.axvline(x=sq1crdict['xOut'], linestyle='--')
-
-            plt.xlabel('SQ1 FB (μA)', fontsize=12)
-            n = len(sq1crdict['biasValues'])
-            plt.legend(ncol=math.ceil(n / 10), fontsize=8, loc='lower right')
-            plt.grid(True)
-            plt.tight_layout()
+        if compact_plot:
+            ncols = min(4, len(rows))
+            nrows = math.ceil(len(rows) / ncols)
+            fig, axes = plt.subplots(nrows, ncols, squeeze=False,
+                                     figsize=(5 * ncols, 4 * nrows))
+            for ax, row, label in zip(axes.flat, rows, labels):
+                draw(ax, sq1tuneOutput[row][col], col, label)
+            for ax in list(axes.flat)[len(rows):]:
+                ax.set_visible(False)
+            fig.tight_layout()
+            if figname is not None:
+                fig.savefig(f'sq1_tune_col_{col}_{figname}.png')
             plt.show()
+        else:
+            for row, label in zip(rows, labels):
+                fig, ax = plt.subplots(figsize=(20, 10))
+                draw(ax, sq1tuneOutput[row][col], col, label)
+                fig.tight_layout()
+                plt.show()
 
 
 def plot_pid_debug(crstring, field='accumError', exclude=None, pid_data_id=-1,

@@ -27,6 +27,10 @@ class StreamData:
         file_name (str): The name of the stream data file.
         data (numpy.ndarray): The loaded stream data, or `None` if the file was not found.
         config (dict): Parsed tree config captured in the file, or {}.
+        iv_bias (dict): Sample-aligned observed bias by column and row; version-2
+            files leave unobserved channels as NaN.
+        iv_reference_bias (dict): Sample-aligned median of the selected bias
+            channels, for explicit reference-bias analysis.
 
     Methods:
         load_data(): Loads the stream data from the file specified by `file_path`.
@@ -52,6 +56,10 @@ class StreamData:
         self.config = {}
         # PID-debug timeseries (channels 0-7); populated by load_data().
         self.pid = {}
+        self.iv_bias_current_frames = []
+        self.iv_bias = {}
+        self.iv_reference_bias = {}
+        self.tes_biases = []
 
         # Try to load the data from the file
         if os.path.exists(self.file_path):
@@ -101,6 +109,13 @@ class StreamData:
         # file has no config frame. Used to derive unit-conversion factors
         # (sample rate, DAC->current) from the capture itself.
         self.config = sr.config
+        self.iv_bias_current_frames = sr.iv_bias_current_frames
+        self.iv_bias = sr.iv_bias
+        self.iv_reference_bias = sr.iv_reference_bias
+        # Compatibility frame-level median view. Plotting uses the aligned
+        # iv_bias or explicitly selected iv_reference_bias arrays instead.
+        self.tes_biases = [record['reference_bias'] if record.get('version') == 2 else record['tes_bias']
+                           for record in self.iv_bias_current_frames]
 
     def pid_data(self):
         """Return a PidDebugData view over this file's PID-debug stream.

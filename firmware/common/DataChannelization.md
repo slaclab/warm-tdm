@@ -117,9 +117,55 @@ carries a 1-byte `channel` field (256 slots). Current mapping:
 |---|---|
 | `0`–`7` | PID-debug (per board-channel) |
 | `9` | Readout |
+| `10` | Optional host-generated IV bias metadata (JSON) |
 | `255` | Tree config/status YAML |
 
 Waveform is not in the file (it takes the `.npy` path).
+
+### IV metadata
+
+`HardwareGroup.TesBiasRecorder[index]` is a `pyrogue.DataReceiver` connected to
+that column board's readout FIFO. For each populated readout it records cached
+TES bias currents selected by `Columns` (board-local 0–7, units uA).
+`HardwareGroup` connects the recorder's `metadata()` output to file channel 10;
+the recorder does not own the file writer or choose file channels. This adds no
+FPGA stream or register. Channel 10 is a **file** channel, not a new wire TDEST.
+
+`Start()` validates and snapshots `Columns`, clears counters and `LastError`,
+and enables recording. `Stop()` disables recording and waits for an in-flight
+callback; it does not drain upstream FIFOs. `Recording` tracks the acquisition
+state, while the inherited `RxEnable` gates receipt. Both must be enabled for
+recording. `FrameCount` and `ByteCount` come from DataReceiver; `RecordCount`
+counts metadata records sent. `ErrorCount` includes transport, decode, cache
+and output failures. A failure latches `LastError` and disables recording without
+throwing into the readout stream. These counters describe stream processing,
+not disk durability. The caller owns opening and closing the file.
+
+Version 2 JSON contains `board_index`, `readout_count`, `row_seq_count`,
+`run_time`, per-column `bias_by_column`, a selected-channel median
+`reference_bias`, its `reference_columns`, and ordered
+`samples` entries (`sample_index`, `row`, `col`). `source` is
+`host_cache_at_receive`; `host_monotonic_ns` is the host observation time after
+reading the caches. These
+values are cached host observations after transport buffering, not a sampled
+physical current or the bias necessarily applied when the detector was sampled.
+
+The reader joins metadata by the three readout header fields, then expands it
+to every detector sample. It checks sample identities when supplied. Version 2
+keeps unobserved channel biases as NaN in `iv_bias[col][row]`. The selected median
+is available separately in `iv_reference_bias[col][row]`; plotting against it
+requires `bias_source='reference'`.
+
+For compatibility, unversioned metadata uses its `tes_bias` median for every
+channel. Version 1 uses its `bias_by_column` values where present and `tes_bias`
+elsewhere. Only these legacy formats retain implicit median substitution.
+Missing metadata stays NaN and produces a warning; duplicates and mismatched
+identities are rejected. Raw records remain in `iv_bias_current_frames`.
+
+The acquisition helpers require one column board, indexed 0. Channel 9 still
+lacks board identity; adding `board_index` to metadata cannot repair ambiguous
+multi-board readout. This extension must be reconciled with the channelization
+migration before that format is adopted.
 
 ## Multi-board / multi-Group migration
 
@@ -157,7 +203,7 @@ host-side bug, not a firmware one — the wire already distinguishes the boards.
 
 **Keep the channel scheme in one place.** The channel numbers are a contract
 shared by the write side (`_HardwareGroup.py`) and the read side
-(`operations/streamreader.py`, which decodes channels `9`, `0`–`7`, `255`).
+(`operations/streamreader.py`, which decodes channels `9`, `10`, `0`–`7`, `255`).
 Define the encoding once so board/group migration is a single-point edit rather
 than a hunt across both sides.
 

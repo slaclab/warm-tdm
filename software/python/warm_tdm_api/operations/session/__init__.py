@@ -19,7 +19,8 @@
 ## https://github.com/slaclab/warm-tdm/issues/80 (multi-Group scaling).
 ##
 ## Topology is derived from the bound Group (channels-per-board, board maps),
-## never hardcoded, so a differently-shaped Group works without code changes.
+## never hardcoded. The legacy UIUC IV file format is the exception: those
+## helpers explicitly require a single eight-channel column board.
 ##
 ## For notebook ergonomics a module-level *default* Session is kept: `connect()`
 ## / `use()` build one and cache it, and thin free-function shims (exported from
@@ -27,7 +28,7 @@
 ## explicitness call methods on their own Session instead.
 ##
 ## The Session implementation is split by concern across this package: _core
-## (state + topology + reporting) is the base; _acquisition, _tuning, _forcedac,
+## (state + topology + reporting) is the base; _acquisition, _iv, _tuning, _forcedac,
 ## _setup, _config, and _hwsetup are mixins mounted on top. The split is a pure
 ## source reorganization -- Session's public surface (and the `ops.*` shims) is
 ## unchanged. All instance state lives in TopologyCore.__init__; mixins only read
@@ -36,6 +37,7 @@
 from ._output import OutputDir
 from ._core import TopologyCore, COORDINATOR_COL_BOARD
 from ._acquisition import AcquisitionMixin
+from ._iv import IvMixin
 from ._tuning import TuningMixin
 from ._forcedac import ForceDacMixin
 from ._setup import SetupMixin
@@ -43,7 +45,7 @@ from ._config import ConfigMixin
 from ._hwsetup import HwSetupMixin
 
 
-class Session(TopologyCore, AcquisitionMixin, TuningMixin, ForceDacMixin,
+class Session(TopologyCore, AcquisitionMixin, IvMixin, TuningMixin, ForceDacMixin,
               SetupMixin, ConfigMixin, HwSetupMixin):
     """A connected Warm-TDM hardware handle, bound to one Group.
 
@@ -58,6 +60,7 @@ class Session(TopologyCore, AcquisitionMixin, TuningMixin, ForceDacMixin,
     not hardcoded, so a differently-shaped Group (more/fewer column boards, a
     different channels-per-board) works without code changes. See
     https://github.com/slaclab/warm-tdm/issues/80 (multi-Group scaling).
+    Legacy UIUC IV capture explicitly requires one eight-channel column board.
 
     Topology is read from the Group, never assumed:
       - ``chans_per_board`` = ``NumColumns // NumColumnBoards``;
@@ -156,7 +159,7 @@ _SHIM_NAMES = (
     'save_state', 'load_config', 'setup_mux', 'run_mux', 'set_pid',
     'apply_dead_masks', 'read_hardware_dead_masks', 'new_session',
     # acquisition
-    'take_raw', 'multi_raw', 'take_data',
+    'take_raw', 'multi_raw', 'take_data', 'take_IV_curve', 'take_IV_curve_2',
     # tuning
     'run_process', 'sa_offset', 'sa_tune', 'sq1_tune', 'fas_tune',
 )

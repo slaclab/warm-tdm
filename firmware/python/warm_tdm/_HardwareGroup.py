@@ -128,6 +128,10 @@ class HardwareGroup(pyrogue.Device):
                 expand=True,
                 rows=rows))
             
+            self.add(warm_tdm.TesBiasRecorder(
+                name=f'TesBiasRecorder[{index}]', board=self.ColumnBoard[index],
+                board_index=index))
+
             pidDebug = [warm_tdm.PidDebugger(name=f'PidDebug[{i}]', hidden=False, numRows=rows, col=i, frontEnd=self.ColumnBoard[index].AnalogFrontEnd) for i in range(8)]
             saAmps = [self.ColumnBoard[index].AnalogFrontEnd.Channel[x].SAAmp for x in range(8)]
             waveGui = warm_tdm.WaveformCaptureReceiver(hidden=False, captureDev=self.ColumnBoard[index].DataPath.WaveformCapture, amplifiers=saAmps)
@@ -158,6 +162,9 @@ class HardwareGroup(pyrogue.Device):
                 packetizer.application(9) >> dataFifo
 
                 dataFifo >> dataWriter.getChannel(9)
+                recorder = self.TesBiasRecorder[index]
+                dataFifo >> recorder
+                recorder.metadata() >> dataWriter.getChannel(10)
 #                dataFifo >> dataDbg
 
 

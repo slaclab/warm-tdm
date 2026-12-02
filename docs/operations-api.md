@@ -155,12 +155,76 @@ that reports an error raises `RuntimeError` instead of returning stale output.
 | `sess.take_raw(col, …, timeout_sec=30.0)` | Capture one raw waveform for a single column; returns the saved path. Raises `TimeoutError` if no file appears. |
 | `sess.multi_raw(col, nraw, …)` | Capture `nraw` waveforms into a `raw_<ctime>/` dir; returns a text index file. |
 | `sess.take_data(acq_time_sec, start_delay_sec=1.0)` | Open the `DataWriter`, acquire for `acq_time_sec`, then close. Starts the run if stopped; attempts writer close and owned-run stop independently, including startup/file errors and interrupts. |
+| `sess.take_IV_curve(cols, start=10, stop=0, step=1, …)` | Stepped IV capture; positive step descends, negative step ascends. Returns the `.dat` path. |
+| `sess.take_IV_curve_2(cols, start=10, stop=0, ramp_duration_sec=1, …)` | Software IV ramp; waits for the server's endpoint acknowledgement. Returns the `.dat` path. |
 
 `take_data` refuses to take over an already-open writer. It closes a writer
 once Open has been attempted (including a partial Open failure), and stops only
 a run it attempted to start. A close failure cannot skip timing cleanup. Cleanup
 failures are logged and raised; an original acquisition/interrupt exception is
 preserved when cleanup also fails. A pre-existing run is left running.
+
+`take_raw` uses millisecond filenames during capture and restores the receiver's
+timestamp setting afterward. It refuses an already-active `SaveData` capture.
+Timeouts use monotonic time; trigger errors and interrupts disable saving.
+
+#### IV capture
+
+The IV capture helpers in `operations` support one column board at index 0
+(eight physical channels), with the existing row board and legacy readout format. Set up the
+timing, mux, PID and detector operating point before invoking capture.
+
+Both IV helpers drive every explicitly selected `cols` entry, even when excluded
+by `ColEnableMask`. Currents are uA; durations are seconds. The default TES kick
+uses `kick=500`, `kick_t=2`, `kick_wait=120`; choose these parameters
+for the detector before running. Stepped capture includes optional marker pulses
+(`square_wave_on`, `sw_scale`, `sw_len`). The ramp helper uses
+`TesBiasWaveformProcess.UpdateRate` and temporarily configures selected generators
+as `OneRamp`. `readback_cols` defaults to the driven channels and can select a
+different set of cached bias observations.
+
+The server exposes `HardwareGroup.TesBiasRecorder[0]`, a PyRogue DataReceiver
+with `Columns`, `Start`, `Stop`, `Recording`, `RecordCount`, `ErrorCount` and
+`LastError`. Session configures its channel selection, opens the file, then
+starts recording. It checks recorder status during the sweep and stops recording
+before closing the file. Recording errors or a capture with no metadata raise
+an acquisition error and trigger cleanup. `Stop` waits for the active callback;
+it does not drain queued detector frames. The inherited receive counters and
+`RxEnable` remain available for diagnostics.
+
+On success selected biases remain at `stop`. On interruption or failure, cleanup
+attempts to restore their original values, disable IV metadata, close the writer,
+restore waveform settings and stop only a timing run started by the helper.
+Cleanup steps are independent and failures are reported. An already-open writer,
+running waveform or enabled IV recorder is rejected. Avoid concurrent commands
+to these resources during capture.
+
+The `.dat` contains readout plus channel-10 metadata. A sibling `_IV_log.json`
+records acquisition parameters. Bias observations come from the **host cache
+when frames arrive**, after buffering; they do not measure acquisition-time TES
+current. No upstream FIFO drain or interpolation is assumed at the ends of a capture. See the
+[file format](../firmware/common/DataChannelization.md#iv-metadata)
+for matching rules and the single-board limitation.
+
+Original UIUC files can be loaded with `StreamData(path)`. Use
+`sd.iv_bias[col][row]` for sample-aligned channel observations. New files leave
+unobserved channels as NaN and expose the selected median separately in
+`sd.iv_reference_bias[col][row]`. Choose `bias_source='reference'` when plotting
+against that reference. Unversioned and version-1 files retain their legacy
+median fallback. `sd.tes_biases` is a compatibility view of the per-frame median
+and need not have the same length as a detector channel.
+Missing observations remain NaN. `ops.plot_IV_data('c0r0',
+stream_data_id=path)` returns `(results, stream_data)` and plots response in nA
+against bias in uA; returned response arrays are in pA.
+
+The focused software checks run with `python -m unittest discover -s
+software/tests -p 'test_uiuc_iv.py' -v` (plot checks require Matplotlib and
+SciPy). In a Rogue environment, `python software/tests/rogue_uiuc_iv_smoke.py`
+exercises actual stream transport, file writing and reading, remote device
+controls, and stopping during a callback using synthetic readout frames. It
+starts a localhost ZMQ server; allow loopback sockets when running in a sandbox.
+Neither test connects to boards. The separate waveform runtime
+checks are described in [TES bias waveforms](tes-bias-waveform.md#validation).
 
 ### Offline analysis & plotting
 
@@ -169,6 +233,8 @@ preserved when cleanup also fails. A pre-existing run is left running.
 | `ops.plot_stream_data(channels, stream_data_id=…)` | Plot time-domain + amplitude spectral density for the readout stream. Accepts a `StreamData`, a file path (first-class), or `-1` for the most recent capture. |
 | `ops.analyze_pair(ch_a, ch_b, …, do_fit=…)` | Compare two channels with an optional noise-model fit. |
 | `ops.plot_sq1curves(sq1_out, cols=…, rows=…)` | Plot SQ1 V/φ curves from an `sq1_tune` output. |
+| `ops.plot_IV_data(channels, stream_data_id=…, bias_source='channel')` | Plot sample-aligned channel bias versus detector response; use `'reference'` for the selected median. Accepts legacy and current metadata. |
+| `ops.func_step_stitch(data, step=1000, …)` | Return a copy with discontinuities removed for display; threshold uses input units. |
 | `ops.plot_pid_debug(channels, field=…, pid_data_id=…)` | Plot the per-(col,row) PID-debug stream (only populated when `PidDebugEnable` was set). |
 | `ops.get_mean_raw_asd(col, idxpath=…)` | Mean ASD across a `multi_raw` capture set. |
 | `ops.compute_asd(...)`, `ops.channel_timeseries(...)` | Shared spectral / timeseries primitives. |
@@ -176,6 +242,12 @@ preserved when cleanup also fails. A pre-existing run is left running.
 Calibration (sample rate `fs`, SQ1FB→pA scale) is **derived automatically** from
 each file's embedded Rogue config channel; pass explicit overrides if you need
 them.
+
+`plot_stream_data` and `plot_IV_data` accept `step_stitch=True` and
+`fix_step_size` (pA). Stitching affects the displayed `y_display`; raw `y`,
+centered `y_ms` and ASD calculations remain unchanged. It is a visual correction,
+not a calibration. `plot_sq1curves` accepts `row_names`, `compact_plot=True`
+(four columns, as many rows as needed), and optional `figname` for saving PNGs.
 
 ### Channel helpers, unit conversions, data containers
 
