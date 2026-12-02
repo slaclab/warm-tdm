@@ -6,6 +6,7 @@
 """IV migration regressions: fake transport, real formats/reader/control flow."""
 import importlib.util
 import json
+import logging
 import math
 import sys
 import tempfile
@@ -39,6 +40,7 @@ class Var:
         self.get = Mock(side_effect=lambda: self.current)
         self.set = Mock(side_effect=self._set)
         self.value = self.get
+        self.addToGroup = Mock()
 
     def _set(self, value):
         self.current = value
@@ -114,39 +116,98 @@ class ReadoutTests(unittest.TestCase):
             self.assertEqual(reader.iv_bias, {})
             self.assertEqual(reader.iv_bias_current_frames, [])
 
-    def test_sampler_emits_labeled_per_column_metadata_from_actual_readout(self):
+    def make_recorder(self):
         emitted = []
         class Frame:
-            def __init__(self, raw): self.raw = raw
+            def __init__(self, raw, error=False): self.raw, self.error = raw, error
             def lock(self): return nullcontext()
-            def getError(self): return False
+            def getError(self): return self.error
             def getPayload(self): return len(self.raw)
             def getNumpy(self, *args): return self.raw
         class Master:
-            def __rshift__(self, other): return other
             def _reqFrame(self, size, zero):
                 return NS(write=lambda data, offset: emitted.append(json.loads(data)))
             def _sendFrame(self, out): pass
+        class Device:
+            def __init__(self, **kwargs):
+                self._log = logging.getLogger('recorder_test')
+                self.RxEnable = Var(False)
+                self.ErrorCount = Var(0)
+            def countReset(self): self.ErrorCount.set(0)
+            def _acceptFrame(self, frame):
+                if not self.RxEnable.get(): return
+                if frame.getError(): self.ErrorCount.set(self.ErrorCount.get() + 1)
+                else: self.process(frame)
+            def add(self, node): setattr(self, node.name, getattr(node, 'function', node))
+        def variable(name, value, **kwargs):
+            node = Var(value)
+            node.name = name
+            return node
         stream = NS(Slave=object, Master=Master)
         rogue = NS(interfaces=NS(stream=stream))
         with patch.dict(sys.modules, {'rogue': rogue, 'rogue.interfaces': rogue.interfaces,
-                'rogue.interfaces.stream': stream, 'warm_tdm': formats}):
-            module = load('uiuc_sampler._IvReadback', 'firmware/python/warm_tdm/_IvReadback.py')
-        enable = Var(False)
+                'rogue.interfaces.stream': stream, 'warm_tdm': formats,
+                'pyrogue': NS(DataReceiver=Device, LocalVariable=variable, LocalCommand=lambda **kw: NS(**kw))}):
+            module = load('uiuc_sampler._TesBiasRecorder', 'firmware/python/warm_tdm/_TesBiasRecorder.py')
         board = NS(TesBias=NS(BiasCurrent={0: Var(2), 1: Var(8)}))
-        sampler = module.IVReadbackSampler(data_writer=NS(getChannel=Mock()), board=board,
-                                           board_index=0, enable=enable, columns=Var([0, 1]))
-        sampler._acceptFrame(Frame(frame(0)))
+        recorder = module.TesBiasRecorder(board=board, board_index=0)
+        recorder.Columns.set([0, 1])
+        return recorder, emitted, Frame
+
+    def test_recorder_snapshots_selection_and_emits_explicit_reference(self):
+        recorder, emitted, Frame = self.make_recorder()
+        recorder._acceptFrame(Frame(frame(0)))
         self.assertFalse(emitted)
-        enable.set(True)
-        sampler._acceptFrame(Frame(frame(0)))
-        record = emitted[0]
+        recorder.Start()
+        recorder.Columns.set([7])  # Next Start only; current selection is frozen.
+        recorder._acceptFrame(Frame(frame(0)))
+        record, = emitted
         self.assertEqual(record['source'], 'host_cache_at_receive')
-        self.assertEqual(record['tes_bias'], 5)
+        self.assertEqual(record['reference_bias'], 5)
+        self.assertNotIn('tes_bias', record)
         self.assertEqual(record['bias_by_column'], {'0': 2, '1': 8})
-        values = align.align_iv_bias(self.readouts[:1], emitted)
+        self.assertEqual(recorder.RecordCount.get(), 1)
+        values, refs = align.align_iv_bias(self.readouts[:1], emitted, include_reference=True)
         self.assertEqual(values[0][0], [2, 2])
         self.assertEqual(values[1][0], [8])
+        self.assertEqual(refs[0][0], [5, 5])
+        recorder.Stop()
+        recorder._acceptFrame(Frame(frame(1)))
+        self.assertEqual(len(emitted), 1)
+
+    def test_recorder_latches_errors_without_raising_into_readout_stream(self):
+        recorder, emitted, Frame = self.make_recorder()
+        for invalid in ([], [True], [8], [0, 0]):
+            recorder.Columns.set(invalid)
+            with self.assertRaises(ValueError): recorder.Start()
+            self.assertFalse(recorder.Recording.get())
+        recorder.Columns.set([0])
+        recorder.Start()
+        with self.assertRaises(RuntimeError): recorder.Start()
+        with self.assertLogs(recorder._log, 'ERROR'):
+            recorder._acceptFrame(Frame(frame(0), error=True))
+        self.assertEqual(recorder.ErrorCount.get(), 1)
+        self.assertIn('transport', recorder.LastError.get())
+        self.assertFalse(recorder.Recording.get())
+        recorder.Start()
+        self.assertEqual(recorder.ErrorCount.get(), 0)
+        recorder.metadata()._sendFrame = Mock(side_effect=OSError('output failed'))
+        with self.assertLogs(recorder._log, 'ERROR'):
+            recorder._acceptFrame(Frame(frame(0)))
+        self.assertEqual(recorder.RecordCount.get(), 0)
+        self.assertIn('output failed', recorder.LastError.get())
+
+    def test_new_metadata_keeps_reference_separate_from_unobserved_channel(self):
+        record = dict(bias(0), version=2, reference_bias=3,
+                      reference_columns=[0], bias_by_column={'0': 3})
+        del record['tes_bias']
+        values, refs = align.align_iv_bias(self.readouts[:1], [record], include_reference=True)
+        self.assertEqual(values[0][0], [3, 3])
+        self.assertTrue(math.isnan(values[1][0][0]))
+        self.assertEqual(refs[1][0], [3])
+        record['reference_columns'] = [1]
+        with self.assertRaisesRegex(ValueError, 'reference'):
+            align.align_iv_bias(self.readouts[:1], [record])
 
 
 class AcquisitionTests(unittest.TestCase):
@@ -179,7 +240,11 @@ class AcquisitionTests(unittest.TestCase):
         self.session.chans_per_board = 8
         self.session.root = NS(DataWriter=self.writer)
         self.session.group = NS(TesBiasWaveformProcess=self.proc)
-        self.session.hwg = NS(IVReadbackEnable=Var(False), IVReadbackColumns=Var([7]))
+        self.recorder = NS(Recording=Var(False), RxEnable=Var(True), Columns=Var([7]), RecordCount=Var(1),
+                           ErrorCount=Var(0), LastError=Var(''), Start=Mock(), Stop=Mock())
+        self.recorder.Start.side_effect = lambda: self.recorder.Recording.set(True)
+        self.recorder.Stop.side_effect = lambda: self.recorder.Recording.set(False)
+        self.session.hwg = NS(TesBiasRecorder={0: self.recorder})
         self.session._require_output = lambda: self.tmp.name
         self.options = dict(kick_t=0, kick_wait=0, start_delay_sec=0)
 
@@ -192,8 +257,8 @@ class AcquisitionTests(unittest.TestCase):
         self.nodes[0].set.assert_not_called()
         self.writer.Close.assert_called_once()
         self.tx.EndRun.assert_called_once()
-        self.assertFalse(self.session.hwg.IVReadbackEnable.get())
-        self.assertEqual(self.session.hwg.IVReadbackColumns.get(), [7])
+        self.assertFalse(self.recorder.Recording.get())
+        self.assertEqual(self.recorder.Columns.get(), [7])
 
     def test_interrupt_during_kick_restores_bias_and_owned_timing(self):
         def interrupt(seconds):
@@ -214,7 +279,7 @@ class AcquisitionTests(unittest.TestCase):
         self.writer.Close.assert_called_once()
         self.tx.EndRun.assert_not_called()
         self.assertEqual(self.nodes[0].get(), 20)
-        self.assertFalse(self.session.hwg.IVReadbackEnable.get())
+        self.assertFalse(self.recorder.Recording.get())
 
     def test_restore_failure_does_not_skip_other_channels_or_timing(self):
         def write(value):
@@ -238,7 +303,7 @@ class AcquisitionTests(unittest.TestCase):
         self.nodes[0].set.assert_not_called()
 
     def test_rejects_existing_activity_and_multiple_boards(self):
-        for var in (self.writer.IsOpen, self.proc.Running, self.session.hwg.IVReadbackEnable):
+        for var in (self.writer.IsOpen, self.proc.Running, self.recorder.Recording):
             var.set(True)
             with self.assertRaises(RuntimeError):
                 self.session.take_IV_curve([0], **self.options)
@@ -260,6 +325,34 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(self.proc.TesBiasWaveformGenerator[2].Mode.get(), 2)
         self.assertFalse(self.proc.BypassColEnableMask.get())
         self.writer.Close.assert_called_once()
+
+    def test_recording_failure_during_dwell_restores_biases_and_closes_file(self):
+        def fail(seconds):
+            if self.recorder.Recording.get():
+                self.recorder.ErrorCount.set(1)
+                self.recorder.LastError.set('injected stream error')
+                self.recorder.Recording.set(False)
+        self.on_sleep = fail
+        with self.assertRaisesRegex(RuntimeError, 'injected stream error'):
+            self.session.take_IV_curve([0], step_t=10, square_wave_on=False, **self.options)
+        self.assertLess(self.now, 1)
+        self.assertEqual(self.nodes[0].get(), 20)
+        self.writer.Close.assert_called_once()
+        self.tx.EndRun.assert_called_once()
+
+    def test_recording_failure_on_stop_and_missing_records_are_not_success(self):
+        for failure_at_stop in (False, True):
+            self.recorder.RecordCount.set(0 if not failure_at_stop else 1)
+            def stop():
+                self.recorder.Recording.set(False)
+                if failure_at_stop:
+                    self.recorder.ErrorCount.set(1)
+                    self.recorder.LastError.set('last callback failed')
+            self.recorder.Stop.side_effect = stop
+            with self.subTest(failure_at_stop=failure_at_stop), self.assertRaises(RuntimeError):
+                self.session.take_IV_curve([0], square_wave_on=False, **self.options)
+            self.assertEqual(self.nodes[0].get(), 20)
+            self.assertFalse(self.recorder.Recording.get())
 
     def test_missing_endpoint_ack_times_out_and_restores(self):
         with self.assertRaisesRegex(TimeoutError, 'endpoint'):
@@ -341,6 +434,7 @@ class PlotTests(unittest.TestCase):
         sd = self.data_class()
         sd.data = {0: {0: [0, 1, 12, 13, 14, 15, 16, 17]}}
         sd.iv_bias = {0: {0: [10, 10, float('nan'), 8, 7, 6, 5, 4]}}
+        sd.iv_reference_bias = {0: {0: [5] * 8}}
         sd.file_name = 'synthetic.dat'
         sd.config = {}
         return sd
@@ -362,6 +456,16 @@ class PlotTests(unittest.TestCase):
         line = self.module.plt.gcf().axes[0].lines[0]
         np.testing.assert_allclose(line.get_ydata(), data['y_ms'] / 1000)
         np.testing.assert_array_equal(data['y'], np.array(sd.data[0][0]) * 1000)
+
+    def test_iv_reference_plot_requires_explicit_selection(self):
+        sd = self.sample_data()
+        sd.iv_bias[0][0] = [math.nan] * 8
+        with self.assertRaisesRegex(ValueError, 'No channel bias'):
+            self.module.plot_IV_data('c0r0', stream_data_id=sd, sq1fb_to_pA=1000)
+        result, _ = self.module.plot_IV_data('c0r0', stream_data_id=sd,
+                                           sq1fb_to_pA=1000, bias_source='reference')
+        np.testing.assert_array_equal(result['c0r0']['bias'], [5] * 8)
+        self.assertEqual(result['c0r0']['bias_source'], 'reference')
 
     def test_stitching_changes_display_but_not_asd_or_original_samples(self):
         sd = self.sample_data()

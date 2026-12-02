@@ -183,6 +183,15 @@ for the detector before running. Stepped capture includes optional marker pulses
 as `OneRamp`. `readback_cols` defaults to the driven channels and can select a
 different set of cached bias observations.
 
+The server exposes `HardwareGroup.TesBiasRecorder[0]`, a PyRogue DataReceiver
+with `Columns`, `Start`, `Stop`, `Recording`, `RecordCount`, `ErrorCount` and
+`LastError`. Session configures its channel selection, opens the file, then
+starts recording. It checks recorder status during the sweep and stops recording
+before closing the file. Recording errors or a capture with no metadata raise
+an acquisition error and trigger cleanup. `Stop` waits for the active callback;
+it does not drain queued detector frames. The inherited receive counters and
+`RxEnable` remain available for diagnostics.
+
 On success selected biases remain at `stop`. On interruption or failure, cleanup
 attempts to restore their original values, disable IV metadata, close the writer,
 restore waveform settings and stop only a timing run started by the helper.
@@ -193,22 +202,28 @@ to these resources during capture.
 The `.dat` contains readout plus channel-10 metadata. A sibling `_IV_log.json`
 records acquisition parameters. Bias observations come from the **host cache
 when frames arrive**, after buffering; they do not measure acquisition-time TES
-current. No drain or interpolation is assumed at the ends of a capture. See the
+current. No upstream FIFO drain or interpolation is assumed at the ends of a capture. See the
 [file format](../firmware/common/DataChannelization.md#iv-metadata)
 for matching rules and the single-board limitation.
 
 Original UIUC files can be loaded with `StreamData(path)`. Use
-`sd.iv_bias[col][row]` for sample-aligned observations; `sd.tes_biases` is the
-legacy per-frame median list and need not have the same length as a detector
-channel. Missing observations remain NaN. `ops.plot_IV_data('c0r0',
+`sd.iv_bias[col][row]` for sample-aligned channel observations. New files leave
+unobserved channels as NaN and expose the selected median separately in
+`sd.iv_reference_bias[col][row]`. Choose `bias_source='reference'` when plotting
+against that reference. Unversioned and version-1 files retain their legacy
+median fallback. `sd.tes_biases` is a compatibility view of the per-frame median
+and need not have the same length as a detector channel.
+Missing observations remain NaN. `ops.plot_IV_data('c0r0',
 stream_data_id=path)` returns `(results, stream_data)` and plots response in nA
 against bias in uA; returned response arrays are in pA.
 
 The focused software checks run with `python -m unittest discover -s
 software/tests -p 'test_uiuc_iv.py' -v` (plot checks require Matplotlib and
 SciPy). In a Rogue environment, `python software/tests/rogue_uiuc_iv_smoke.py`
-exercises actual stream transport, file writing and reading using synthetic
-readout frames. Neither test connects to boards. The separate waveform runtime
+exercises actual stream transport, file writing and reading, remote device
+controls, and stopping during a callback using synthetic readout frames. It
+starts a localhost ZMQ server; allow loopback sockets when running in a sandbox.
+Neither test connects to boards. The separate waveform runtime
 checks are described in [TES bias waveforms](tes-bias-waveform.md#validation).
 
 ### Offline analysis & plotting
@@ -218,7 +233,7 @@ checks are described in [TES bias waveforms](tes-bias-waveform.md#validation).
 | `ops.plot_stream_data(channels, stream_data_id=…)` | Plot time-domain + amplitude spectral density for the readout stream. Accepts a `StreamData`, a file path (first-class), or `-1` for the most recent capture. |
 | `ops.analyze_pair(ch_a, ch_b, …, do_fit=…)` | Compare two channels with an optional noise-model fit. |
 | `ops.plot_sq1curves(sq1_out, cols=…, rows=…)` | Plot SQ1 V/φ curves from an `sq1_tune` output. |
-| `ops.plot_IV_data(channels, stream_data_id=…)` | Plot sample-aligned IV bias versus detector response; accepts original UIUC and version-1 metadata. |
+| `ops.plot_IV_data(channels, stream_data_id=…, bias_source='channel')` | Plot sample-aligned channel bias versus detector response; use `'reference'` for the selected median. Accepts legacy and current metadata. |
 | `ops.func_step_stitch(data, step=1000, …)` | Return a copy with discontinuities removed for display; threshold uses input units. |
 | `ops.plot_pid_debug(channels, field=…, pid_data_id=…)` | Plot the per-(col,row) PID-debug stream (only populated when `PidDebugEnable` was set). |
 | `ops.get_mean_raw_asd(col, idxpath=…)` | Mean ASD across a `multi_raw` capture set. |

@@ -320,10 +320,14 @@ def func_step_stitch(data, step=1000.0, loop_max=1000, verbose=False):
 
 
 def plot_IV_data(crstring, exclude=None, stream_data_id=-1, yoffset=2,
-                 sq1fb_to_pA=None, step_stitch=False, fix_step_size=10000):
+                 sq1fb_to_pA=None, step_stitch=False, fix_step_size=10000,
+                 bias_source='channel'):
     """Plot detector response against channel-10 host-cache TES bias (uA).
 
-    Supports original UIUC files and version-1 per-column observations. Missing
+    bias_source='channel' uses each observed channel's bias; 'reference' uses
+    the explicitly selected reference median. Versions 0/1 retain their legacy
+    implicit median fallback; version 2 leaves unobserved channel biases NaN.
+    Supports original UIUC files and versioned observations. Missing
     bias is NaN and remains a gap; no time interpolation is performed. Returned
     response is pA, display is nA, and bias is aligned to each detector sample.
     This host observation is not a measurement of acquisition-time TES current.
@@ -332,7 +336,10 @@ def plot_IV_data(crstring, exclude=None, stream_data_id=-1, yoffset=2,
     channels = expand_channels(crstring, sd.data, exclude)
     if not channels:
         raise ValueError('No matching readout channels')
-    if not sd.iv_bias:
+    if bias_source not in ('channel', 'reference'):
+        raise ValueError("bias_source must be 'channel' or 'reference'")
+    biases = sd.iv_bias if bias_source == 'channel' else sd.iv_reference_bias
+    if not biases:
         raise ValueError('File has no aligned IV bias metadata')
     fig, ax = plt.subplots(figsize=(12, 8))
     ax.set_title(sd.file_name)
@@ -340,15 +347,20 @@ def plot_IV_data(crstring, exclude=None, stream_data_id=-1, yoffset=2,
     for i, channel in enumerate(channels):
         col, row = get_row_col(channel)
         y = np.asarray(sd.data[col][row], dtype=float) * _resolve_sq1fb_arg(sq1fb_to_pA, sd, col)
-        bias = np.asarray(sd.iv_bias.get(col, {}).get(row, []), dtype=float)
+        bias = np.asarray(biases.get(col, {}).get(row, []), dtype=float)
         if len(bias) != len(y):
             raise ValueError(f'IV bias/sample length mismatch for {channel}')
+        if not np.any(np.isfinite(bias)):
+            hint = ("; choose bias_source='reference' to use the selected reference median"
+                    if bias_source == 'channel' else '')
+            raise ValueError(f'No {bias_source} bias observations for {channel}{hint}')
         centered = y - np.mean(y)
         display = func_step_stitch(centered, fix_step_size) if step_stitch else centered.copy()
         display -= np.mean(display)
-        results[channel] = dict(y=y, y_ms=centered, bias=bias, y_display=display)
+        results[channel] = dict(y=y, y_ms=centered, bias=bias, y_display=display, bias_source=bias_source)
         ax.plot(bias, display / 1e3 - i * yoffset, label=channel)
-    ax.set_xlabel('TES bias host-cache observation (uA)')
+    label = 'Reference TES' if bias_source == 'reference' else 'TES'
+    ax.set_xlabel(f'{label} bias host-cache observation (uA)')
     ax.set_ylabel('TES current equivalent (nA)')
     ax.legend()
     fig.tight_layout()

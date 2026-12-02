@@ -77,6 +77,7 @@ class StreamReader():
         self.config = {}
         self.iv_bias_current_frames = []
         self.iv_bias = {}
+        self.iv_reference_bias = {}
 
     def readStream(self, filename):
         # clear the dictionaries
@@ -86,6 +87,7 @@ class StreamReader():
         configBlobs = []
         self.iv_bias_current_frames = []
         self.iv_bias = {}
+        self.iv_reference_bias = {}
         readouts = []
         with pyrogue.utilities.fileio.FileReader(files=[filename]) as fd:
             for header, data in fd.records():
@@ -118,7 +120,8 @@ class StreamReader():
         if configBlobs:
             self.config = self._parseConfig(''.join(configBlobs))
         if self.iv_bias_current_frames:
-            self.iv_bias = align_iv_bias(readouts, self.iv_bias_current_frames)
+            self.iv_bias, self.iv_reference_bias = align_iv_bias(
+                readouts, self.iv_bias_current_frames, include_reference=True)
 
     def _accept_pid(self, data):
         """Decode one PID-debug frame into pid[col][row][field] timeseries."""

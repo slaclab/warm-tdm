@@ -49,6 +49,7 @@ class IvMixin:
         biases remain at stop. On failure original biases are restored, with
         independent cleanup attempts. A run already active remains active.
         Channel 10 contains host-cache observations, not synchronous readback.
+        Missing or failed metadata recording raises an acquisition error.
         """
         cols = list(cols)
         if (not math.isfinite(step) or step == 0
@@ -94,13 +95,14 @@ class IvMixin:
         _nonnegative(kick_t=kick_t, kick_wait=kick_wait, start_delay_sec=start_delay_sec)
         writer = self.root.DataWriter
         process = self.group.TesBiasWaveformProcess
+        recorder = self.hwg.TesBiasRecorder[0]
         if writer.IsOpen.get():
             raise RuntimeError('DataWriter is already open')
         if process.Running.get():
             raise RuntimeError('TesBiasWaveformProcess is already running')
-        if self.hwg.IVReadbackEnable.get():
+        if recorder.Recording.get():
             raise RuntimeError('IV bias recording is already enabled')
-        previous_columns = list(self.hwg.IVReadbackColumns.get())
+        previous_columns = list(recorder.Columns.get())
         tx = self.coordinator_cb.WarmTdmCore.Timing.TimingTx
         was_running = tx.Running.get()
         nodes = {c: self.cbs[0].TesBias.BiasCurrent[c] for c in cols}
@@ -125,10 +127,36 @@ class IvMixin:
         output_dir = os.path.abspath(self._require_output())
         start_attempted = open_attempted = bias_attempted = process_attempted = False
         failed = False
-        metadata_attempted = False
+        metadata_attempted = recorder_attempted = monitor_recording = False
+
+        def check_recording(*, require_data=False):
+            if recorder.ErrorCount.get():
+                raise RuntimeError(f'TES bias recording failed: {recorder.LastError.get()}')
+            if monitor_recording and (not recorder.Recording.get() or not recorder.RxEnable.get()):
+                raise RuntimeError('TES bias recording stopped unexpectedly')
+            if require_data and recorder.RecordCount.get() == 0:
+                raise RuntimeError('IV capture recorded no TES bias metadata')
+
+        def wait_recording(duration):
+            # Poll status during long dwells, not just at the end of a sweep.
+            deadline = time.monotonic() + duration
+            while True:
+                check_recording()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return
+                time.sleep(min(0.1, remaining))
+
+        def finish_recording():
+            nonlocal recorder_attempted, monitor_recording
+            recorder.Stop()  # Barrier for an in-flight metadata callback.
+            recorder_attempted = monitor_recording = False
+            check_recording(require_data=True)
 
         def set_bias(value):
             nonlocal bias_attempted
+            if monitor_recording:
+                check_recording()
             bias_attempted = True
             for node in nodes.values():
                 node.set(value)
@@ -154,25 +182,27 @@ class IvMixin:
             time.sleep(kick_wait)
 
             metadata_attempted = True
-            self.hwg.IVReadbackColumns.set(readback_cols)
-            self.hwg.IVReadbackEnable.set(True)
+            recorder.Columns.set(readback_cols)
             open_attempted = True
             writer.Open()
+            recorder_attempted = True
+            recorder.Start()
+            monitor_recording = True
             if ramp_duration is None:
                 step, dwell, count, square, scale, length = stepped
                 if square:
                     set_bias(start + scale * step)
-                    time.sleep(length)
+                    wait_recording(length)
                     set_bias(start)
-                    time.sleep(length)
+                    wait_recording(length)
                 for i in range(count):
                     set_bias(start - i * step)
-                    time.sleep(dwell)
+                    wait_recording(dwell)
                 set_bias(stop)
                 if square:
-                    time.sleep(length)
+                    wait_recording(length)
                     set_bias(stop + scale * step)
-                    time.sleep(length)
+                    wait_recording(length)
                     set_bias(stop)
             else:
                 for c in range(8):
@@ -190,6 +220,7 @@ class IvMixin:
                 deadline = time.monotonic() + ramp_duration + max(5.0, 2.0 / rate)
                 saw_running = False
                 while process.CompletedRamps.get() == completed_before:
+                    check_recording()
                     saw_running = saw_running or process.Running.get()
                     if time.monotonic() >= deadline:
                         raise TimeoutError('TES ramp endpoint was not confirmed')
@@ -199,10 +230,12 @@ class IvMixin:
                         raise RuntimeError(f'TES ramp failed: {process.Message.get()}')
                     time.sleep(0.01)
                 # Do not label the process's restoration to start as IV samples.
-                self.hwg.IVReadbackEnable.set(False)
+                finish_recording()
                 _stop_waveform(process)
                 process_attempted = False
                 set_bias(stop)
+            if recorder_attempted:
+                finish_recording()
         except BaseException:
             failed = True
             raise
@@ -216,8 +249,8 @@ class IvMixin:
                     errors.append(exc)
                     log.exception('IV cleanup: %s', label)
 
-            if metadata_attempted:
-                cleanup('disable bias recording', lambda: self.hwg.IVReadbackEnable.set(False))
+            if recorder_attempted:
+                cleanup('stop bias recorder', recorder.Stop)
             if process_attempted:
                 cleanup('stop waveform', lambda: _stop_waveform(process))
             if open_attempted:
@@ -234,7 +267,7 @@ class IvMixin:
             if previous_bypass is not None:
                 cleanup('restore waveform mask policy', lambda: process.BypassColEnableMask.set(previous_bypass))
             if metadata_attempted:
-                cleanup('restore readback selection', lambda: self.hwg.IVReadbackColumns.set(previous_columns))
+                cleanup('restore readback selection', lambda: recorder.Columns.set(previous_columns))
             if start_attempted:
                 cleanup('stop owned timing run', tx.EndRun)
             if errors and not failed:

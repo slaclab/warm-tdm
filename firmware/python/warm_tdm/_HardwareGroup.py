@@ -61,15 +61,6 @@ class HardwareGroup(pyrogue.Device):
 
         super().__init__(**kwargs)
 
-        self.add(pyrogue.LocalVariable(
-            name='IVReadbackEnable', value=False, mode='RW',
-            groups=['NoConfig', 'NoStream'],
-            description='Record host-cache TES bias observations on file channel 10.'))
-        self.add(pyrogue.LocalVariable(
-            name='IVReadbackColumns', value=list(range(8)), mode='RW',
-            groups=['NoConfig', 'NoStream'],
-            description='Board-local TES bias channels to record; single-column-board IV only.'))
-
         # Two distinct quantities, deliberately not conflated:
         #   rowAddrBits -> the deployed RTL generic ROW_ADDR_BITS_G (3..8). The
         #     firmware row RAMs are 2**rowAddrBits deep. A property of the bitfile.
@@ -137,6 +128,10 @@ class HardwareGroup(pyrogue.Device):
                 expand=True,
                 rows=rows))
             
+            self.add(warm_tdm.TesBiasRecorder(
+                name=f'TesBiasRecorder[{index}]', board=self.ColumnBoard[index],
+                board_index=index))
+
             pidDebug = [warm_tdm.PidDebugger(name=f'PidDebug[{i}]', hidden=False, numRows=rows, col=i, frontEnd=self.ColumnBoard[index].AnalogFrontEnd) for i in range(8)]
             saAmps = [self.ColumnBoard[index].AnalogFrontEnd.Channel[x].SAAmp for x in range(8)]
             waveGui = warm_tdm.WaveformCaptureReceiver(hidden=False, captureDev=self.ColumnBoard[index].DataPath.WaveformCapture, amplifiers=saAmps)
@@ -167,12 +162,9 @@ class HardwareGroup(pyrogue.Device):
                 packetizer.application(9) >> dataFifo
 
                 dataFifo >> dataWriter.getChannel(9)
-                sampler = warm_tdm.IVReadbackSampler(
-                    data_writer=dataWriter, board=self.ColumnBoard[index],
-                    board_index=index, enable=self.IVReadbackEnable,
-                    columns=self.IVReadbackColumns)
-                self.addInterface(sampler)
-                dataFifo >> sampler
+                recorder = self.TesBiasRecorder[index]
+                dataFifo >> recorder
+                recorder.metadata() >> dataWriter.getChannel(10)
 #                dataFifo >> dataDbg
 
 
