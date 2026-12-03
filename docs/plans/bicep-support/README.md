@@ -198,7 +198,7 @@ shared-source warnings assume a directory named `shared`; this repository uses
 `common/warm_tdm`). Vendor elaboration and initial routing pass; remaining clock/CDC qualification
 is recorded below.
 
-Both column targets select `ColumnBicepBoard` and its common pinout; their Tcl
+Both column targets select `BicepColumnBoard` and its common pinout; their Tcl
 sets the role and Ethernet generics. The coordinator additionally loads the
 1G timing constraints and existing `WarmTdmCoreSfp.xdc`, whose four SFP0 pins
 match BICEP. For subsequent target changes, explicitly load one applicable
@@ -386,7 +386,7 @@ not evidence of analog settling or board power behavior.
 ### 6. Integrate the BICEP column front end
 
 **Implemented locally (2026-12-02):** the existing two-chip `FeSpi`/startup RTL
-is paired with `ColumnBicepBoard` and `BicepColumnFeb` Python profiles. SYNC0
+is paired with `BicepColumnBoard` and `BicepColumnFeb` Python profiles. SYNC0
 channels 0..7/8..15 map slow SQ1 P/N; SYNC1 channels 0..7/8..15 map SA bias/offset.
 The expanded DAC sheets, connector assignments and all eight column hierarchy
 instances preserve those indices. Fast feedback and ADC paths need no additional

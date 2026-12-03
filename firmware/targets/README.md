@@ -28,6 +28,13 @@ Front-end, PID and Ethernet fields appear where applicable:
 - No target uses a separate `Coord` marker. For example, `Rev1K160Row1G` is a
   row coordinator and `Rev1K160Row` is a row follower.
 
+Board-specific RTL wrappers, Python board devices and pinout files use family,
+daughter-board role, optional front-end variant, then `Board`, for example
+`BicepColumnBoard` or `Rev1ColumnAwaXeBoard`. The suffix distinguishes a complete
+board from a front-end model such as `BicepColumnFeb`. Build targets omit `Board`
+and add the FPGA and firmware options. Shared application entities remain
+`ColumnBoard` and `RowBoard` because they support multiple board families.
+
 Each split `Rev1K325Column` target's `ruckus.tcl` is self-contained: it sets its own
 generics (including `USE_FLOAT_PID_G`) and loads its own constraints directly. The
 `Fp`/`Int` siblings differ only in `USE_FLOAT_PID_G`, and the `1G`/`10G`/bare
@@ -44,7 +51,7 @@ matching families in sync by hand when editing shared generics.
 | `Rev1K325ColumnInt1G` | `ColumnBoard` |
 | `Rev1K325ColumnFp10G` | `ColumnBoard` |
 | `Rev1K325ColumnInt10G` | `ColumnBoard` |
-| `Rev1K325ColumnAwaXeInt10G` | `ColumnRev1BoardAwaXe` |
+| `Rev1K325ColumnAwaXeInt10G` | `Rev1ColumnAwaXeBoard` |
 | `Rev1K160Row` | `RowBoard` |
 | `Rev1K160Row1G` | `RowBoard` |
 | `Rev1K325Row` | `RowBoard` |
@@ -68,7 +75,7 @@ This changes neither the internal instance hierarchy nor register offsets.
 ## Constraint selection
 
 Each active target explicitly loads `WarmTdmCore.xdc` and exactly its own board
-pinout (`ColumnRev1Board.xdc`, `ColumnRev1BoardAwaXe.xdc`, or `RowRev1Board.xdc`).
+pinout (`Rev1ColumnBoard.xdc`, `Rev1ColumnAwaXeBoard.xdc`, or `Rev1RowBoard.xdc`).
 Coordinator targets also explicitly load `WarmTdmCore_1g.xdc` or
 `WarmTdmCore_10g.xdc` after the common XDC, matching `ETH_10G_G`.
 Non-coordinator targets load neither Ethernet XDC. Keep each target's
@@ -125,9 +132,9 @@ build one explicitly with `make BicepK325ColumnInt1G` (Vivado 2024.1).
 
 | Target | RTL top | Role |
 | --- | --- | --- |
-| `BicepK325ColumnInt1G` | `ColumnBicepBoard` | Integer PID, 1G coordinator |
-| `BicepK325ColumnInt` | `ColumnBicepBoard` | Integer PID, column follower |
-| `BicepK325Row` | `RowBicepBoard` | Row follower |
+| `BicepK325ColumnInt1G` | `BicepColumnBoard` | Integer PID, 1G coordinator |
+| `BicepK325ColumnInt` | `BicepColumnBoard` | Integer PID, column follower |
+| `BicepK325Row` | `BicepRowBoard` | Row follower |
 
 Each top is a physical-interface wrapper around the shared board application,
 with `BOARD_TYPE_G=BICEP_C` and all 11 rail-good inputs connected. Both column variants

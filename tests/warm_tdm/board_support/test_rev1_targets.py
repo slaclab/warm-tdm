@@ -59,9 +59,9 @@ originalSource "$::DIR_PATH/ruckus.tcl"
     makefile = (ROOT/f'firmware/targets/{target}/Makefile').read_text()
     assert f'XC7K{part}T' in makefile
     top = 'RowBoard' if role == 'Row' else 'ColumnBoard'
-    pinout = 'RowRev1Board' if role == 'Row' else 'ColumnRev1Board'
+    pinout = 'Rev1RowBoard' if role == 'Row' else 'Rev1ColumnBoard'
     if 'AwaXe' in target:
-        top = pinout = 'ColumnRev1BoardAwaXe'
+        top = pinout = 'Rev1ColumnAwaXeBoard'
     else:
         assert 'BOARD_TYPE_G=REV1_C' in result.stdout
     assert f'PROPERTY top {top}\n' in result.stdout

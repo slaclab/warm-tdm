@@ -50,7 +50,7 @@ class ColumnMemory(rim.Slave):
 def column():
     memory = ColumnMemory()
     root = pr.Root(pollEn=False, initRead=False, initWrite=False, timeout=1)
-    board = warm_tdm.ColumnBicepBoard(name='Column', rows=4, ethPresent=False, memBase=memory)
+    board = warm_tdm.BicepColumnBoard(name='Column', rows=4, ethPresent=False, memBase=memory)
     root.add(board)
     root.start()
     try:
@@ -193,7 +193,7 @@ def test_rev1_conversion_defaults_unchanged():
 def test_float_pid_column_tree():
     root = pr.Root(pollEn=False, initRead=False, initWrite=False)
     memory = ColumnMemory()
-    board = warm_tdm.ColumnBicepBoard(rows=4, useFloatPid=True, ethPresent=False, memBase=memory)
+    board = warm_tdm.BicepColumnBoard(rows=4, useFloatPid=True, ethPresent=False, memBase=memory)
     root.add(board)
     root.start()
     try:

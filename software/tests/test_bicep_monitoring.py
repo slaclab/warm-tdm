@@ -89,20 +89,6 @@ def test_core_monitor_profile(drivers, bicep):
         root.stop()
 
 
-def test_rev1_compatibility_classes(drivers, monkeypatch):
-    for old, new in (
-        ('ColumnFpgaBoard', 'ColumnRev1Board'),
-        ('RowFpgaBoard', 'RowRev1Board'),
-        ('ColumnAwaXeFpgaBoard', 'ColumnRev1AwaXeBoard'),
-    ):
-        for name in (old, new):
-            monkeypatch.delitem(sys.modules, 'warm_tdm._' + name, raising=False)
-        old_class = getattr(importlib.import_module('warm_tdm._' + old), old)
-        new_class = getattr(importlib.import_module('warm_tdm._' + new), new)
-        assert issubclass(old_class, new_class)
-        assert old_class.__init__ is new_class.__init__
-
-
 @pytest.mark.parametrize('calibrate_local,calibrate_fe', [(True, False), (False, True), (True, True)])
 def test_thermistor_calibration(drivers, calibrate_local, calibrate_fe):
     calibration = dict(excitation=1.0, seriesResistance=10000,

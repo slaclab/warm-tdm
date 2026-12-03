@@ -53,8 +53,8 @@ above. No published revision or existing CI run includes these corrections.
 | RTL source comparison | All eight changed production VHDL files have identical tokens after `rowIndex` → `logicalRow`, `rowIndexNext` → `nextLogicalRow`, `rowIndex8` → `logicalRow8`, ignoring comments/whitespace; no stale field uses found in production or simulation sources |
 | Whitespace | `git diff --check` passes |
 
-The production smoke uses ColumnFpgaBoard/FpgaBoardColumnFeb and
-RowFpgaBoard/FpgaBoardRowFeb, two column boards, one row board, `maxRows=8`,
+The production smoke uses Rev1ColumnBoard/FpgaBoardColumnFeb and
+Rev1RowBoard/FpgaBoardRowFeb, two column boards, one row board, `maxRows=8`,
 `numRowSelects=8`, `numChipSelects=0`, `pollEn=False`, `initRead=False`.
 It verifies full-width 256-bit masks, gains and disabled PID/debug state across
 both column boards. Slow-zero assertions read the actual emulated slow-DAC

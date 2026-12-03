@@ -19,23 +19,14 @@ use surf.StdRtlPkg.all;
 library warm_tdm;
 use warm_tdm.WarmTdmPkg.all;
 
-entity ColumnBicepBoard is
+entity BicepRowBoard is
    generic (
-      TPD_G                   : time := 1 ns;
-      TIMING_RX_CLK_INVERT_G  : boolean               := true;
-      SIMULATION_G            : boolean := false;
-      SIMULATE_PGP_G          : boolean := true;
-      BUILD_INFO_G            : BuildInfoType;
-      RING_ADDR_0_G           : boolean := false;
-      ETH_10G_G               : boolean := false;
-      GEN_ADC_FILTER_G        : boolean := false;
-      GEN_PID_DEBUG_G         : boolean := false;
-      RSSI_WINDOW_ADDR_SIZE_G : positive := 2;
-      ROW_ADDR_BITS_G         : integer range 3 to 8 := 7;
-      USE_FLOAT_PID_G         : boolean := false;
-      DHCP_G                  : boolean := false;
-      IP_ADDR_G               : slv(31 downto 0) := x"0B03A8C0";
-      MAC_ADDR_G              : slv(47 downto 0) := x"0B_00_16_56_00_08");
+      TPD_G                  : time := 1 ns;
+      TIMING_RX_CLK_INVERT_G : boolean               := true;
+      SIMULATION_G           : boolean := false;
+      SIMULATE_PGP_G         : boolean := true;
+      BUILD_INFO_G           : BuildInfoType;
+      ROW_ADDR_BITS_G        : integer range 3 to 8 := 7);
    port (
       gtRefClk0P         : in    sl;
       gtRefClk0N         : in    sl;
@@ -45,10 +36,6 @@ entity ColumnBicepBoard is
       pgpTxN             : out   slv(0 downto 0);
       pgpRxP             : in    slv(0 downto 0);
       pgpRxN             : in    slv(0 downto 0);
-      sfp0TxP            : out   slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
-      sfp0TxN            : out   slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
-      sfp0RxP            : in    slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
-      sfp0RxN            : in    slv(ite(RING_ADDR_0_G, 1, 0)-1 downto 0);
       timingRxClkP       : in    sl;
       timingRxClkN       : in    sl;
       timingRxDataP      : in    sl;
@@ -57,10 +44,10 @@ entity ColumnBicepBoard is
       timingTxClkN       : out   sl;
       timingTxDataP      : out   sl;
       timingTxDataN      : out   sl;
-      xbarDataSel        : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
-      xbarClkSel         : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
-      xbarMgtSel         : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
-      xbarTimingSel      : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
+      xbarDataSel        : out   slv(1 downto 0) := "00";
+      xbarClkSel         : out   slv(1 downto 0) := "00";
+      xbarMgtSel         : out   slv(1 downto 0) := "00";
+      xbarTimingSel      : out   slv(1 downto 0) := "00";
       ampPdB             : out   slv(7 downto 0) := (others => '0');
       bootCsL            : out   sl;
       bootMosi           : out   sl;
@@ -112,82 +99,35 @@ entity ColumnBicepBoard is
       auxSel             : out   slv(3 downto 0);
       auxReset           : out   slv(3 downto 0);
       auxSleep           : out   sl := '1';
-      adcSclk            : out   sl;
-      adcSdio            : inout sl;
-      adcCsb             : out   sl;
-      adcSync            : out   sl;
-      adcPdwn            : out   sl := '0';
-      adcFClkP           : in    slv(1 downto 0);
-      adcFClkN           : in    slv(1 downto 0);
-      adcDClkP           : in    slv(1 downto 0);
-      adcDClkN           : in    slv(1 downto 0);
-      adcChP             : in    slv8Array(1 downto 0);
-      adcChN             : in    slv8Array(1 downto 0);
-      adcClkP            : out   sl;
-      adcClkN            : out   sl;
-      feDacSclk          : out   sl;
-      feDacMosi          : out   sl;
-      feDacMiso          : in    sl;
-      feDacSyncB         : out   slv(1 downto 0) := (others => '1');
-      feDacLdacB         : out   slv(1 downto 0) := (others => '1');
-      feDacResetB        : out   slv(1 downto 0) := (others => '0');
-      tesDacSclk         : out   sl;
-      tesDacDin          : out   sl;
-      tesDacLdacL        : out   sl := '0';
-      tesDacCsL          : out   slv(7 downto 0);
-      tesDelatch         : out   slv(7 downto 0) := (others => '0'));
-end entity ColumnBicepBoard;
+      adcPdwn            : out   sl := '1');
+end entity BicepRowBoard;
 
-architecture rtl of ColumnBicepBoard is
+architecture rtl of BicepRowBoard is
    signal dacSleep : slv(0 downto 0);
    signal pgpTxPInt : slv(1 downto 0);
    signal pgpTxNInt : slv(1 downto 0);
-   signal sfp0TxPInt : sl;
-   signal sfp0TxNInt : sl;
-   signal sfp0RxPInt : sl;
-   signal sfp0RxNInt : sl;
 begin
    pgpTxP <= pgpTxPInt(0 downto 0);
    pgpTxN <= pgpTxNInt(0 downto 0);
-
-   -- Null vectors remove the unused GT interface from follower targets.
-   GEN_SFP : if RING_ADDR_0_G generate
-      sfp0TxP(0) <= sfp0TxPInt;
-      sfp0TxN(0) <= sfp0TxNInt;
-      sfp0RxPInt <= sfp0RxP(0);
-      sfp0RxNInt <= sfp0RxN(0);
-   end generate GEN_SFP;
-
-   GEN_NO_SFP : if not RING_ADDR_0_G generate
-      sfp0RxPInt <= '0';
-      sfp0RxNInt <= '0';
-   end generate GEN_NO_SFP;
 
    saFbSleep <= dacSleep(0);
    sq1FbSleep <= dacSleep(0);
    sq1BiasSleep <= dacSleep(0);
    auxSleep <= dacSleep(0);
    lemoOut <= (others => '0');
+   adcPdwn <= '1';
 
-   U_Application : entity warm_tdm.ColumnBoard
+   U_Application : entity warm_tdm.RowBoard
       generic map (
-         TPD_G                   => TPD_G,
-         BOARD_TYPE_G                 => BICEP_C,
-         TIMING_RX_CLK_INVERT_G  => TIMING_RX_CLK_INVERT_G,
-         SIMULATION_G            => SIMULATION_G,
-         SIMULATE_PGP_G          => SIMULATE_PGP_G,
-         BUILD_INFO_G            => BUILD_INFO_G,
-         RING_ADDR_0_G           => RING_ADDR_0_G,
-         ETH_10G_G               => ETH_10G_G,
-         ROW_ADDR_BITS_G         => ROW_ADDR_BITS_G,
-         FE_DAC_CHIPS_G          => 2,
-         USE_FLOAT_PID_G         => USE_FLOAT_PID_G,
-         GEN_PID_DEBUG_G         => GEN_PID_DEBUG_G,
-         GEN_ADC_FILTER_G        => GEN_ADC_FILTER_G,
-         RSSI_WINDOW_ADDR_SIZE_G => RSSI_WINDOW_ADDR_SIZE_G,
-         DHCP_G                  => DHCP_G,
-         IP_ADDR_G               => IP_ADDR_G,
-         MAC_ADDR_G              => MAC_ADDR_G)
+         TPD_G                  => TPD_G,
+         BOARD_TYPE_G                => BICEP_C,
+         TIMING_RX_CLK_INVERT_G => TIMING_RX_CLK_INVERT_G,
+         SIMULATION_G           => SIMULATION_G,
+         SIMULATE_PGP_G         => SIMULATE_PGP_G,
+         BUILD_INFO_G           => BUILD_INFO_G,
+         RING_ADDR_0_G          => false,
+         ETH_10G_G              => false,
+         ROW_ADDR_BITS_G        => ROW_ADDR_BITS_G)
       port map (
          gtRefClk0P                 => gtRefClk0P, -- [in]
          gtRefClk0N                 => gtRefClk0N, -- [in]
@@ -211,10 +151,10 @@ begin
          timingTxClkN               => timingTxClkN, -- [out]
          timingTxDataP              => timingTxDataP, -- [out]
          timingTxDataN              => timingTxDataN, -- [out]
-         sfp0TxP                    => sfp0TxPInt, -- [out]
-         sfp0TxN                    => sfp0TxNInt, -- [out]
-         sfp0RxP                    => sfp0RxPInt, -- [in]
-         sfp0RxN                    => sfp0RxNInt, -- [in]
+         sfp0TxP                    => open, -- [out]
+         sfp0TxN                    => open, -- [out]
+         sfp0RxP                    => '0', -- [in]
+         sfp0RxN                    => '0', -- [in]
          bootCsL                    => bootCsL, -- [out]
          bootMosi                   => bootMosi, -- [out]
          bootMiso                   => bootMiso, -- [in]
@@ -241,53 +181,43 @@ begin
          localThermistorP           => localThermistorP, -- [in]
          localThermistorN           => localThermistorN, -- [in]
          ampPdB                     => ampPdB, -- [out]
-         adcFClkP                   => adcFClkP, -- [in]
-         adcFClkN                   => adcFClkN, -- [in]
-         adcDClkP                   => adcDClkP, -- [in]
-         adcDClkN                   => adcDClkN, -- [in]
-         adcChP                     => adcChP, -- [in]
-         adcChN                     => adcChN, -- [in]
-         adcClkP                    => adcClkP, -- [out]
-         adcClkN                    => adcClkN, -- [out]
-         adcSclk                    => adcSclk, -- [out]
-         adcSdio                    => adcSdio, -- [inout]
-         adcCsb                     => adcCsb, -- [out]
-         adcSync                    => adcSync, -- [out]
-         adcPdwn                    => adcPdwn, -- [out]
-         sq1BiasDb                  => sq1BiasDb, -- [out]
-         sq1BiasWrt                 => sq1BiasWrt, -- [out]
-         sq1BiasClk                 => sq1BiasClk, -- [out]
-         sq1BiasSel                 => sq1BiasSel, -- [out]
-         sq1BiasReset               => sq1BiasReset, -- [out]
-         sq1FbDb                    => sq1FbDb, -- [out]
-         sq1FbWrt                   => sq1FbWrt, -- [out]
-         sq1FbClk                   => sq1FbClk, -- [out]
-         sq1FbSel                   => sq1FbSel, -- [out]
-         sq1FbReset                 => sq1FbReset, -- [out]
-         saFbDb                     => saFbDb, -- [out]
-         saFbWrt                    => saFbWrt, -- [out]
-         saFbClk                    => saFbClk, -- [out]
-         saFbSel                    => saFbSel, -- [out]
-         saFbReset                  => saFbReset, -- [out]
-         auxDb                      => auxDb, -- [out]
-         auxWrt                     => auxWrt, -- [out]
-         auxClk                     => auxClk, -- [out]
-         auxSel                     => auxSel, -- [out]
-         auxReset                   => auxReset, -- [out]
+         adcSclk                    => open, -- [out]
+         adcSdio                    => open, -- [inout]
+         adcCsb                     => open, -- [out]
+         adcSync                    => open, -- [out]
+         adcPdwn                    => open, -- [out]
+         dacDb0                     => saFbDb, -- [out]
+         dacDb1                     => sq1FbDb, -- [out]
+         dacDb2                     => sq1BiasDb, -- [out]
+         dacDb3                     => auxDb, -- [out]
+         dacWrt(3 downto 0)         => saFbWrt, -- [out]
+         dacWrt(7 downto 4)         => sq1FbWrt, -- [out]
+         dacWrt(11 downto 8)        => sq1BiasWrt, -- [out]
+         dacWrt(15 downto 12)       => auxWrt, -- [out]
+         dacClk(3 downto 0)         => saFbClk, -- [out]
+         dacClk(7 downto 4)         => sq1FbClk, -- [out]
+         dacClk(11 downto 8)        => sq1BiasClk, -- [out]
+         dacClk(15 downto 12)       => auxClk, -- [out]
+         dacSel(3 downto 0)         => saFbSel, -- [out]
+         dacSel(7 downto 4)         => sq1FbSel, -- [out]
+         dacSel(11 downto 8)        => sq1BiasSel, -- [out]
+         dacSel(15 downto 12)       => auxSel, -- [out]
+         dacReset(3 downto 0)       => saFbReset, -- [out]
+         dacReset(7 downto 4)       => sq1FbReset, -- [out]
+         dacReset(11 downto 8)      => sq1BiasReset, -- [out]
+         dacReset(15 downto 12)     => auxReset, -- [out]
          feThermistorP              => feThermistorP, -- [in]
          feThermistorN              => feThermistorN, -- [in]
-         tesDacSclk                 => tesDacSclk, -- [out]
-         tesDacDin                  => tesDacDin, -- [out]
-         tesDacLdacL                => tesDacLdacL, -- [out]
-         tesDacCsL                  => tesDacCsL, -- [out]
+         feI2cScl                   => open, -- [inout]
+         feI2cSda                   => open, -- [inout]
          resetB                     => open, -- [out]
          fePwrSyncA                 => open, -- [out]
          fePwrSyncB                 => open, -- [out]
-         feDacMosi                  => feDacMosi, -- [out]
-         feDacMiso                  => feDacMiso, -- [in]
-         feDacSclk                  => feDacSclk, -- [out]
-         feDacSyncB                 => feDacSyncB, -- [out]
-         feDacLdacB                 => feDacLdacB, -- [out]
-         feDacResetB                => feDacResetB, -- [out]
-         tesDelatch                 => tesDelatch); -- [out]
+         feDacMosi                  => open, -- [out]
+         feDacMiso                  => '0', -- [in]
+         feDacSclk                  => open, -- [out]
+         feDacSyncB                 => open, -- [out]
+         feDacLdacB                 => open, -- [out]
+         feDacResetB                => open, -- [out]
+         tesDelatch                 => open); -- [out]
 end architecture rtl;

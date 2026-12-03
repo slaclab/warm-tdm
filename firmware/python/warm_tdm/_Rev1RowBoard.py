@@ -12,7 +12,7 @@ import surf.protocols.ssi
 
 import warm_tdm
 
-class RowRev1Board(pr.Device):
+class Rev1RowBoard(pr.Device):
     def __init__(self, frontEndClass, num_wafers=1, num_row_selects=32, num_chip_selects=0, rows=256, ethPresent=True, **kwargs):
         super().__init__(**kwargs)
 

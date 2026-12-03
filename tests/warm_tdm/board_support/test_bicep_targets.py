@@ -23,9 +23,9 @@ from test_board_support import ROOT
 RTL = ROOT / 'firmware/common/warm_tdm/rtl'
 XDC = ROOT / 'firmware/common/warm_tdm/xdc'
 TARGETS = [
-    ('BicepK325Row', 'RowBicepBoard', 'row', 7),
-    ('BicepK325ColumnInt', 'ColumnBicepBoard', 'column', 7),
-    ('BicepK325ColumnInt1G', 'ColumnBicepBoard', 'coordinator', 7),
+    ('BicepK325Row', 'BicepRowBoard', 'row', 7),
+    ('BicepK325ColumnInt', 'BicepColumnBoard', 'column', 7),
+    ('BicepK325ColumnInt1G', 'BicepColumnBoard', 'coordinator', 7),
 ]
 
 

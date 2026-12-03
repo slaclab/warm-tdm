@@ -127,7 +127,7 @@ In another persistent terminal/tool session, using the same session path:
 python -u "$RSSI_REPO/software/scripts/warmTdmServer.py" \
   --transport-diagnostics --column-mode stock \
   --ip 192.168.3.11 --rowBoards 1 --maxRows 80 --columnBoards 1 \
-  --columnBoardType FPGA --rowBoardType FPGA \
+  --columnBoardType Rev1 --rowBoardType Rev1 \
   --columnFrontEnd FpgaColFebLnTes --rowFrontEnd FpgaRowFeb \
   --no-initRead \
   > "$RSSI_SESSION/server.log" 2>&1

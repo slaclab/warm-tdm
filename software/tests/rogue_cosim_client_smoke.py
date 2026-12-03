@@ -67,8 +67,8 @@ class ClientSmoke(unittest.TestCase):
                 ruckus_commit=common.git('rev-parse', 'HEAD:firmware/submodules/ruckus'),
                 fixture='MemEmulate production GroupRoot; CLIENT PLUMBING ONLY, not VCS',
                 toolchain='local Rogue; no HDL simulation')))
-            with api.GroupRoot(colBoardClass=warm_tdm.ColumnFpgaBoard,
-                    colFeClass=warm_tdm.FpgaBoardColumnFeb, rowBoardClass=warm_tdm.RowFpgaBoard,
+            with api.GroupRoot(colBoardClass=warm_tdm.Rev1ColumnBoard,
+                    colFeClass=warm_tdm.FpgaBoardColumnFeb, rowBoardClass=warm_tdm.Rev1RowBoard,
                     rowFeClass=warm_tdm.FpgaBoardRowFeb, numRowSelects=8, numChipSelects=0,
                     groupConfig=cfg, emulate=True, pollEn=False, initRead=False) as root:
                 args = SimpleNamespace(host='127.0.0.1', port=root.zmqServer.port(),

@@ -10,6 +10,6 @@ loadRuckusTcl $::env(TOP_DIR)/submodules/surf
 loadRuckusTcl $::env(TOP_DIR)/common/warm_tdm
 loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/BicepCore.xdc
 loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/BicepAdc.xdc
-loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/ColumnBicepBoard.xdc
-set_property top {ColumnBicepBoard} [get_filesets {sources_1}]
+loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/BicepColumnBoard.xdc
+set_property top {BicepColumnBoard} [get_filesets {sources_1}]
 set_property generic "[get_property generic [current_fileset]] RING_ADDR_0_G=false ETH_10G_G=false ROW_ADDR_BITS_G=7 USE_FLOAT_PID_G=false GEN_PID_DEBUG_G=false GEN_ADC_FILTER_G=false RSSI_WINDOW_ADDR_SIZE_G=2" [current_fileset]

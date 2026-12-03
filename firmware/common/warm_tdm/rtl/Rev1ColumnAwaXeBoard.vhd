@@ -5,7 +5,7 @@
 -- Platform   :
 -- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
--- Description: Top level of ColumnRev1BoardAwaXe
+-- Description: Top level of Rev1ColumnAwaXeBoard
 -------------------------------------------------------------------------------
 -- This file is part of Warm TDM. It is subject to
 -- the license terms in the LICENSE.txt file found in the top-level directory
@@ -38,7 +38,7 @@ use warm_tdm.TimingPkg.all;
 use warm_tdm.WarmTdmPkg.all;
 
 
-entity ColumnRev1BoardAwaXe is
+entity Rev1ColumnAwaXeBoard is
 
    generic (
       TPD_G                   : time                 := 1 ns;
@@ -217,9 +217,9 @@ entity ColumnRev1BoardAwaXe is
       tesDelatch : out slv(7 downto 0) := (others => '0')
       );
 
-end entity ColumnRev1BoardAwaXe;
+end entity Rev1ColumnAwaXeBoard;
 
-architecture rtl of ColumnRev1BoardAwaXe is
+architecture rtl of Rev1ColumnAwaXeBoard is
 
    constant NUM_AXIL_MASTERS_C  : integer := 9;
    constant AXIL_ADC_CONFIG_C   : integer := 0;

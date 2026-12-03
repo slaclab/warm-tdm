@@ -194,7 +194,7 @@ class GetterTests(unittest.TestCase):
             board.add(bias)
             board.add(pr.LinkVariable(
                 name='SaOut', dependencies=[board.SaOutAdc, *bias.OffsetVoltage.values()],
-                linkedGet=closure('firmware/python/warm_tdm/_ColumnRev1Board.py',
+                linkedGet=closure('firmware/python/warm_tdm/_Rev1ColumnBoard.py',
                                   '_saOutGet', self=board, np=np)))
             boards.append(board)
 

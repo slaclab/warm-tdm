@@ -171,6 +171,6 @@ end package;
 
     for entity in ["WarmTdmDacStartup", "WarmTdmBoardStartup", "SerialDacDriver", "FeSpi", "FastDacDriver", "RowDacDriver", "WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
                    "TimingTx", "TimingRx", "Timing", "WarmTdmCommon", "WarmTdmCore",
-                   "ColumnBoard", "ColumnRev1BoardAwaXe", "RowBoard", "ColumnBicepBoard",
-                   "RowBicepBoard"]:
+                   "ColumnBoard", "Rev1ColumnAwaXeBoard", "RowBoard", "BicepColumnBoard",
+                   "BicepRowBoard"]:
         load("warm_tdm", entity, full=True)

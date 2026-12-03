@@ -84,7 +84,7 @@ Page numbers below are PDF page numbers:
 
 - **Carrier p42, pp45–48:** four DAC banks, each containing four AD9767s.
   WRT/SEL index 0 controls bank channels 0/1, index 1 controls 2/3,
-  index 2 controls 4/5 and index 3 controls 6/7. `RowBicepBoard` connects
+  index 2 controls 4/5 and index 3 controls 6/7. `BicepRowBoard` connects
   driver control slices 3:0, 7:4, 11:8 and 15:12 to SAFB, SQ1FB, SQ1BIAS
   and AUX respectively, with matching data buses.
 - **Carrier p49, repeated DAC leaf sheets:** MODE is grounded; WRT drives

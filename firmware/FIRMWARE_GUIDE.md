@@ -244,7 +244,7 @@ build guidance.
 | `WarmTdmCore.xdc` | `common/warm_tdm/xdc/` | Cross-domain false paths, async clock groups |
 | `WarmTdmCore_1g.xdc` | `common/warm_tdm/xdc/` | 1G Ethernet clock groups |
 | `WarmTdmCore_10g.xdc` | `common/warm_tdm/xdc/` | 10G Ethernet clock groups |
-| `ColumnRev1Board.xdc`, `ColumnRev1BoardAwaXe.xdc`, `RowRev1Board.xdc` | `common/warm_tdm/xdc/` | Board pin assignments and I/O standards |
+| `Rev1ColumnBoard.xdc`, `Rev1ColumnAwaXeBoard.xdc`, `Rev1RowBoard.xdc` | `common/warm_tdm/xdc/` | Board pin assignments and I/O standards |
 
 Each active target's `ruckus.tcl` explicitly loads its board pinout and
 `WarmTdmCore.xdc`. Coordinator targets additionally load `WarmTdmCore_1g.xdc`

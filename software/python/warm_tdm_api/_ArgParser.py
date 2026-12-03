@@ -104,13 +104,13 @@ class WarmTdmArgparse(argparse.ArgumentParser):
 
         self.add_argument(
             "--columnBoardType",
-            choices= ['Rev1', 'Rev1AwaXe', 'Bicep', 'FPGA', 'AwaXe'],
+            choices= ['Rev1', 'Rev1AwaXe', 'Bicep'],
             default= 'Rev1',
             help = "Column board hardware type")
 
         self.add_argument(
             "--rowBoardType",
-            choices= ['Rev1', 'FPGA'],
+            choices= ['Rev1'],
             default= 'Rev1',
             help = "Row board hardware type")
 
@@ -134,11 +134,9 @@ class WarmTdmArgparse(argparse.ArgumentParser):
 
 
 colBoardDict = {
-    'Bicep': warm_tdm.ColumnBicepBoard,
-    'Rev1': warm_tdm.ColumnRev1Board,
-    'Rev1AwaXe': warm_tdm.ColumnRev1AwaXeBoard,
-    'FPGA': warm_tdm.ColumnFpgaBoard,
-    'AwaXe': warm_tdm.ColumnAwaXeFpgaBoard}
+    'Bicep': warm_tdm.BicepColumnBoard,
+    'Rev1': warm_tdm.Rev1ColumnBoard,
+    'Rev1AwaXe': warm_tdm.Rev1ColumnAwaXeBoard}
 
 
 colFeDict = {
@@ -148,8 +146,7 @@ colFeDict = {
     'FpgaColFebLnTes': warm_tdm.FpgaBoardColumnFebLnTes}
 
 rowBoardDict = {
-    'Rev1': warm_tdm.RowRev1Board,
-    'FPGA': warm_tdm.RowFpgaBoard}
+    'Rev1': warm_tdm.Rev1RowBoard}
 
 rowFeDict = {
     'FpgaRowFeb': warm_tdm.FpgaBoardRowFeb}

@@ -15,15 +15,17 @@ import numpy as np
 import warm_tdm
 
 
-
-class ColumnRev1AwaXeBoard(pr.Device):
+class Rev1ColumnBoard(pr.Device):
     def __init__(self,
                  frontEndClass,
 #                 loading={},
                  rows=256,
+                 useFloatPid=False,
                  ethPresent=True,
                  **kwargs):
         super().__init__(**kwargs)
+
+        self.frontEndClass = frontEndClass
 
         self.add(frontEndClass(
             name='AnalogFrontEnd'))
@@ -35,17 +37,27 @@ class ColumnRev1AwaXeBoard(pr.Device):
             expand = True,
             ethPresent = ethPresent))
 
+        # ADC SPI config; created before DataPath so the readout alignment
+        # process (added below) can reference both it and the readout.
+        self.add(surf.devices.analog_devices.Ad9681Config(
+            enabled = True,
+            offset = 0xC0200000))
+
         self.add(warm_tdm.DataPath(
             offset = 0xC1000000,
             expand = True,
             timingTx = self.WarmTdmCore.Timing.TimingTx,
             rows=rows,
-            frontEnd=self.AnalogFrontEnd))
+            frontEnd=self.AnalogFrontEnd,
+            useFloatPid=useFloatPid))
 
-        # AwaXe ASIC takes over channels 0 and 1
-        self.add(warm_tdm.AwaXeI2c(
-            name = 'AwaXe',
-            offset = 0xC8000000))
+        # Software-driven FCO and per-lane IDELAY alignment. Drives the AD9681
+        # test-pattern output via the SPI config while scanning input delays on
+        # the AdcDdr readout, then applies the selected taps.
+        self.add(surf.devices.analog_devices.Ad9681ReadoutCalibration(
+            name    = 'Ad9681Alignment',
+            config  = self.Ad9681Config,
+            readout = self.DataPath.Ad9681Readout))
 
         self.add(warm_tdm.Ad5679R(
             name = 'SaBiasDac',
@@ -57,27 +69,32 @@ class ColumnRev1AwaXeBoard(pr.Device):
             hidden = False,
             offset = 0xC0800800))
 
-        self.add(warm_tdm.SaBiasOffsetAwaXe(
+        self.add(warm_tdm.SaBiasOffset(
             name = 'SaBiasOffset',
-            awaXe = self.AwaXe,
             saBiasDac = self.SaBiasDac,
             saOffsetDac = self.SaOffsetDac,
             frontEnd = self.AnalogFrontEnd))
 
-        self.add(warm_tdm.Ad5679R(
-            name = 'TesBiasDac',
-            hidden = False,
-            offset = 0xC0800000))
+        if frontEndClass == warm_tdm.FpgaBoardColumnFeb:
+            self.add(warm_tdm.Ad5679R(
+                name = 'TesBiasDac',
+                hidden = False,
+                enabled = True,
+                offset = 0xC0800000))
 
-        self.add(warm_tdm.TesBiasAwaXe(
-            name = 'TesBias',
-            offset = 0xC0900100,
-            enabled = False,
-            awaXe = self.AwaXe,
-            dac = self.TesBiasDac,
-            frontEnd = self.AnalogFrontEnd))
+            self.add(warm_tdm.TesBias(
+                name = 'TesBias',
+                offset = 0xC0900100,
+                enabled = True,
+                dac = self.TesBiasDac,
+                frontEnd = self.AnalogFrontEnd))
 
-        # SAFb and SQ1Bias get swapped on schematic.
+        if frontEndClass == warm_tdm.FpgaBoardColumnFebLnTes:
+            self.add(warm_tdm.TesBiasAd5542(
+                name = 'TesBias',
+                offset = 0xC0900000,
+                frontEnd = self.AnalogFrontEnd))
+
         self.add(warm_tdm.FastDacDriver(
             name = 'SAFb',
             offset = 0xC0600000,
@@ -101,21 +118,20 @@ class ColumnRev1AwaXeBoard(pr.Device):
 
         self.add(warm_tdm.GroupLinkVariable(
             name = 'SaFbForceCurrent',
+            disp = '{:0.03f}',
             dependencies = list(self.SAFb.OverrideCurrent.values())))
 
         self.add(warm_tdm.GroupLinkVariable(
             name = 'Sq1BiasForceCurrent',
-            dependencies = [self.AwaXe.Ch0Dac300C, self.AwaXe.Ch1Dac300C] +
-            list(self.SQ1Bias.OverrideCurrent.values())[2:8]))
+            disp = '{:0.03f}',
+            dependencies = list(self.SQ1Bias.OverrideCurrent.values())))
 
         self.add(warm_tdm.GroupLinkVariable(
             name = 'Sq1FbForceCurrent',
+            disp = '{:0.03f}',
             dependencies = list(self.SQ1Fb.OverrideCurrent.values())))
 
 
-        self.add(surf.devices.analog_devices.Ad9681Config(
-            enabled = True,
-            offset = 0xC0200000))
 
         #########################################
         # Compute SA Out based on amplifier config
@@ -171,6 +187,26 @@ class ColumnRev1AwaXeBoard(pr.Device):
             linkedGet = _saOutNormGet))
 
 
+
+#         self.add(pr.RemoteVariable(
+#             name = f'TestRam',
+#             offset = 0xC0800000,
+#             base = pr.UInt,
+#             mode = 'RW',
+#             bitSize = 8*2**14,
+#             numValues = 1024*4,
+#             valueBits = 32,
+#             valueStride = 32))
+
+#         @self.command()
+#         def SetTestRam(arg):
+#             print(arg)
+#             offset, size = arg
+# #            ram = np.linspace(0, 2**32-1, 2**13-25, endpoint=False, dtype=np.uint32)
+#             ram = np.linspace(0, 2**32-1, size, endpoint=False, dtype=np.uint32)
+#             self.TestRam.set(value=ram, index=offset, write=True)
+
+
         @self.command()
         def AllFastDacs(arg):
             # Broadcast a raw DAC code to every SAFb/SQ1Fb/SQ1Bias override
@@ -204,11 +240,43 @@ class ColumnRev1AwaXeBoard(pr.Device):
             self.Ad9681Config.InternalPdwnMode.setDisp('Digital Reset')
             self.Ad9681Config.InternalPdwnMode.setDisp('Chip Run')
 
+            # AdcDdrCore powers up with the PHY held in reset (CaptureReset=1).
+            # Release it so the deserializers/lock FSM run before relocking.
+            self.DataPath.Ad9681Readout.CaptureReset.set(False)
             self.DataPath.Ad9681Readout.Relock()
-            self.DataPath.Ad9681Readout.LostLockCountReset()
+            self.DataPath.Ad9681Readout.ClearCounters()
+
+            # Full FCO/data-lane IDELAY calibration. On success the process
+            # retains and applies the selected taps; on failure it restores the
+            # firmware seed delays. Run it synchronously (rather than via the
+            # Process.Start() background thread) so init blocks on the result.
+            # Warn but continue so bring-up finishes even if alignment is marginal.
+            align = self.Ad9681Alignment
+            align.Operation.setDisp('Full calibration')
+            # Qualify centered taps with the deep hardware pattern tester (and
+            # PN23) rather than snapshot-only checks.
+            align.UsePatternTester.set(True)
+            # _runCalibration is invoked directly (rather than via Start()) so
+            # init blocks on the result. The Process.Start() path is what would
+            # normally set _runEn=True, so set it here too; otherwise the first
+            # cooperative _checkRun() aborts the scan with Outcome=STOPPED before
+            # any tap is tested.
+            try:
+                align._runEn = True
+                align._runCalibration(dev=align)
+            except Exception as e:
+                self._log.warning(
+                    f'Ad9681 alignment did not pass: '
+                    f'Outcome={align.Outcome.getDisp()}, '
+                    f'Message={align.Message.get()} ({e})')
+            finally:
+                align._runEn = False
 
             self.SaBiasDac.ZeroVoltages()
-            self.TesBiasDac.ZeroVoltages()
+            for i in range(8):
+                self.TesBias.BiasCurrent[i].set(0.0)
+
+
 
     def initialize(self):
         self.InitDacAdc()

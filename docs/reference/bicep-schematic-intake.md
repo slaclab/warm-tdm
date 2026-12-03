@@ -450,7 +450,7 @@ Ordering Guide](https://www.analog.com/media/en/technical-documentation/data-she
 VOUT8..15 = N0..7; U1B VOUT0..7 = SA bias0..7, VOUT8..15 = SA offset0..7.
 COL p10's eight instances retain channel indices. The two physical chip
 windows are 0xC0800000 and 0xC0800400; Bicep creates no third chip at 0xC0800800.
-`ColumnBicepBoard`, `BicepSaBiasOffset` and `BicepSlowSq1Bias` implement this map.
+`BicepColumnBoard`, `BicepSaBiasOffset` and `BicepSlowSq1Bias` implement this map.
 The previously completed RTL startup disables both internal references and
 writes zero codes using the user-selected AD5679R-2/external-reference population.
 Software initialization no longer invokes Rev1 DAC-zeroing commands on Bicep.

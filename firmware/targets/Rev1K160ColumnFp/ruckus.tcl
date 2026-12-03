@@ -13,7 +13,7 @@ loadRuckusTcl $::env(TOP_DIR)/submodules/surf
 loadRuckusTcl $::env(TOP_DIR)/common/warm_tdm
 
 loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/WarmTdmCore.xdc
-loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/ColumnRev1Board.xdc
+loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/Rev1ColumnBoard.xdc
 
 set_property top {ColumnBoard} [get_filesets {sources_1}]
 

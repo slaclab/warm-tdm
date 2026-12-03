@@ -4,8 +4,8 @@ Supplementary reference for AI agents working on warm-tdm software. For the proj
 
 ## Supported boards and maintained entry points
 
-The `channelization` integration supports `ColumnBoard`,
-`ColumnAwaXeFpgaBoard` and `RowBoard` device families. Removed legacy
+The supported Python board devices are `Rev1ColumnBoard`,
+`Rev1ColumnAwaXeBoard`, `Rev1RowBoard` and `BicepColumnBoard`. Removed legacy
 ColumnModule/RowModule board constructors are not alternative supported
 configurations. Validate release packaging and CLI choices against the selected
 candidate; existing bitfiles still require a matching register tree.
@@ -39,7 +39,7 @@ AD5679R work on [#103](https://github.com/slaclab/warm-tdm/issues/103).
 `warm_tdm.WarmTdmCommon(boardType='Bicep')` provides `Pac1954_U26`, `Pac1954_U28`,
 `Tmp451` and BICEP XADC/BoardTemp mappings. `WarmTdmCore(boardType='Bicep')` forwards
 the same profile to common configuration and timing. Defaults retain the legacy
-tree. `ColumnBicepBoard` now assembles the column profile described below.
+tree. `BicepColumnBoard` now assembles the column profile described below.
 The Bicep row board constructor and automatic carrier compatibility checks
 remain separate work.
 
@@ -84,7 +84,7 @@ out-of-range divider voltages return NaN. Confirm population before calibration.
 
 ## Bicep column front end
 
-Use `warm_tdm.ColumnBicepBoard` with `warm_tdm.BicepColumnFeb`. The server/GUI
+Use `warm_tdm.BicepColumnBoard` with `warm_tdm.BicepColumnFeb`. The server/GUI
 selection is `--columnBoardType Bicep --columnFrontEnd BicepColFeb`; both options
 are required together at the CLI boundary. For the current integer-PID development
 targets use `--rowAddrBits 7 --maxRows 128`. A standalone column setup can use
@@ -213,13 +213,13 @@ GroupRoot (pyrogue.Root)
     ├── HardwareGroup (pr.Device)
     │   ├── SrpRssi (UdpRssiPack, port 8192)
     │   ├── DataRssi (UdpRssiPack, port 8193)
-    │   ├── ColumnBoard[0..N] (warm_tdm.ColumnRev1Board or variant)
+    │   ├── ColumnBoard[0..N] (warm_tdm.Rev1ColumnBoard or variant)
     │   │   ├── WarmTdmCore registers
     │   │   ├── DataPath
     │   │   ├── AdcDsp[0..7]
     │   │   ├── FastDacDriver
     │   │   └── Amplifiers, TesBias, etc.
-    │   └── RowBoard[0..N] (warm_tdm.RowRev1Board or variant)
+    │   └── RowBoard[0..N] (warm_tdm.Rev1RowBoard or variant)
     │       ├── WarmTdmCore registers
     │       ├── TimingTx (coordinator only)
     │       └── RowDacDriver
@@ -482,16 +482,24 @@ Core dependencies from `conda.yml`:
 - `simple-pid` — PID algorithm reference
 - `pyzmq` — ZMQ server/client communication
 
-### Carrier names and compatibility
+### Carrier names
 
-The original FPGA carrier is **Rev1**. Use `ColumnRev1Board`, `RowRev1Board`,
-or `ColumnRev1AwaXeBoard` for its Python devices. The old `ColumnFpgaBoard`,
-`RowFpgaBoard`, and `ColumnAwaXeFpgaBoard` classes remain compatibility subclasses,
-including their default device names. The server accepts `--columnBoardType Rev1`
-and `--rowBoardType Rev1` (now the defaults), plus `Rev1AwaXe` for the AwaXe
-column variant; `FPGA` and `AwaXe` remain accepted aliases. Front-end class names
-are unchanged. HardwareGroup still names children `ColumnBoard[n]` and
-`RowBoard[n]`, so saved configuration paths below them remain stable.
+Board device names use family, daughter-board role, optional front-end variant,
+then `Board`: for example, `BicepColumnBoard` and `Rev1ColumnAwaXeBoard`.
+The `Board` suffix identifies the complete register tree, while `Feb` identifies
+the analog front-end model, such as `BicepColumnFeb`. FPGA size, PID mode and
+Ethernet options belong in build target names, not Python class names.
+
+The original FPGA carrier is **Rev1**. Use `Rev1ColumnBoard`, `Rev1RowBoard`,
+or `Rev1ColumnAwaXeBoard` for its Python devices. These replace the removed
+`ColumnFpgaBoard`, `RowFpgaBoard`, and `ColumnAwaXeFpgaBoard` classes respectively.
+Update external imports and any configuration paths that used the old classes'
+default device names.
+The server accepts `--columnBoardType Rev1` and `--rowBoardType Rev1` (the defaults),
+plus `Rev1AwaXe` for the AwaXe column variant. The former `FPGA` and `AwaXe`
+board-type aliases are removed. Front-end class names are unchanged.
+HardwareGroup still names children `ColumnBoard[n]` and `RowBoard[n]`, so saved
+configuration paths below them remain stable.
 
 Shared devices (`WarmTdmCore`, `WarmTdmCommon`, `WarmTdmConfig`, `Timing`,
 `TimingTx`, and `BoardTemp`) now take `boardType='Rev1'` (default) or
@@ -501,7 +509,7 @@ pass their fixed profile to the shared devices. The shared constructors do not
 repeat that validation; direct callers must supply a supported profile.
 `CarrierType` labels are `Rev1`/`Bicep` with unchanged codes 0/1. The Rev1
 Python tree still omits the newer identity/status registers for old firmware.
-`ColumnBicepBoard` and `BicepColumnFeb` provide the column mapping and nominal
+`BicepColumnBoard` and `BicepColumnFeb` provide the column mapping and nominal
 conversions. The Bicep row board tree remains unfinished; selecting only a
 common/core profile does not provide a complete application board.
 

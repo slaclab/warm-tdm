@@ -14,7 +14,7 @@ import numpy as np
 
 import warm_tdm
 
-class ColumnBicepBoard(pr.Device):
+class BicepColumnBoard(pr.Device):
     def __init__(self,
                  frontEndClass=None,
                  rows=256,

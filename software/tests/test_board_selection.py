@@ -16,9 +16,8 @@ import pytest
 
 @pytest.fixture
 def parser_module(monkeypatch):
-    names = ('ColumnRev1Board', 'ColumnRev1AwaXeBoard', 'RowRev1Board',
-             'ColumnBicepBoard', 'BicepColumnFeb',
-             'ColumnFpgaBoard', 'ColumnAwaXeFpgaBoard', 'RowFpgaBoard',
+    names = ('Rev1ColumnBoard', 'Rev1ColumnAwaXeBoard', 'Rev1RowBoard',
+             'BicepColumnBoard', 'BicepColumnFeb',
              'FpgaBoardColumnFeb', 'FpgaBoardColumnAwaXeFeb',
              'FpgaBoardColumnFebLnTes', 'FpgaBoardRowFeb')
     monkeypatch.setitem(sys.modules, 'warm_tdm', SimpleNamespace(**{n: object() for n in names}))
@@ -30,17 +29,20 @@ def parser_module(monkeypatch):
     return module
 
 
-def test_cli_defaults_and_compatibility_names(parser_module):
+def test_cli_board_names_and_defaults(parser_module):
     parser = parser_module.WarmTdmArgparse()
     args = parser.parse_args([])
     assert args.columnBoardType == args.rowBoardType == 'Rev1'
-    for column, row in [('Rev1', 'Rev1'), ('Rev1AwaXe', 'Rev1'),
-                        ('FPGA', 'FPGA'), ('AwaXe', 'FPGA')]:
+    for column, row in [('Rev1', 'Rev1'), ('Rev1AwaXe', 'Rev1')]:
         args = parser.parse_args(['--columnBoardType', column, '--rowBoardType', row])
         assert args.columnBoardType in parser_module.colBoardDict
         assert args.rowBoardType in parser_module.rowBoardDict
-    with pytest.raises(SystemExit):
-        parser.parse_args(['--columnBoardType', 'Rev2'])
+    for option, value in [('--columnBoardType', 'Rev2'),
+                          ('--columnBoardType', 'FPGA'),
+                          ('--columnBoardType', 'AwaXe'),
+                          ('--rowBoardType', 'FPGA')]:
+        with pytest.raises(SystemExit):
+            parser.parse_args([option, value])
 
 
 def test_bicep_column_selection(parser_module):
