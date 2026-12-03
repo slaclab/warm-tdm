@@ -58,7 +58,7 @@ class WarmTdmArgparse(argparse.ArgumentParser):
             action = argparse.BooleanOptionalAction,
             default = True,
             help = 'Read all registers on startup (use --no-initRead to skip; '
-                   'automatically skipped for simulation and Bicep power-up)')
+                   'automatically skipped for simulation and Bicep column power-up)')
 
         self.add_argument(
             "--rowBoards",
@@ -86,6 +86,7 @@ class WarmTdmArgparse(argparse.ArgumentParser):
                    "ROW_ADDR_BITS_G (3..8). The firmware row RAMs are "
                    "2**rowAddrBits deep. Default 8 (depth 256), the RTL default; "
                    "use 5 (depth 32) for the Rev1K160ColumnInt1G target. "
+                   "Current Bicep targets use 7 (depth 128). "
                    "This must match the loaded bitfile.")
 
         self.add_argument(
@@ -106,31 +107,34 @@ class WarmTdmArgparse(argparse.ArgumentParser):
             "--columnBoardType",
             choices= ['Rev1', 'Rev1AwaXe', 'Bicep'],
             default= 'Rev1',
-            help = "Column board hardware type")
+            help = "Column hardware profile: carrier family and optional AwaXe variant. "
+                   "Select the matching front-end model with --columnFrontEnd.")
 
         self.add_argument(
             "--rowBoardType",
-            choices= ['Rev1'],
+            choices= ['Rev1', 'Bicep'],
             default= 'Rev1',
-            help = "Row board hardware type")
+            help = "Row carrier family. Select the matching front-end model "
+                   "with --rowFrontEnd.")
 
         self.add_argument(
             "--columnFrontEnd",
-            choices= ['FpgaColFeb', 'FpgaColAwaXeFeb', 'FpgaColFebLnTes', 'BicepColFeb'],
-            default= 'FpgaColFeb',
-            help = "Column front-end board type")
+            choices= ['Rev1ColumnFeb', 'Rev1ColumnAwaXeFeb', 'Rev1ColumnLnTesFeb', 'BicepColumnFeb'],
+            default= 'Rev1ColumnFeb',
+            help = "Column analog front-end model (same name as its Python class)")
 
         self.add_argument(
             "--floatPid",
             action = 'store_true',
             default = False,
-            help = 'Use floating-point PID (AdcDspFp) instead of fixed-point')
+            help = 'Select floating-point PID for an Fp column target; omit for Int. '
+                   'Must match the loaded bitfile.')
 
         self.add_argument(
             "--rowFrontEnd",
-            choices= ['FpgaRowFeb'],
-            default= 'FpgaRowFeb',
-            help = "Row front-end board type")
+            choices= ['Rev1RowFeb', 'BicepRowFeb'],
+            default= 'Rev1RowFeb',
+            help = "Row analog front-end model (same name as its Python class)")
 
 
 colBoardDict = {
@@ -140,21 +144,25 @@ colBoardDict = {
 
 
 colFeDict = {
-    'BicepColFeb': warm_tdm.BicepColumnFeb,
-    'FpgaColFeb': warm_tdm.FpgaBoardColumnFeb,
-    'FpgaColAwaXeFeb': warm_tdm.FpgaBoardColumnAwaXeFeb,
-    'FpgaColFebLnTes': warm_tdm.FpgaBoardColumnFebLnTes}
+    'BicepColumnFeb': warm_tdm.BicepColumnFeb,
+    'Rev1ColumnFeb': warm_tdm.Rev1ColumnFeb,
+    'Rev1ColumnAwaXeFeb': warm_tdm.Rev1ColumnAwaXeFeb,
+    'Rev1ColumnLnTesFeb': warm_tdm.Rev1ColumnLnTesFeb}
 
 rowBoardDict = {
+    'Bicep': warm_tdm.BicepRowBoard,
     'Rev1': warm_tdm.Rev1RowBoard}
 
 rowFeDict = {
-    'FpgaRowFeb': warm_tdm.FpgaBoardRowFeb}
+    'BicepRowFeb': warm_tdm.BicepRowFeb,
+    'Rev1RowFeb': warm_tdm.Rev1RowFeb}
 
 
 def arg_dict(args):
-    if (args.columnBoardType == 'Bicep') != (args.columnFrontEnd == 'BicepColFeb'):
-        raise ValueError('Bicep column boards require --columnFrontEnd BicepColFeb')
+    if (args.columnBoardType == 'Bicep') != (args.columnFrontEnd == 'BicepColumnFeb'):
+        raise ValueError('Bicep column boards require --columnFrontEnd BicepColumnFeb')
+    if (args.rowBoardType == 'Bicep') != (args.rowFrontEnd == 'BicepRowFeb'):
+        raise ValueError('Bicep row boards require --rowFrontEnd BicepRowFeb')
     ret = {}
     ret['pollEn'] = args.pollEn
     ret['simulation'] = args.sim

@@ -11,7 +11,7 @@ class FrontEndDevice(pr.Device):
             value = self.__class__.__name__))
 
 
-class FpgaBoardColumnFebChannel(FrontEndDevice):
+class Rev1ColumnFebChannel(FrontEndDevice):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
@@ -53,7 +53,7 @@ class FpgaBoardColumnFebChannel(FrontEndDevice):
             defaults = {
                 'Invert': True}))
 
-class FpgaBoardColumnAwaXeFebChannel(FrontEndDevice):
+class Rev1ColumnAwaXeFebChannel(FrontEndDevice):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
@@ -95,37 +95,37 @@ class FpgaBoardColumnAwaXeFebChannel(FrontEndDevice):
             defaults = {
                 'Invert': True}))
 
-class FpgaBoardColumnFeb(FrontEndDevice):
+class Rev1ColumnFeb(FrontEndDevice):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
         for i in range(8):
-            self.add(warm_tdm.FpgaBoardColumnFebChannel(
+            self.add(warm_tdm.Rev1ColumnFebChannel(
                 name = f'Channel[{i}]'))
 
-class FpgaBoardColumnFebLnTes(FrontEndDevice):
+class Rev1ColumnLnTesFeb(FrontEndDevice):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
         for i in range(8):
-            self.add(warm_tdm.FpgaBoardColumnFebChannel(
+            self.add(warm_tdm.Rev1ColumnFebChannel(
                 name = f'Channel[{i}]'))
 
 
-class FpgaBoardColumnAwaXeFeb(FrontEndDevice):
+class Rev1ColumnAwaXeFeb(FrontEndDevice):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
         for i in range(2):
-            self.add(warm_tdm.FpgaBoardColumnAwaXeFebChannel(
+            self.add(warm_tdm.Rev1ColumnAwaXeFebChannel(
                 name = f'Channel[{i}]'))
 
         for i in range(2,8):
-            self.add(warm_tdm.FpgaBoardColumnFebChannel(
+            self.add(warm_tdm.Rev1ColumnFebChannel(
                 name = f'Channel[{i}]'))
 
 
-class FpgaBoardRowFeb(FrontEndDevice):
+class Rev1RowFeb(FrontEndDevice):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 

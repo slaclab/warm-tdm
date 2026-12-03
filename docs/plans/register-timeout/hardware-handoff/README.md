@@ -128,7 +128,7 @@ python -u "$RSSI_REPO/software/scripts/warmTdmServer.py" \
   --transport-diagnostics --column-mode stock \
   --ip 192.168.3.11 --rowBoards 1 --maxRows 80 --columnBoards 1 \
   --columnBoardType Rev1 --rowBoardType Rev1 \
-  --columnFrontEnd FpgaColFebLnTes --rowFrontEnd FpgaRowFeb \
+  --columnFrontEnd Rev1ColumnLnTesFeb --rowFrontEnd Rev1RowFeb \
   --no-initRead \
   > "$RSSI_SESSION/server.log" 2>&1
 ```

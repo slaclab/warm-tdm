@@ -120,7 +120,7 @@ precise flux-jump calibration needs the raw sweep or a better period fit.
 
 ## Amplifier scale and range implications
 
-Standard `FpgaBoardColumnFebChannel.SQ1FbAmp` uses InputR=100 ohms,
+Standard `Rev1ColumnFebChannel.SQ1FbAmp` uses InputR=100 ohms,
 FbR=402 ohms and ShuntR=7680 ohms per side. The base fast-DAC model supplies
 FSADJ=2000 ohms, LoadR=24.9 ohms, and FilterR=149.7 ohms per side.
 `FastDacAmplifierDiff` gives gain 5.02 and includes both series shunts/filters.

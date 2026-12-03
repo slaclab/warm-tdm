@@ -75,7 +75,7 @@ class Rev1ColumnBoard(pr.Device):
             saOffsetDac = self.SaOffsetDac,
             frontEnd = self.AnalogFrontEnd))
 
-        if frontEndClass == warm_tdm.FpgaBoardColumnFeb:
+        if frontEndClass == warm_tdm.Rev1ColumnFeb:
             self.add(warm_tdm.Ad5679R(
                 name = 'TesBiasDac',
                 hidden = False,
@@ -89,7 +89,7 @@ class Rev1ColumnBoard(pr.Device):
                 dac = self.TesBiasDac,
                 frontEnd = self.AnalogFrontEnd))
 
-        if frontEndClass == warm_tdm.FpgaBoardColumnFebLnTes:
+        if frontEndClass == warm_tdm.Rev1ColumnLnTesFeb:
             self.add(warm_tdm.TesBiasAd5542(
                 name = 'TesBias',
                 offset = 0xC0900000,

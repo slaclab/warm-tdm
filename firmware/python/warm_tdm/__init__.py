@@ -10,6 +10,7 @@
 from ._Amplifiers import *
 from ._FrontEnds import *
 from ._BicepColumnFeb import *
+from ._BicepRowFeb import *
 from ._BicepSaBiasOffset import *
 from ._BicepSlowSq1Bias import *
 from ._BicepTesBias import *
@@ -39,6 +40,7 @@ from ._Rev1ColumnBoard import *
 from ._BicepColumnBoard import *
 from ._Rev1ColumnAwaXeBoard import *
 from ._Rev1RowBoard import *
+from ._BicepRowBoard import *
 from ._WarmTdmCommon import *
 from ._WarmTdmCore import *
 from ._SaBiasOffset import *

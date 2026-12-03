@@ -5,7 +5,7 @@ Supplementary reference for AI agents working on warm-tdm software. For the proj
 ## Supported boards and maintained entry points
 
 The supported Python board devices are `Rev1ColumnBoard`,
-`Rev1ColumnAwaXeBoard`, `Rev1RowBoard` and `BicepColumnBoard`. Removed legacy
+`Rev1ColumnAwaXeBoard`, `Rev1RowBoard`, `BicepColumnBoard` and `BicepRowBoard`. Removed legacy
 ColumnModule/RowModule board constructors are not alternative supported
 configurations. Validate release packaging and CLI choices against the selected
 candidate; existing bitfiles still require a matching register tree.
@@ -39,9 +39,8 @@ AD5679R work on [#103](https://github.com/slaclab/warm-tdm/issues/103).
 `warm_tdm.WarmTdmCommon(boardType='Bicep')` provides `Pac1954_U26`, `Pac1954_U28`,
 `Tmp451` and BICEP XADC/BoardTemp mappings. `WarmTdmCore(boardType='Bicep')` forwards
 the same profile to common configuration and timing. Defaults retain the legacy
-tree. `BicepColumnBoard` now assembles the column profile described below.
-The Bicep row board constructor and automatic carrier compatibility checks
-remain separate work.
+tree. `BicepColumnBoard` and `BicepRowBoard` assemble the application profiles
+described below. Automatic carrier compatibility checks remain separate work.
 
 With the common device attached to a running Rogue root:
 
@@ -85,10 +84,10 @@ out-of-range divider voltages return NaN. Confirm population before calibration.
 ## Bicep column front end
 
 Use `warm_tdm.BicepColumnBoard` with `warm_tdm.BicepColumnFeb`. The server/GUI
-selection is `--columnBoardType Bicep --columnFrontEnd BicepColFeb`; both options
+selection is `--columnBoardType Bicep --columnFrontEnd BicepColumnFeb`; both options
 are required together at the CLI boundary. For the current integer-PID development
 targets use `--rowAddrBits 7 --maxRows 128`. A standalone column setup can use
-`--rowBoards 0`. Bicep is not yet a supported row-board CLI selection.
+`--rowBoards 0`, or select the Bicep row profile described below.
 
 The Bicep selection starts without bulk `initRead`: serial-DAC accesses are
 rejected by RTL until rail-qualified initialization completes. For direct Rogue
@@ -138,6 +137,31 @@ the documented population and configurable cable load; bleed loading, device
 headroom and component tolerances require physical calibration. Source pages
 and outstanding population concerns are in the
 [schematic follow-ups](../docs/reference/bicep-schematic-intake.md#bcp-08-column-slow-dac-allocation-and-startup).
+
+## Bicep row front end
+
+Use `warm_tdm.BicepRowBoard` with `warm_tdm.BicepRowFeb`, or select
+`--rowBoardType Bicep --rowFrontEnd BicepRowFeb`. These options are paired at the
+CLI boundary, independently of the column profile. For the current Bicep targets,
+set `--rowAddrBits 7 --maxRows 128`. The board constructor forwards PAC shunts and
+thermistor calibration parameters to its Bicep common/core profile. It defaults
+to a follower without Ethernet; HardwareGroup supplies the appropriate role.
+
+The tree exposes the existing PRBS blocks and `RowDacDriver`, with 32 physical
+RS outputs and a separately sized logical RowMap. `Amp[0..31]`, FasOn/FasOff and
+ManualSet all use physical RS numbering; only RTL applies the carrier-DAC
+permutation. `ZeroFastDacs` explicitly selects manual mode and writes midscale
+to every FasOff entry outside a run. Constructing or initializing the tree does
+not request analog power or enable outputs; use the common DAC startup contract.
+
+The nominal DC model uses the carrier's 1.25 V reference, 2 kohm FSADJ and
+24.9 ohm termination, giving 20 mA full-scale DAC current. ROW p9 and the repeated
+channel sheets show gain `1 + 402/100 = 5.02`, three 49.9 ohm filter resistors and
+1 kohm series resistance per leg, plus 49.9 kohm from each output to ground.
+The conversion includes that bleed current. `CableR` represents the external
+differential loop resistance (default 120 ohm); configure it for the installation.
+Capacitor transients, amplifier limits and component tolerances are not modeled.
+These are nominal conversion defaults, not measured calibration.
 
 ## Package Structure
 
@@ -490,6 +514,39 @@ The `Board` suffix identifies the complete register tree, while `Feb` identifies
 the analog front-end model, such as `BicepColumnFeb`. FPGA size, PID mode and
 Ethernet options belong in build target names, not Python class names.
 
+CLI board values name the hardware profile; the option already identifies
+Column or Row. CLI front-end values match the Python class names exactly:
+
+| Board option/value | Front-end option/value | Python board class |
+|---|---|---|
+| `--columnBoardType Rev1` | `--columnFrontEnd Rev1ColumnFeb` | `Rev1ColumnBoard` |
+| `--columnBoardType Rev1` | `--columnFrontEnd Rev1ColumnLnTesFeb` | `Rev1ColumnBoard` |
+| `--columnBoardType Rev1AwaXe` | `--columnFrontEnd Rev1ColumnAwaXeFeb` | `Rev1ColumnAwaXeBoard` |
+| `--columnBoardType Bicep` | `--columnFrontEnd BicepColumnFeb` | `BicepColumnBoard` |
+| `--rowBoardType Rev1` | `--rowFrontEnd Rev1RowFeb` | `Rev1RowBoard` |
+| `--rowBoardType Bicep` | `--rowFrontEnd BicepRowFeb` | `BicepRowBoard` |
+
+Rev1 with the standard Rev1 front ends remains the default. Front-end names use
+family, full role (`Column`/`Row`), optional variant (`AwaXe`/`LnTes`), then `Feb`.
+The old `Fpga...` front-end classes/CLI values and abbreviated `BicepColFeb`
+value are removed. Update scripts to the names above.
+
+For example, software matching a `BicepK325ColumnInt1G` coordinator and
+`BicepK325Row` follower uses:
+
+```bash
+python software/scripts/warmTdmServer.py --ip <board-ip> \\
+  --columnBoardType Bicep --columnFrontEnd BicepColumnFeb \\
+  --rowBoardType Bicep --rowFrontEnd BicepRowFeb \\
+  --rowAddrBits 7 --maxRows 128
+```
+
+The CLI selects existing firmware interfaces; it does not choose or build an
+FPGA image. `--floatPid` corresponds to an `Fp` target; omit it for `Int`.
+FPGA part and Ethernet speed remain properties of the loaded image, and
+`--ip` addresses the coordinator. `--rowAddrBits` must match the image's RAM
+depth; `--maxRows` selects how many logical slots the software uses.
+
 The original FPGA carrier is **Rev1**. Use `Rev1ColumnBoard`, `Rev1RowBoard`,
 or `Rev1ColumnAwaXeBoard` for its Python devices. These replace the removed
 `ColumnFpgaBoard`, `RowFpgaBoard`, and `ColumnAwaXeFpgaBoard` classes respectively.
@@ -497,7 +554,7 @@ Update external imports and any configuration paths that used the old classes'
 default device names.
 The server accepts `--columnBoardType Rev1` and `--rowBoardType Rev1` (the defaults),
 plus `Rev1AwaXe` for the AwaXe column variant. The former `FPGA` and `AwaXe`
-board-type aliases are removed. Front-end class names are unchanged.
+board-type aliases are removed.
 HardwareGroup still names children `ColumnBoard[n]` and `RowBoard[n]`, so saved
 configuration paths below them remain stable.
 
@@ -510,8 +567,8 @@ repeat that validation; direct callers must supply a supported profile.
 `CarrierType` labels are `Rev1`/`Bicep` with unchanged codes 0/1. The Rev1
 Python tree still omits the newer identity/status registers for old firmware.
 `BicepColumnBoard` and `BicepColumnFeb` provide the column mapping and nominal
-conversions. The Bicep row board tree remains unfinished; selecting only a
-common/core profile does not provide a complete application board.
+conversions. `BicepRowBoard` and `BicepRowFeb` provide the row application tree
+and nominal row current conversions.
 
 Rev2 will be a separate board identity even if it shares monitoring or power
 hardware with Bicep. It is not an available board selection yet.

@@ -68,8 +68,8 @@ class ClientSmoke(unittest.TestCase):
                 fixture='MemEmulate production GroupRoot; CLIENT PLUMBING ONLY, not VCS',
                 toolchain='local Rogue; no HDL simulation')))
             with api.GroupRoot(colBoardClass=warm_tdm.Rev1ColumnBoard,
-                    colFeClass=warm_tdm.FpgaBoardColumnFeb, rowBoardClass=warm_tdm.Rev1RowBoard,
-                    rowFeClass=warm_tdm.FpgaBoardRowFeb, numRowSelects=8, numChipSelects=0,
+                    colFeClass=warm_tdm.Rev1ColumnFeb, rowBoardClass=warm_tdm.Rev1RowBoard,
+                    rowFeClass=warm_tdm.Rev1RowFeb, numRowSelects=8, numChipSelects=0,
                     groupConfig=cfg, emulate=True, pollEn=False, initRead=False) as root:
                 args = SimpleNamespace(host='127.0.0.1', port=root.zmqServer.port(),
                     output=directory, manifest=manifest, timing_timeout=2., broadcasts_only=True, fir=False)

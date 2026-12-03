@@ -144,7 +144,8 @@ following the existing column targets. Both wrappers expose only the active
 PGP lane; the row wrapper omits SFP serial ports.
 The column wrapper selects two slow-DAC chip selects through `FE_DAC_CHIPS_G`;
 legacy column tops default to three. Automatic initialization selects external
-references and zeros both devices; functional channel allocation is still pending.
+references and zeros both devices. The Python column profile maps SYNC0 to slow
+SQ1 bias P/N and SYNC1 to SA bias/offset.
 
 Each target loads one complete board pinout plus `BicepCore.xdc`. Column targets
 also load `BicepAdc.xdc`; the coordinator additionally loads `BicepCore_1g.xdc`
@@ -171,9 +172,10 @@ pins AA4/AB4 carry reversed schematic N/P nets; both BICEP tops select 180-degre
 receiver PLL outputs. The row target selects the schematic-derived Bicep
 [output permutation](../../docs/design/row-mapping.md#board-wiring-physical-rs-to-carrier-dac),
 with local coverage of all 32 outputs. The column now has a Bicep Python profile
-with slow-DAC/TES mapping and nominal analog conversions. The Bicep row Python
-board tree and fresh Vivado/bench qualification
-remain in the [implementation plan](../../docs/plans/bicep-support/README.md).
+with slow-DAC/TES mapping and nominal analog conversions. `BicepRowBoard` and
+`BicepRowFeb` provide the row Python tree and nominal conversions. Fresh Vivado,
+top-level Bicep co-simulation and bench qualification remain in the
+[implementation plan](../../docs/plans/bicep-support/README.md).
 `AnaPwrStatus` retains its enable-output meaning and does not indicate DAC readiness.
 
 ## Retired targets

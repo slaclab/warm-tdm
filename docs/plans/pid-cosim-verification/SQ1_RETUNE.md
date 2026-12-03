@@ -18,7 +18,7 @@ checking the conversion and the applied operating state.
   the FAS shunts SQ1. The existing 163 uA seed is near the selected extremum.
   The old contrary note in `cosim-tuning-settings.md` was stale, including its
   resistance estimates from before the row-FAS critical-current increase.
-- With standard `FpgaBoardColumnFebChannel` defaults, the SQ1-bias DAC tops
+- With standard `Rev1ColumnFebChannel` defaults, the SQ1-bias DAC tops
   out near 76.87 uA in software units. The present FEB/harness model delivers
   about 75.95 uA Norton current at that code. Asking for 100 uA saturates the
   DAC; directly driving `DetectorModuleSim` with 100 uA bypasses that limit.

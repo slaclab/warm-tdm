@@ -418,6 +418,17 @@ model. FEB input loads R142/R143=24.9 are DNL; FPGA p49 supplies 24.9-ohm loads
 and 2k full-scale-setting resistors. Confirm actual population and cable/load
 values before treating conversions as calibrated.
 
+**2026-12-02 row software follow-up:** `BicepRowFeb` uses the carrier's 1.25 V
+reference (FPGA pp45-48), 2 kohm FSADJ and 24.9 ohm termination (p49). The repeated
+row amplifier sheets (pp9,11,...,71) show the same nominal resistor values.
+`BicepRowAmplifier` adds the 49.9 kohm output bleeders to the differential DC
+model. For per-leg series resistance `S = 1000 + 3*49.9`, external loop `L` and
+per-leg bleed resistance `B = 49900`, the external current is
+`Vdiff / (2*S + L*(1 + S/B))`. Positive DAC differential voltage drives positive
+RS_P-to-RS_N loop current. The DNL FEB input loads are excluded; the carrier
+termination supplies the DAC load. This resolves the nominal software conversion
+work, not fitted-population, transient or hardware calibration acceptance.
+
 ## BCP-08 Column slow DAC allocation and startup
 
 COL pp99-101 have **two AD5679RBCPZ-2 devices**:

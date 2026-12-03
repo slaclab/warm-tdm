@@ -13,8 +13,10 @@ Existing board tops retain the default Rev1 profile. The three development
 targets and their two physical wrappers/pinouts now exist; the
 [target catalog](../../../firmware/targets/README.md#bicep-development-targets)
 describes the initial role/part/depth choices and default output inhibits. They remain
-outside the release build list. Development images have been built, but the BICEP device tree and hardware
-acceptance remain incomplete. No owning issue has been created.
+outside the release build list. Development images have been built; row and
+column Python profiles are now implemented. Automatic carrier compatibility
+checks, current-source builds and hardware acceptance remain incomplete.
+No owning issue has been created.
 
 The shared controls are connected through the physical wrappers. `WarmTdmPowerSync` supports HIGH/OSC with HIGH initial/reset values and
 boundary-aligned transitions. Both profiles assert output reset asynchronously;
@@ -53,8 +55,8 @@ Clock groups do not establish CDC safety; review crossings structurally and fix
 missing synchronization in RTL with SURF blocks.
 The row permutation is now implemented and locally tested (phase 5 below).
 The column mapping and nominal conversion profile are also implemented locally
-(phase 6 below). Complete the Bicep row Python board tree and physical
-qualification before hardware loading. Physical timing inversion
+(phase 6 below). The row Python tree and nominal conversion model are also
+implemented. Complete physical qualification before hardware loading. Physical timing inversion
 still uses the accepted native pins and 180-degree PLL outputs.
 
 The constraints now use XDC asynchronous clock groups for independent clock
@@ -126,13 +128,14 @@ the suffix and instantiate no hardware Ethernet. The separate `Coord` marker
 and literal `Board` are omitted from target names. Column targets explicitly
 identify `Int`/`Fp`, including the older 160T and AwaXe configurations.
 `ColumnBoard` and `RowBoard` are the shared RTL applications; their instance
-hierarchy is unchanged. Explicit Rev1 Python classes coexist with compatibility
-classes for the previous names. HardwareGroup device paths remain unchanged.
+hierarchy is unchanged. Python devices, board wrappers and pinouts use family-first
+names with a `Board` suffix. Legacy Python compatibility classes and CLI board
+aliases have been removed. HardwareGroup device paths remain unchanged.
 Python board selection is checked by the CLI; the concrete board constructors
 pass fixed profiles. Shared device constructors trust that selection, so direct
 callers must supply a supported `boardType`. There is no repeated validation
 helper or additional device base class.
-See the [software migration notes](../../../software/SOFTWARE_GUIDE.md#carrier-names-and-compatibility).
+See the [software migration notes](../../../software/SOFTWARE_GUIDE.md#carrier-names).
 
 Naming validation: 54 local RTL/target-loader/register/helper tests and 17
 subtests passed, plus 11 actual-Rogue monitoring/profile/compatibility tests and
@@ -379,6 +382,14 @@ logical slots 96..127 (the highest slot at the selected 7-bit depth), disabled
 and foreign-board entries, output inhibition and reinitialization. The existing
 board support, DAC startup and Bicep target suites also pass (21 cases).
 
+`BicepRowBoard` and `BicepRowFeb` now expose the Bicep core/monitoring profile,
+existing row registers and all 32 physical RS conversion models. CLI selection
+pairs `--rowBoardType Bicep` with `--rowFrontEnd BicepRowFeb`. The nominal model
+uses the 1.25 V carrier reference and includes the row FEB's 49.9 kohm output
+bleeders. Rogue tests check construction without startup writes, all physical
+manual/Fas addresses, logical slot 127, explicit zeroing, conversion equations
+and unchanged Rev1 scaling. See the [software contract](../../../software/SOFTWARE_GUIDE.md#bicep-row-front-end).
+
 **Remaining acceptance:** fresh Vivado 2024.1 build/timing checks and physical
 connector measurements, including power cycling. Simulation initialization is
 not evidence of analog settling or board power behavior.
@@ -420,6 +431,16 @@ calibrated current accuracy; pre-configuration AD5679 reference contention remai
 a hardware acceptance concern despite the implemented reference-disable command.
 
 ### 7. Qualify images and perform staged bench acceptance
+
+**Top-level Bicep co-simulation is planned, not implemented.** Existing `GroupTb`
+instantiates `ColumnFpgaBoardSim`/`RowFpgaBoardSim` and their Rev1 models, which
+use the shared applications' default board profile. There is no Bicep carrier
+selection in that hierarchy. Focused Bicep GHDL/cocotb and timing vendor-model
+regressions do not substitute for a complete board model. The remaining work
+includes Bicep wrappers, rail-good/startup and monitoring-device models, physical
+timing-pair inversion, two-chip column slow-DAC/TES wiring, row connector mapping,
+and matching analog conversion models, connected to the existing Rogue/PGP
+co-simulation transport.
 
 Use focused GHDL/cocotb tests for digital behavior, vendor simulation for clocking
 and device primitives, and a BICEP-aware GroupTb configuration for coordinator,

@@ -178,7 +178,7 @@ def test_fast_dac_models_and_channel_order(column):
 
 def test_rev1_conversion_defaults_unchanged():
     root = pr.Root(pollEn=False, initRead=False, initWrite=False)
-    front = warm_tdm.FpgaBoardColumnFeb()
+    front = warm_tdm.Rev1ColumnFeb()
     root.add(front)
     root.start()
     try:

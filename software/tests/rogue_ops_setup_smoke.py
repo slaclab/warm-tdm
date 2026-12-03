@@ -25,9 +25,9 @@ class SetupSmokeTests(unittest.TestCase):
     def setUpClass(cls):
         cls.root = warm_tdm_api.GroupRoot(
             colBoardClass=warm_tdm.Rev1ColumnBoard,
-            colFeClass=warm_tdm.FpgaBoardColumnFeb,
+            colFeClass=warm_tdm.Rev1ColumnFeb,
             rowBoardClass=warm_tdm.Rev1RowBoard,
-            rowFeClass=warm_tdm.FpgaBoardRowFeb,
+            rowFeClass=warm_tdm.Rev1RowFeb,
             numRowSelects=8, numChipSelects=0,
             groupConfig=warm_tdm_api.GroupConfig(columnBoards=2, rowBoards=1, maxRows=8),
             emulate=True, pollEn=False, initRead=False)

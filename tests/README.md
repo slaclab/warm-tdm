@@ -99,11 +99,11 @@ in addition to the eight TES selects. These are functional tests, not routed
 timing or analog acceptance.
 
 With Rogue, NumPy, SciPy, SymPy and the regular Warm-TDM dependencies installed,
-test the Bicep column tree and conversions with:
+test the Bicep column/row trees and conversions with:
 
 ```bash
 PYTHONPATH=firmware/python:firmware/submodules/surf/python \
-  python -m pytest software/tests/test_bicep_column.py software/tests/test_board_selection.py -q
+  python -m pytest software/tests/test_bicep_column.py software/tests/test_bicep_row.py software/tests/test_board_selection.py -q
 ```
 
 The test uses real Rogue transactions against recording memory, including all
@@ -111,6 +111,10 @@ slow/TES channel addresses, load ordering, staged writes, failure propagation,
 integer/FP tree construction and independent conversion equations. Rev1 model
 defaults are checked separately. It does not simulate the analog circuit or
 establish ADC pattern/alignment, physical channel identity or gain/compliance.
+The row tests exercise all 32 physical RS register addresses, logical RowMap
+slot 127, explicit zeroing and the nominal differential/bleeder circuit model.
+These memory-peer tests do not execute RTL. `GroupTb` still models Rev1 boards;
+top-level Bicep co-simulation remains planned in the Bicep support workstream.
 
 `test_row_dac_mapping.py` separately checks all 32 physical RS outputs for both
 profiles using real SURF AXI crossbar/CDC and inferred RowMap/FasOn/FasOff RAMs.
