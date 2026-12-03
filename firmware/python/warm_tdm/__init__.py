@@ -9,6 +9,10 @@
 ##############################################################################
 from ._Amplifiers import *
 from ._FrontEnds import *
+from ._BicepColumnFeb import *
+from ._BicepSaBiasOffset import *
+from ._BicepSlowSq1Bias import *
+from ._BicepTesBias import *
 from ._TimingRx import *
 from ._TimingTx import *
 from ._Timing import *
@@ -32,6 +36,7 @@ from ._PidLockMonitor import *
 from ._PidDebugFilter import *
 from ._BoardTemp import *
 from ._ColumnRev1Board import *
+from ._ColumnBicepBoard import *
 from ._ColumnFpgaBoard import *
 from ._ColumnRev1AwaXeBoard import *
 from ._ColumnAwaXeFpgaBoard import *

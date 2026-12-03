@@ -57,7 +57,8 @@ class WarmTdmArgparse(argparse.ArgumentParser):
             "--initRead",
             action = argparse.BooleanOptionalAction,
             default = True,
-            help = 'Read all registers on startup (use --no-initRead to skip)')
+            help = 'Read all registers on startup (use --no-initRead to skip; '
+                   'automatically skipped for simulation and Bicep power-up)')
 
         self.add_argument(
             "--rowBoards",
@@ -103,7 +104,7 @@ class WarmTdmArgparse(argparse.ArgumentParser):
 
         self.add_argument(
             "--columnBoardType",
-            choices= ['Rev1', 'Rev1AwaXe', 'FPGA', 'AwaXe'],
+            choices= ['Rev1', 'Rev1AwaXe', 'Bicep', 'FPGA', 'AwaXe'],
             default= 'Rev1',
             help = "Column board hardware type")
 
@@ -115,7 +116,7 @@ class WarmTdmArgparse(argparse.ArgumentParser):
 
         self.add_argument(
             "--columnFrontEnd",
-            choices= ['FpgaColFeb', 'FpgaColAwaXeFeb', 'FpgaColFebLnTes'],
+            choices= ['FpgaColFeb', 'FpgaColAwaXeFeb', 'FpgaColFebLnTes', 'BicepColFeb'],
             default= 'FpgaColFeb',
             help = "Column front-end board type")
 
@@ -133,6 +134,7 @@ class WarmTdmArgparse(argparse.ArgumentParser):
 
 
 colBoardDict = {
+    'Bicep': warm_tdm.ColumnBicepBoard,
     'Rev1': warm_tdm.ColumnRev1Board,
     'Rev1AwaXe': warm_tdm.ColumnRev1AwaXeBoard,
     'FPGA': warm_tdm.ColumnFpgaBoard,
@@ -140,6 +142,7 @@ colBoardDict = {
 
 
 colFeDict = {
+    'BicepColFeb': warm_tdm.BicepColumnFeb,
     'FpgaColFeb': warm_tdm.FpgaBoardColumnFeb,
     'FpgaColAwaXeFeb': warm_tdm.FpgaBoardColumnAwaXeFeb,
     'FpgaColFebLnTes': warm_tdm.FpgaBoardColumnFebLnTes}
@@ -153,6 +156,8 @@ rowFeDict = {
 
 
 def arg_dict(args):
+    if (args.columnBoardType == 'Bicep') != (args.columnFrontEnd == 'BicepColFeb'):
+        raise ValueError('Bicep column boards require --columnFrontEnd BicepColFeb')
     ret = {}
     ret['pollEn'] = args.pollEn
     ret['simulation'] = args.sim
@@ -160,7 +165,9 @@ def arg_dict(args):
     ret['emulate'] = args.emulate
     ret['numRowSelects'] = args.numRowSelects
     ret['numChipSelects'] = args.numChipSelects
-    ret['initRead'] = args.initRead and not args.sim
+    # Bicep serial-DAC reads are rejected until rail-qualified initialization
+    # finishes. Start its tree without bulk reads; bring-up reads follow power-up.
+    ret['initRead'] = args.initRead and not args.sim and args.columnBoardType != 'Bicep'
     ret['colBoardClass'] = colBoardDict[args.columnBoardType]
     ret['colFeClass'] = colFeDict[args.columnFrontEnd]
     ret['rowBoardClass'] = rowBoardDict[args.rowBoardType]

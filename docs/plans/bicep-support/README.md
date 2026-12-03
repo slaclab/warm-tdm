@@ -52,8 +52,9 @@ Inspect detailed CDC/reset/RAM paths and Gray-transfer bounds with
 Clock groups do not establish CDC safety; review crossings structurally and fix
 missing synchronization in RTL with SURF blocks.
 The row permutation is now implemented and locally tested (phase 5 below).
-Complete column functional conversions and the
-full BICEP Python board tree before hardware loading. Physical timing inversion
+The column mapping and nominal conversion profile are also implemented locally
+(phase 6 below). Complete the Bicep row Python board tree and physical
+qualification before hardware loading. Physical timing inversion
 still uses the accepted native pins and 180-degree PLL outputs.
 
 The constraints now use XDC asynchronous clock groups for independent clock
@@ -384,23 +385,39 @@ not evidence of analog settling or board power behavior.
 
 ### 6. Integrate the BICEP column front end
 
-Reuse `DataPath`, AD9681 configuration/alignment and fast-DAC engines. Adapt the
-slow-DAC engine from three chip selects to the two physical BICEP devices, with
-explicit address/channel mapping and deliberate LDAC/reset behavior. Represent
-SA bias and offset on their shared device and slow SQ1 bias on the other. Fit
-selection determines fast/slow SQ1 routing; do not invent a software mux.
+**Implemented locally (2026-12-02):** the existing two-chip `FeSpi`/startup RTL
+is paired with `ColumnBicepBoard` and `BicepColumnFeb` Python profiles. SYNC0
+channels 0..7/8..15 map slow SQ1 P/N; SYNC1 channels 0..7/8..15 map SA bias/offset.
+The expanded DAC sheets, connector assignments and all eight column hierarchy
+instances preserve those indices. Fast feedback and ADC paths need no additional
+column permutation. Detector mapping and DSP/frame formats remain unchanged.
 
-Retain the eight-channel AD5542 interface and add the BICEP TES relay/output
-mapping. Pair these RTL changes with the necessary low-level board/front-end
-Python profile so bring-up does not issue legacy DAC writes or apply legacy TES
-sign/conversion assumptions. Resolve AD5679 part/reference/startup behavior
-before enabling analog outputs; software cannot correct pre-configuration
-reference contention. Calibrated analog models await current FEB population.
+The TES driver uses the eight positive AD5542 outputs, active-high high-current
+relays and a separate Bicep circuit model. It honors staged writes, waits for
+serial completion before LDAC, and propagates transaction failures. The nominal
+model keeps both output filters in circuit and bounds commands by DAC range and
+an adjustable ideal compliance ceiling. It describes the drawn direct onboard
+path, not the optional inversion/external routing variants.
 
-**Exit:** verify ADC lane/channel ordering with test patterns, all slow-DAC
-selects/channels, all eight TES selects, relay polarity and fast-DAC output banks.
-Run representative DSP-to-DAC/readout checks for the selected PID path. No DSP
-algorithm or frame-format changes are required by this port.
+The user selected schematic-note fast-DAC series resistances (SAFB 3.48k,
+SQ1FB 1k, SQ1Bias 4.99k per leg). Carrier DAC reference/termination and SA receive
+gain are set from the trace. Slow SQ1 voltage access is available, but the
+profile describes fast SQ1 bias population and does not invent a runtime mux.
+See [column software use and limits](../../../software/SOFTWARE_GUIDE.md#bicep-column-front-end).
+
+**Local validation:** real Rogue tests check both integer/FP column trees,
+all slow/TES channel addresses, current/voltage conversions, offset polarity,
+staging and failed-write behavior, and unchanged Rev1 conversion defaults.
+CLI tests check paired Bicep selections. The GHDL/cocotb DAC regression now
+decodes host writes to all 32 slow-DAC channels as well as startup and all eight
+TES selects. Existing target pin/load tests pass.
+
+**Remaining acceptance:** ADC patterns and alignment on hardware, measured
+polarity/gain/compliance and relay behavior, all fast-DAC banks, and representative
+DSP-to-DAC/readout operation. Fresh Vivado 2024.1/vendor and bench qualification
+remain open. Nominal circuit models do not establish fitted population or
+calibrated current accuracy; pre-configuration AD5679 reference contention remains
+a hardware acceptance concern despite the implemented reference-disable command.
 
 ### 7. Qualify images and perform staged bench acceptance
 

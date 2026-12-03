@@ -460,7 +460,7 @@ class AwaXeLna(SaAmplifier):
 
 
 class FastDacAmplifierSE(pr.Device):
-    def __init__(self, **kwargs):
+    def __init__(self, dacReference=1.2, **kwargs):
         super().__init__(**kwargs)
 
         self.add(pr.LocalVariable(
@@ -476,7 +476,7 @@ class FastDacAmplifierSE(pr.Device):
         self.add(pr.LinkVariable(
             name = 'IOUTFS',
             units = 'A',
-            linkedGet = lambda: 1.2 / self.FSADJ.value() * 32))
+            linkedGet = lambda: dacReference / self.FSADJ.value() * 32))
 
         self.add(pr.LocalVariable(
             name = 'Invert',

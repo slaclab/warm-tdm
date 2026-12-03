@@ -272,6 +272,18 @@ async def initialization_and_transaction_recovery(d):
         denied = await master.write(addr, b'\x00\x00\x00\x00')
         assert denied.resp == AxiResp.SLVERR
     assert fe == expected_fe
+    # The Bicep functional map uses every channel on both slow DACs. Check
+    # normal host writes as well as the startup sequence with a pin decoder.
+    host_fe = []
+    for chip in range(2):
+        for channel in range(16):
+            code = 0x1200 + 16*chip + channel
+            address = chip*1024 + (0x30+channel)*4
+            await write_word(address, code)
+            assert await read_word(address) == code
+            host_fe.append((chip, 24, ((0x30+channel) << 16) | code))
+    assert fe == expected_fe + host_fe
+
     # Revoke while a host transfer is shifting. It must finish its AXI response
     # before a subsequent initialization can acquire the serial engine.
     pending = cocotb.start_soon(master.write(0xC0, b'\x34\x12\x00\x00'))

@@ -94,7 +94,23 @@ initialization writes and check select/strobe separation. Parallel DAC RAM retur
 nonzero fixture values to verify that initialization ignores stale tables; AXI
 CDC transport is substituted in that fixture. Tests also cover faults, rearming,
 stopped timing clocks, stale acknowledgements and power loss during a host SPI
-transaction. These are functional tests, not routed timing or analog acceptance.
+transaction. Bicep host-write coverage decodes all 16 channels on both slow DACs,
+in addition to the eight TES selects. These are functional tests, not routed
+timing or analog acceptance.
+
+With Rogue, NumPy, SciPy, SymPy and the regular Warm-TDM dependencies installed,
+test the Bicep column tree and conversions with:
+
+```bash
+PYTHONPATH=firmware/python:firmware/submodules/surf/python \
+  python -m pytest software/tests/test_bicep_column.py software/tests/test_board_selection.py -q
+```
+
+The test uses real Rogue transactions against recording memory, including all
+slow/TES channel addresses, load ordering, staged writes, failure propagation,
+integer/FP tree construction and independent conversion equations. Rev1 model
+defaults are checked separately. It does not simulate the analog circuit or
+establish ADC pattern/alignment, physical channel identity or gain/compliance.
 
 `test_row_dac_mapping.py` separately checks all 32 physical RS outputs for both
 profiles using real SURF AXI crossbar/CDC and inferred RowMap/FasOn/FasOff RAMs.

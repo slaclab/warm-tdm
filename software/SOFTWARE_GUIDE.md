@@ -39,8 +39,9 @@ AD5679R work on [#103](https://github.com/slaclab/warm-tdm/issues/103).
 `warm_tdm.WarmTdmCommon(boardType='Bicep')` provides `Pac1954_U26`, `Pac1954_U28`,
 `Tmp451` and BICEP XADC/BoardTemp mappings. `WarmTdmCore(boardType='Bicep')` forwards
 the same profile to common configuration and timing. Defaults retain the legacy
-tree. This is low-level monitoring support; complete BICEP row/column board
-constructors and automatic carrier compatibility checks remain separate work.
+tree. `ColumnBicepBoard` now assembles the column profile described below.
+The Bicep row board constructor and automatic carrier compatibility checks
+remain separate work.
 
 With the common device attached to a running Rogue root:
 
@@ -80,6 +81,63 @@ BICEP local thermistor channels are `[0, 8, 1, 9, 2, 10]`, front-end channels
 and `beta` (K). Providing one adds the corresponding temperature links. The
 model assumes the thermistor to ground and series resistor to excitation;
 out-of-range divider voltages return NaN. Confirm population before calibration.
+
+## Bicep column front end
+
+Use `warm_tdm.ColumnBicepBoard` with `warm_tdm.BicepColumnFeb`. The server/GUI
+selection is `--columnBoardType Bicep --columnFrontEnd BicepColFeb`; both options
+are required together at the CLI boundary. For the current integer-PID development
+targets use `--rowAddrBits 7 --maxRows 128`. A standalone column setup can use
+`--rowBoards 0`. Bicep is not yet a supported row-board CLI selection.
+
+The Bicep selection starts without bulk `initRead`: serial-DAC accesses are
+rejected by RTL until rail-qualified initialization completes. For direct Rogue
+use, construct the root with `initRead=False, initWrite=False, pollEn=False`.
+Tree initialization does not power the analog rails or run legacy DAC commands.
+Follow the [DAC startup contract](../firmware/FIRMWARE_GUIDE.md#bicep-dac-startup):
+request analog power, check readiness/faults, then explicitly enable outputs.
+`InitDacAdc` performs ADC setup/alignment only; DAC reset, reference setup and
+zeroing are owned by RTL. The ADC alignment result still needs inspection before
+acquisition. These remain development profiles pending hardware acceptance.
+
+| Device/control | Physical mapping |
+|---|---|
+| `Sq1BiasDac`, 0xC0800000 | SYNC0, channels 0..7 = slow SQ1 P; 8..15 = N |
+| `SaBiasOffsetDac`, 0xC0800400 | SYNC1, channels 0..7 = SA bias; 8..15 = offset |
+| `SaBiasOffset.BiasVoltage[i]`, `OffsetVoltage[i]` | Actual single-ended DAC voltage; analog buffers produce +/-V |
+| `SlowSq1Bias.VoltageP/N[i]`, `Voltage[i]` | Optional slow-path DAC legs and P-N difference; no runtime source selection |
+| `TesBias`, 0xC0900000 | DAC data at +0x1000+4*i, relay bits at +0x100, LDAC at +0x104 |
+| `SAFb`, `SQ1Fb`, `SQ1Bias` | Existing fast-DAC banks, column index unchanged |
+
+`SaBiasOffset.BiasCurrent` retains microamp units and the familiar group-level
+controls. Offset P/N arrays describe the physical opposite-polarity amplifier
+legs; they do not refer to two independent DAC channels. Fast SQ1 bias is the
+drawn resistor population (`AnalogFrontEnd.Sq1BiasSource='Fast'`, read-only).
+Slow-path voltage controls expose the otherwise disconnected DAC for bring-up.
+
+`TesBias.BiasCurrent[i]` is positive P-to-N current in microamps for the drawn
+onboard direct path. `Delatch=True` energizes the relay and parallels 412 ohm
+with 1.24 kohm; both 500-ohm output filters remain. Negative/unrepresentable
+current commands are rejected. The model's `CableR` is the external loop load;
+`OutputLimit` defaults to the ideal +5 V rail and can be lowered to measured
+amplifier headroom. Predicted current includes this ideal compliance bound,
+but is not measured output current. Optional inversion/external TES variants
+are not represented by this profile.
+
+TES setters honor `write=False`. Flush staged codes with
+`TesBias.writeAndVerifyBlocks()`; all serial writes complete before the common
+LDAC pulse, and a failed write does not trigger that pulse. A normal individual
+DAC write also pulses LDAC. Delatch changes affect the analog circuit immediately
+and do not rescale an already loaded code. AD5679 channels use write-and-update
+commands individually; SA/slow-SQ1 updates are not a simultaneous group latch.
+
+The user-selected nominal fast-output resistor values are 3.48k/1k/4.99k per leg
+for SAFB/SQ1FB/SQ1Bias. The carrier fast-DAC reference is 1.25 V with 2k FSADJ;
+ADC driver gain is 3.65. Rev1 defaults remain unchanged. Current scaling assumes
+the documented population and configurable cable load; bleed loading, device
+headroom and component tolerances require physical calibration. Source pages
+and outstanding population concerns are in the
+[schematic follow-ups](../docs/reference/bicep-schematic-intake.md#bcp-08-column-slow-dac-allocation-and-startup).
 
 ## Package Structure
 
@@ -443,8 +501,9 @@ pass their fixed profile to the shared devices. The shared constructors do not
 repeat that validation; direct callers must supply a supported profile.
 `CarrierType` labels are `Rev1`/`Bicep` with unchanged codes 0/1. The Rev1
 Python tree still omits the newer identity/status registers for old firmware.
-The complete Bicep board tree and front-end conversions remain unfinished;
-selecting a common/core profile does not supply them.
+`ColumnBicepBoard` and `BicepColumnFeb` provide the column mapping and nominal
+conversions. The Bicep row board tree remains unfinished; selecting only a
+common/core profile does not provide a complete application board.
 
 Rev2 will be a separate board identity even if it shares monitoring or power
 hardware with Bicep. It is not an available board selection yet.

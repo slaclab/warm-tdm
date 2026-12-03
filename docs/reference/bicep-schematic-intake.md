@@ -446,6 +446,15 @@ The current `_Ad5679R.py` declares INT_REF_CMD but does not expose its setup.
 Source: [ADI AD5674/5679 family, Power-On Reset, Internal Reference Setup and
 Ordering Guide](https://www.analog.com/media/en/technical-documentation/data-sheets/AD5674-5674R-5679-5679R.pdf).
 
+**2026-12-02 follow-up:** COL pp99-101 confirm U1A VOUT0..7 = SQ1 slow P0..7,
+VOUT8..15 = N0..7; U1B VOUT0..7 = SA bias0..7, VOUT8..15 = SA offset0..7.
+COL p10's eight instances retain channel indices. The two physical chip
+windows are 0xC0800000 and 0xC0800400; Bicep creates no third chip at 0xC0800800.
+`ColumnBicepBoard`, `BicepSaBiasOffset` and `BicepSlowSq1Bias` implement this map.
+The previously completed RTL startup disables both internal references and
+writes zero codes using the user-selected AD5679R-2/external-reference population.
+Software initialization no longer invokes Rev1 DAC-zeroing commands on Bicep.
+
 ## BCP-09 TES bias needs a new conversion and mode model
 
 COL pp102-110 contain eight AD5542BRZ devices with shared SCLK/DIN/LDAC and eight
@@ -479,6 +488,20 @@ COL pp111-112 offer external TES routing through LVDS drivers, but expose only
 four chip selects versus eight onboard. Keep external/onboard population and
 operating mode explicit.
 
+**2026-12-02 follow-up:** COL p102 connects CS0..7 to TES0..7. Both leaf types
+(pp103 and 107, repeated for even/odd instances) have a noninverting buffer on
+DAC_OUT_P and ground on DAC_OUT_N; the alternate reference does not invert odd
+channels. COL p67's Q1 energizes K1 with SWITCH HIGH. K1A then puts R79=412 ohm
+in parallel with R1=1.24k; the five 100-ohm resistors on each output leg remain.
+The implemented `BicepTesBias`/`BicepTesBiasAmp` profile assumes R253's drawn
+direct path and R254 DNL, with positive current from TES_BIAS_L_P to L_N.
+In the ideal linear region, `I = Vdac/(2*Rset)`. With external loop resistance
+`Rload`, required amplifier output is `I*(Rset + 1000 + Rload)`; the software
+uses an adjustable output ceiling, initially the ideal +5 V rail. This is a
+nominal model, not measured swing/compliance. Output bleed loading, amplifier
+headroom, tolerances and actual detector load still require bench calibration.
+The old `vn-vp` workaround and relay-dependent filter removal are not used.
+
 ## BCP-10 Front-end conversion values and thermistors remain conditional
 
 COL pp75-98 show 1k for all R167/R172 output series resistors, while notes call
@@ -500,6 +523,27 @@ Resolve that connectivity and thermistor MPN/Beta before choosing a formula.
 Parameterize excitation and divider values by front-end profile; do not change
 all existing-board conversions globally. Column thermistor excitation needs its
 own trace, not an assumption from the row FEB.
+
+**2026-12-02 column follow-up:** the user selected the schematic-note output
+series values: SAFB=3.48k, SQ1FB=1k, SQ1Bias=4.99k per leg. The new profile uses
+these values for all eight columns, with gain 5.02 and 149.7 ohm filter resistance
+per leg. FPGA p49 has 24.9-ohm carrier loads and 2k FSADJ with a 1.25 V reference
+(20 mA full scale); COL p75's extra 24.9-ohm input loads are DNL. Current models
+remain nominal: output bleed loading, tolerances and fitted population still
+need measurement. COL p19's bias/offset buffers produce +/-V from each single
+DAC voltage. Its receive stages match `FEAmplifier4`; FPGA p28 uses 3.65k/1k
+feedback/input resistors, preserving differential polarity. `BicepSaAmplifier`
+uses that ratio and physical offset legs without changing Rev1's 3.66 default.
+
+COL pp1/2/10/11 preserve column indices through the input connector and channel
+hierarchy to the output connector (p7). Carrier p41 mating pins match those
+banks. FPGA pp25/28/32/40 preserve SA column n to ADC VIN n; the existing XDC
+maps `adcCh[P/N][lane][n]` to `ADC_CH_n_lane_[P/N]` (FPGA p44). SURF assembles
+the two serial lanes into sample n, and `ColumnBoard` disables digital negation.
+The fast-DAC bank/channel ordering remains the carrier order traced for the row
+work (FPGA pp42/45-49). No new column permutation or ADC sign inversion is needed.
+This trace is schematic evidence; ADC test-pattern and analog channel identity
+measurements on Bicep remain acceptance work.
 
 ## Implementation boundaries and validation
 

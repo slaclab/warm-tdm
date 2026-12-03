@@ -17,11 +17,12 @@ import pytest
 @pytest.fixture
 def parser_module(monkeypatch):
     names = ('ColumnRev1Board', 'ColumnRev1AwaXeBoard', 'RowRev1Board',
+             'ColumnBicepBoard', 'BicepColumnFeb',
              'ColumnFpgaBoard', 'ColumnAwaXeFpgaBoard', 'RowFpgaBoard',
              'FpgaBoardColumnFeb', 'FpgaBoardColumnAwaXeFeb',
              'FpgaBoardColumnFebLnTes', 'FpgaBoardRowFeb')
     monkeypatch.setitem(sys.modules, 'warm_tdm', SimpleNamespace(**{n: object() for n in names}))
-    monkeypatch.setitem(sys.modules, 'warm_tdm_api', SimpleNamespace())
+    monkeypatch.setitem(sys.modules, 'warm_tdm_api', SimpleNamespace(GroupConfig=SimpleNamespace))
     path = Path(__file__).resolve().parents[2]/'software/python/warm_tdm_api/_ArgParser.py'
     spec = importlib.util.spec_from_file_location('board_arg_parser_test', path)
     module = importlib.util.module_from_spec(spec)
@@ -40,3 +41,15 @@ def test_cli_defaults_and_compatibility_names(parser_module):
         assert args.rowBoardType in parser_module.rowBoardDict
     with pytest.raises(SystemExit):
         parser.parse_args(['--columnBoardType', 'Rev2'])
+
+
+def test_bicep_column_selection(parser_module):
+    parser = parser_module.WarmTdmArgparse()
+    args = parser.parse_args(['--columnBoardType', 'Bicep', '--columnFrontEnd', 'BicepColFeb'])
+    selected = parser_module.arg_dict(args)
+    assert selected['colBoardClass'] is parser_module.colBoardDict['Bicep']
+    assert selected['colFeClass'] is parser_module.colFeDict['BicepColFeb']
+    assert selected['initRead'] is False
+    for options in [['--columnBoardType', 'Bicep'], ['--columnFrontEnd', 'BicepColFeb']]:
+        with pytest.raises(ValueError, match='Bicep column boards require'):
+            parser_module.arg_dict(parser.parse_args(options))
