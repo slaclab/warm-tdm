@@ -27,6 +27,7 @@ library surf;
 use surf.StdRtlPkg.all;
 use surf.AxiLitePkg.all;
 use surf.I2cPkg.all;
+use surf.Pac1954Pkg.all;
 
 library warm_tdm;
 use warm_tdm.WarmTdmPkg.all;
@@ -157,6 +158,30 @@ architecture rtl of WarmTdmCommon is
          addrBits      => 8,
          connectivity  => X"FFFF"));
 
+
+   function powerDeviceMap return I2cAxiLiteDevArray is
+      variable ret : I2cAxiLiteDevArray(0 to ite(BICEP_G, 4, 2)-1);
+   begin
+      ret(0) := MakeI2cAxiLiteDevType("1101111", 8, 8, '0', '1');
+      ret(1) := MakeI2cAxiLiteDevType("1101010", 8, 8, '0', '1');
+      if BICEP_G then
+         ret(2) := MakeI2cAxiLiteDevType("0010000", 32, 8, '1', '1');
+         ret(3) := MakeI2cAxiLiteDevType("0010001", 32, 8, '1', '1');
+      end if;
+      return ret;
+   end function;
+
+   constant POWER_DEVICE_MAP_C : I2cAxiLiteDevArray := powerDeviceMap;
+
+   function powerTableEnable return BooleanArray is
+      variable ret : BooleanArray(POWER_DEVICE_MAP_C'range) := (others => false);
+   begin
+      if BICEP_G then
+         ret(2) := true;
+         ret(3) := true;
+      end if;
+      return ret;
+   end function;
 
    signal locAxilWriteMasters : AxiLiteWriteMasterArray(NUM_AXIL_MASTERS_C-1 downto 0);
    signal locAxilWriteSlaves  : AxiLiteWriteSlaveArray(NUM_AXIL_MASTERS_C-1 downto 0);
@@ -379,24 +404,14 @@ begin
          USRDONETS => '1');             -- 1-bit input: User DONE 3-state enable output
 
    -------------------------------------------------------------------------------------------------
-   -- Board temperature
+   -- Power monitors: LTC4151 plus opt-in BICEP PAC1954 devices
    -------------------------------------------------------------------------------------------------
    U_AxiI2cRegMaster_POWER : entity surf.AxiI2cRegMaster
       generic map (
          TPD_G             => TPD_G,
-         DEVICE_MAP_G      => (
-            0              => MakeI2cAxiLiteDevType(             -- LTC4151 Digital Power
-               i2cAddress  => "1101111",
-               dataSize    => 8,
-               addrSize    => 8,
-               endianness  => '0',
-               repeatStart => '1'),
-            1              => MakeI2cAxiLiteDevType(             -- LTC4151 Analog Power
-               i2cAddress  => "1101010",
-               dataSize    => 8,
-               addrSize    => 8,
-               endianness  => '0',
-               repeatStart => '1')),
+         DEVICE_MAP_G      => POWER_DEVICE_MAP_C,
+         REG_TABLE_EN_G    => powerTableEnable,
+         REG_TABLE_G       => (others => PAC1954_REG_TABLE_C),
          I2C_SCL_FREQ_G    => ite(SIMULATION_G, 2.0e6, 100.0E+3),
          I2C_MIN_PULSE_G   => ite(SIMULATION_G, 50.0e-9, 100.0E-9),
          AXI_CLK_FREQ_G    => AXIL_CLK_FREQ_G)                   --156.25E+6)
@@ -422,7 +437,7 @@ begin
 --                dataSize   => 8,
 --                addrSize   => 16,
 --                endianness => '1'),
-            0             => MakeI2cAxiLiteDevType(              -- SA56004EDP Temp Monitor
+            0             => MakeI2cAxiLiteDevType(              -- SA56004 / BICEP TMP451 byte transport
                i2cAddress => "1001100",
                dataSize   => 8,
                addrSize   => 8,

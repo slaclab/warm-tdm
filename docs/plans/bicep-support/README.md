@@ -51,7 +51,7 @@ Inspect detailed CDC/reset/RAM paths and Gray-transfer bounds with
 [`audit_bicep_cdc.tcl`](../../../tests/warm_tdm/board_support/audit_bicep_cdc.tcl).
 Clock groups do not establish CDC safety; review crossings structurally and fix
 missing synchronization in RTL with SURF blocks.
-Then complete row permutation, column functional conversions, monitoring and the
+Then complete row permutation, column functional conversions and the
 full BICEP Python board tree before hardware loading. Physical timing inversion
 still uses the accepted native pins and 180-degree PLL outputs.
 
@@ -283,26 +283,47 @@ does not validate clock compensation.
 
 ### 4. Add monitoring transport and minimal Python support
 
-Extend `WarmTdmCommon` for the two PAC1954 devices and the confirmed temperature
-monitor, preserving existing windows. First prove the selected SURF I2C transport
-can express PAC command-only REFRESH and variable-width transfers; add a small
-transaction adapter if required. Keep one arbitrated owner of the physical
-power bus and bounded completion/error reporting for absent devices.
+Implemented locally: the existing SURF I2C AXI bridge accepts optional per-device
+register tables; one master handles both LTC4151s and both PAC1954s. PAC transport
+supports 1–4 byte payloads and command-only REFRESH/REFRESH_V. Seven-byte
+accumulators and general-call refresh are explicitly rejected. The Python
+common/core BICEP profile adds PAC1954 and TMP451 drivers, explicit snapshot
+commands, calibrated shunt parameters and BICEP thermistor channel ordering.
+The [firmware contract](../../../firmware/FIRMWARE_GUIDE.md#bicep-power-and-temperature-monitoring)
+and [software contract](../../../software/SOFTWARE_GUIDE.md#bicep-monitoring)
+describe the supported readout and limits. SURF support is committed as
+`4cd6479a0` on `i2c-register-tables` and submitted in
+[SURF PR #1553](https://github.com/slaclab/surf/pull/1553). This revision is based
+on `pre-release` at `c50df1c9d`; it does not include the unmerged RSSI RX work
+from the former `49c1168c6` pin. That work remains on SURF's
+`fix/rssi-rx-keepalive-integration` branch and needs reconciliation before a
+BICEP image relying on those RX fixes is qualified.
 
 XADC physical wiring and sequencer channel selection now share the explicit
 index-to-channel mappings through the core. Mirror those mappings in
 `_BoardTemp.py` and the BICEP board device constructors; calibration remains pending.
 
-Add PyRogue identity/status controls, TMP451/PAC1954 access, refresh/read ordering
-and raw measurements. Keep shunt resistance and thermistor excitation as explicit
-profile parameters awaiting confirmed values; raw telemetry can be verified
-before engineering-unit calibration. Establish actual LTC4151 address-to-rail
-association. EEPROM provisioning is outside the initial bring-up requirement.
+Shunt resistance and thermistor excitation remain explicit profile parameters
+awaiting confirmed values; raw telemetry can be verified before engineering-unit
+calibration. Establish actual LTC4151 address-to-rail association. EEPROM
+provisioning is outside the initial bring-up requirement.
 
 **Exit:** modeled I2C transactions check addressing, widths, byte order, refresh,
 NACK/error completion and device selection. Python smoke checks exercise the
 new tree and retain the legacy tree. Validate XADC channel order independently
 of the production mapping constants.
+
+Local monitoring validation passes: 30 existing carrier/startup and register
+profile cases, one real-wire AXI/I2C regression, eight actual-Rogue sensor-driver
+cases, and five actual-Rogue common/core/calibration cases (44 distinct pytest
+cases). The wire test also covers response backpressure, simultaneous read/write
+requests, short-after-long zero extension, clock timeout and mid-transfer reset.
+The Python tree check uses independently specified channel order and a zeroed
+memory peer; it does not emulate XADC or sensor physics. Ruckus import and GHDL
+integration analysis pass. All edited/new SURF HDL passes VSG; `WarmTdmCommon`
+has the same nine pre-existing lint findings as HEAD (primitive spelling and
+lowercase exponents). No Vivado build or hardware measurement has validated
+this monitoring increment. Calibration/population confirmation remains open.
 
 ### 5. Integrate the BICEP row front end
 

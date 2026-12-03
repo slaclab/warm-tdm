@@ -49,3 +49,4 @@ firmware/targets/RowFpgaBoard160/sim/RowFpgaBoardTb.vhd
 /software/data/*
 !/software/data/README.md
 warm-tdm.code-workspace
+docs/reference/schematics/.DS_Store

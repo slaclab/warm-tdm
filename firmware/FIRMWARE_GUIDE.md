@@ -130,7 +130,7 @@ The `bicep-support` branch adds an opt-in `BICEP_G` to `WarmTdmCore`, propagated
 through common configuration and timing. Its default is `false`; existing board
 tops retain the legacy profile. Three BICEP development targets now connect
 physical wrappers to the shared row/column applications; see the
-[target catalog](targets/README.md#bicep-development-targets). Monitor transports, front-end mapping, the Python board tree and
+[target catalog](targets/README.md#bicep-development-targets). Front-end mapping, the full Python board tree and
 hardware qualification remain tracked in the
 [BICEP workstream](../docs/plans/bicep-support/README.md).
 
@@ -186,8 +186,9 @@ qualification. The board top must provide the physical signals in this order.
 constructor omits them so existing firmware's `ReadAll` does not touch unsupported
 addresses. `TimingTx(bicep=True)` exposes HIGH/OSC modes, divider limits and
 `PwrSyncIdle`, and omits the legacy `AnaPowerOn/Off` commands. These are low-level opt-ins; the complete
-BICEP board tree, startup compatibility check and temperature/current-monitor
-profile are not yet implemented.
+BICEP board tree and startup compatibility check remain incomplete. The common
+monitoring profile is available through `WarmTdmCommon(bicep=True)` and
+`WarmTdmCore(bicep=True)`.
 
 XADC routing now uses `WarmTdmXadcWiring`, with the same mapping generics that
 select the sequencer channels. Defaults preserve the former hardcoded legacy
@@ -202,6 +203,34 @@ Unused VAUX inputs are tied low. Duplicate/out-of-range assignments fail an RTL
 assertion. Core generics can explicitly override the defaults. This implements
 pin routing only; thermistor excitation and engineering-unit calibration still
 require confirmed component values.
+
+### BICEP power and temperature monitoring
+
+`WarmTdmCommon` retains one SURF I2C master on the power bus. Its optional
+per-register table selects the actual transaction width and permissions. All
+device registers use AXI offset `4 * register_pointer` within these windows:
+
+| Core offset | Device | 7-bit I2C address | Transport |
+| --- | --- | --- | --- |
+| `0x3000` | Existing digital LTC4151 | `0x6f` | One byte |
+| `0x3400` | Existing analog LTC4151 | `0x6a` | One byte |
+| `0x3800` | PAC1954 U26 (BICEP) | `0x10` | Table-selected 1–4 bytes |
+| `0x3c00` | PAC1954 U28 (BICEP) | `0x11` | Table-selected 1–4 bytes |
+| `0x100000` | TMP451 (BICEP), SA56004 (legacy) | `0x4c` | One byte, separate local bus |
+
+PAC1954 values are big-endian on the wire and right justified in the AXI word;
+unused high bytes are zero. Writes require all meaningful low-byte strobes.
+REFRESH (`0x00`) and REFRESH_V (`0x1f`) write only the command byte; AXI payload
+is ignored. Seven-byte accumulator registers (`0x03`–`0x06`), general-call
+REFRESH_G and reserved registers return DECERR without a bus transaction.
+RO writes and command reads also fail. NACK and timeout return SLVERR; failed
+reads carry the existing SURF I2C error code. BYTE_COUNT and I2C_HISPEED must
+remain disabled. The existing fixed-width device profile remains the default.
+
+See the [software readout contract](../software/SOFTWARE_GUIDE.md#bicep-monitoring)
+and [SURF transport description](submodules/surf/protocols/i2c/README.md).
+Wire-level simulation and Rogue memory tests cover this implementation; a new
+Vivado 2024.1 build and physical monitoring/calibration checks remain outstanding.
 
 ## Constraint Organization
 

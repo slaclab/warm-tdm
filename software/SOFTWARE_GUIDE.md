@@ -34,6 +34,53 @@ instructions to delete the current drivers. Supported front ends still use
 shared SURF DAC drivers; removing legacy boards does not resolve the remaining
 AD5679R work on [#103](https://github.com/slaclab/warm-tdm/issues/103).
 
+## BICEP monitoring
+
+`warm_tdm.WarmTdmCommon(bicep=True)` provides `Pac1954_U26`, `Pac1954_U28`,
+`Tmp451` and BICEP XADC/BoardTemp mappings. `WarmTdmCore(bicep=True)` forwards
+the same profile to common configuration and timing. Defaults retain the legacy
+tree. This is low-level monitoring support; complete BICEP row/column board
+constructors and automatic carrier compatibility checks remain separate work.
+
+With the common device attached to a running Rogue root:
+
+```python
+snapshot = common.ReadMonitors()  # U26, U28, temperature dictionaries
+rails = common.Pac1954_U26.ReadMeasurements()
+temperatures = common.Tmp451.ReadTemperatures()
+```
+
+`ReadMeasurements` issues REFRESH_V, waits at least 1 ms, reads the latched
+configuration/ranges and then the enabled channels. Voltage/current/power links
+use this cached snapshot; reading a link does not refresh hardware. `Refresh`
+explicitly applies pending settings and resets accumulators, then waits 1 ms.
+Seven-byte accumulators are not mapped. Raw registers, including read-clear
+alert status, are excluded from bulk operations. Monitoring uses explicit
+commands, not automatic PAC/TMP polling. Snapshots from different devices are
+sequential, not simultaneous. Transport errors propagate to the caller.
+
+TMP451 reads each high/fractional byte pair consecutively under a driver lock,
+including extended-range conversion. Configuration/limit writes use their
+separate write addresses. No startup writes change thermal thresholds; wait
+for a new conversion after changing temperature range. Raw expert accesses
+must not run concurrently with the paired read operation.
+
+Supply `pacShunts=[[...four U26 resistances...], [...four U28 resistances...]]`
+in ohms to either common/core constructor. Unknown shunts produce NaN current
+and power; bus and sense voltages remain available. Rail labels follow the
+schematic; U28 channel four measures the negative converter's **input**, not
+its negative output voltage. Fitted values and LTC4151 rail association still
+need bench confirmation.
+
+BICEP local thermistor channels are `[0, 8, 1, 9, 2, 10]`, front-end channels
+`[3, 11]`. `BoardTemp` exposes `LocalThermistorVoltage0`–`5` and
+`FeThermistorVoltage0`–`1` without assuming legacy excitation. Optional
+`localThermistorCalibration` / `feThermistorCalibration` dictionaries contain
+`excitation` (V), `seriesResistance` and `nominalResistance` (ohms at 25 °C),
+and `beta` (K). Providing one adds the corresponding temperature links. The
+model assumes the thermistor to ground and series resistor to excitation;
+out-of-range divider voltages return NaN. Confirm population before calibration.
+
 ## Package Structure
 
 Two Python packages work together:

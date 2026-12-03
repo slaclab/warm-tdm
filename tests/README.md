@@ -62,6 +62,20 @@ The carrier/startup regression checks both legacy and BICEP profiles:
 .venv/bin/python -m pytest tests/warm_tdm/board_support software/tests/test_bicep_register_profiles.py -q
 ```
 
+The BICEP monitoring tree has an additional actual-Rogue check:
+
+```bash
+python -m pytest software/tests/test_bicep_monitoring.py -q
+```
+
+Use a Rogue-capable Python environment with `firmware/submodules/surf/python`
+on `PYTHONPATH`. It loads the production common/core dependencies without the
+GUI/amplifier package imports and starts both profile trees against memory
+emulation; it skips explicitly without Rogue. Transport and sensor-driver
+checks live in the [SURF I2C tests](../firmware/submodules/surf/tests/protocols/i2c/README.md).
+Those check wire transactions and modeled register access, not physical sensor
+accuracy or a Vivado build.
+
 The DAC startup cases exercise the separate production `WarmTdmConfig` and
 `WarmTdmBoardStartup` modules, `WarmTdmDacStartup`, the board-level SURF
 synchronizers and startup delay, row/fast DAC sequencers, `FeSpi` (including `SerialDacDriver`) and SURF SPI/shadow RAM.
