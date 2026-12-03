@@ -17,9 +17,9 @@ warm-tdm/
 ├── firmware/
 │   ├── build/ -> (symlink)     # Vivado build outputs (symlink to local scratch)
 │   ├── targets/                # Current Row/Column board configurations
-│   │   ├── ColumnFpgaBoard325Int/ # Kintex-7, integer PID, prom output
-│   │   ├── ColumnFpgaBoard325Fp/  # Kintex-7, floating-point PI, prom output
-│   │   ├── RowFpgaBoard160/    #   Kintex-7, prom output
+│   │   ├── Rev1K325ColumnInt/ # Kintex-7, integer PID, prom output
+│   │   ├── Rev1K325ColumnFp/  # Kintex-7, floating-point PI, prom output
+│   │   ├── Rev1K160Row/    #   Kintex-7, prom output
 │   │   ├── Makefile            #   Aggregate release build
 │   │   └── ...                 #   Part/front-end/coordinator/Ethernet variants
 │   ├── common/warm_tdm/        # Shared RTL library
@@ -322,7 +322,7 @@ perform that migration.
 | Timing protocol | [`TimingProtocol.md`](firmware/common/TimingProtocol.md), `TimingPkg.vhd`, `TimingTx.vhd`, `TimingRx.vhd`, `TimingSerializer*.vhd`, `TimingDeserializer*.vhd` |
 | DSP / data path | `DataPath.vhd`, `AdcDsp.vhd`, `BiquadFilter.vhd`, `EventBuilder.vhd` |
 | Communication / PGP | `PgpEthCore.vhd`, `RingRouter.vhd`, `PgpRingRouter.vhd`, `EthCore.vhd` |
-| Row board firmware | `RowFpgaBoard.vhd`, `RowDacDriver.vhd` |
+| Row board firmware | `RowBoard.vhd`, `RowDacDriver.vhd` |
 | Clock distribution | `ClockDist.vhd`, `TimingRx.vhd`, `TimingTx.vhd` |
 | Adding a new target | Copy existing target dir; modify `Makefile` (PRJ_PART, target) and `ruckus.tcl` (generics, constraints) |
 | PyRogue drivers | `_WarmTdmCore.py`, `_AdcDsp.py`, `_HardwareGroup.py`, `_TimingTx.py`, `_TimingRx.py` |

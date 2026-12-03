@@ -19,7 +19,7 @@ class BoardTemp(pr.Device):
                  fe_therm_channels,
                  sa56004x                   = None,
                  *,
-                 bicep                      = False,
+                 boardType                  = 'Rev1',
                  tmp451                     = None,
                  localThermistorCalibration = None,
                  feThermistorCalibration    = None,
@@ -29,15 +29,15 @@ class BoardTemp(pr.Device):
         self.xadc = xadc
         self.sa56004x = sa56004x
         self.tmp451 = tmp451
-        self._bicep = bicep
+        self._boardType = boardType
 
-        if bicep:
+        if boardType == 'Bicep':
             if tmp451 is None or sa56004x is not None:
-                raise ValueError('BICEP BoardTemp requires TMP451 only')
+                raise ValueError('Bicep BoardTemp requires TMP451 only')
             localThermistorCalibration = self._validate_thermistor_calibration(localThermistorCalibration)
             feThermistorCalibration = self._validate_thermistor_calibration(feThermistorCalibration)
         elif sa56004x is None or tmp451 is not None:
-            raise ValueError('Legacy BoardTemp requires SA56004 only')
+            raise ValueError('Rev1 BoardTemp requires SA56004 only')
 
         if len(local_therm_channels) != 6 or len(fe_therm_channels) != 2:
             raise ValueError('BoardTemp requires six local and two front-end thermistor channels')
@@ -58,7 +58,7 @@ class BoardTemp(pr.Device):
             variable     = xadc.Temperature,
         ))
 
-        if bicep:
+        if boardType == 'Bicep':
             self.add(pr.LinkVariable(
                 name         = 'FpgaTempTmp451',
                 mode         = 'RO',
@@ -195,7 +195,7 @@ class BoardTemp(pr.Device):
                     linkedGet    = self._thermistor_getter(fe1, feThermistorCalibration),
                 ))
 
-        else:
+        elif boardType == 'Rev1':
             self.add(pr.LinkVariable(
                 name         = 'FpgaTempSa56004',
                 mode         = 'RO',
@@ -321,7 +321,7 @@ class BoardTemp(pr.Device):
 
     def readAndCheckBlocks(self, recurse=True, variable=None, checkEach=False):
         self.xadc.readAndCheckBlocks(recurse, variable, checkEach)
-        if self._bicep:
+        if self._boardType == 'Bicep':
             self.tmp451.ReadTemperatures()
-        else:
+        elif self._boardType == 'Rev1':
             self.sa56004x.readAndCheckBlocks(recurse, variable, checkEach)

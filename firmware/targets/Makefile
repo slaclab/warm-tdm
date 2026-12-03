@@ -2,20 +2,20 @@
 # Keep this list aligned with firmware/releases.yaml.
 
 TARGETS := \
-	ColumnFpgaBoard325Fp \
-	ColumnFpgaBoard325Int \
-	ColumnFpgaBoard325Fp1G \
-	ColumnFpgaBoard325Int1G \
-	ColumnFpgaBoard325Fp10G \
-	ColumnFpgaBoard325Int10G \
-	RowFpgaBoard160 \
-	RowFpgaBoard325
+	Rev1K325ColumnFp \
+	Rev1K325ColumnInt \
+	Rev1K325ColumnFp1G \
+	Rev1K325ColumnInt1G \
+	Rev1K325ColumnFp10G \
+	Rev1K325ColumnInt10G \
+	Rev1K160Row \
+	Rev1K325Row
 
 # BICEP development configurations are opt-in until hardware qualification.
 DEVELOPMENT_TARGETS := \
-	ColumnBicepBoard325Int1G \
-	ColumnBicepBoard325Int \
-	RowBicepBoard325
+	BicepK325ColumnInt1G \
+	BicepK325ColumnInt \
+	BicepK325Row
 
 SUBTARGET ?= prom
 JOBS ?=

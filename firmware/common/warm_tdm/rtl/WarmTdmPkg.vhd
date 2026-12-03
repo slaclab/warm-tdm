@@ -30,16 +30,20 @@ library warm_tdm;
 
 package WarmTdmPkg is
 
+   -- Board identity is independent of role, FPGA size, front end and Ethernet.
+   -- Add a new literal only alongside its hardware support (including Rev2).
+   type WarmTdmBoardType is (REV1_C, BICEP_C);
+
    -- Physical thermistor port index -> XADC VAUX channel. Named associations
    -- avoid reversing the physical order in descending VHDL arrays.
-   constant LEGACY_LOC_XADC_C : IntegerArray(5 downto 0) := (
+   constant REV1_LOC_XADC_C : IntegerArray(5 downto 0) := (
       0 => 9,
       1 => 10,
       2 => 1,
       3 => 11,
       4 => 0,
       5 => 3);
-   constant LEGACY_FE_XADC_C : IntegerArray(1 downto 0) := (
+   constant REV1_FE_XADC_C : IntegerArray(1 downto 0) := (
       0 => 2,
       1 => 8);
    constant BICEP_LOC_XADC_C : IntegerArray(5 downto 0) := (
@@ -53,8 +57,8 @@ package WarmTdmPkg is
       0 => 3,
       1 => 11);
 
-   function localXadcChannels(bicep : boolean) return IntegerArray;
-   function frontEndXadcChannels(bicep : boolean) return IntegerArray;
+   function localXadcChannels(boardType : WarmTdmBoardType) return IntegerArray;
+   function frontEndXadcChannels(boardType : WarmTdmBoardType) return IntegerArray;
 
    constant AXIL_CLK_FREQ_C : real := 125.0E6;
 
@@ -127,7 +131,7 @@ package WarmTdmPkg is
       dacInit     => '1',
       dacEnable   => '1');
 
-   function warmTdmConfigInit(bicep : boolean) return WarmTdmConfigType;
+   function warmTdmConfigInit(boardType : WarmTdmBoardType) return WarmTdmConfigType;
 
    --constant SQ1FB_DATA_AXIS_CONFIG_C : AxiStreamConfigType := ssiAxiStreamConfig(dataBytes => 2, tDestBits => 8);
 
@@ -182,26 +186,26 @@ package WarmTdmPkg is
 end package;
 
 package body WarmTdmPkg is
-   function localXadcChannels(bicep : boolean) return IntegerArray is
+   function localXadcChannels(boardType : WarmTdmBoardType) return IntegerArray is
    begin
-      if bicep then
-         return BICEP_LOC_XADC_C;
-      end if;
-      return LEGACY_LOC_XADC_C;
+      case boardType is
+         when REV1_C  => return REV1_LOC_XADC_C;
+         when BICEP_C => return BICEP_LOC_XADC_C;
+      end case;
    end function;
 
-   function frontEndXadcChannels(bicep : boolean) return IntegerArray is
+   function frontEndXadcChannels(boardType : WarmTdmBoardType) return IntegerArray is
    begin
-      if bicep then
-         return BICEP_FE_XADC_C;
-      end if;
-      return LEGACY_FE_XADC_C;
+      case boardType is
+         when REV1_C  => return REV1_FE_XADC_C;
+         when BICEP_C => return BICEP_FE_XADC_C;
+      end case;
    end function;
 
-   function warmTdmConfigInit(bicep : boolean) return WarmTdmConfigType is
+   function warmTdmConfigInit(boardType : WarmTdmBoardType) return WarmTdmConfigType is
       variable ret : WarmTdmConfigType := WARM_TDM_CONFIG_INIT_C;
    begin
-      if bicep then
+      if boardType = BICEP_C then
          ret.dacInit := '0';
          ret.dacEnable := '0';
          ret.anaPwrEn := '0';

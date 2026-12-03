@@ -64,7 +64,7 @@ class IntegerFluxQuantumTests(unittest.TestCase):
 
 class BatchHelpersTests(unittest.TestCase):
     def test_all_fast_dacs_stages_all_channels_before_flushing_each_driver(self):
-        for variant in ['ColumnFpgaBoard', 'ColumnAwaXeFpgaBoard']:
+        for variant in ['ColumnRev1Board', 'ColumnRev1AwaXeBoard']:
             with self.subTest(variant=variant):
                 events = []
                 dev = SimpleNamespace(root=SimpleNamespace(updateGroup=lambda: nullcontext()))

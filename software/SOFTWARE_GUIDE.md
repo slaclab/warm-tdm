@@ -4,8 +4,8 @@ Supplementary reference for AI agents working on warm-tdm software. For the proj
 
 ## Supported boards and maintained entry points
 
-The `channelization` integration supports `ColumnFpgaBoard`,
-`ColumnAwaXeFpgaBoard` and `RowFpgaBoard` device families. Removed legacy
+The `channelization` integration supports `ColumnBoard`,
+`ColumnAwaXeFpgaBoard` and `RowBoard` device families. Removed legacy
 ColumnModule/RowModule board constructors are not alternative supported
 configurations. Validate release packaging and CLI choices against the selected
 candidate; existing bitfiles still require a matching register tree.
@@ -36,8 +36,8 @@ AD5679R work on [#103](https://github.com/slaclab/warm-tdm/issues/103).
 
 ## BICEP monitoring
 
-`warm_tdm.WarmTdmCommon(bicep=True)` provides `Pac1954_U26`, `Pac1954_U28`,
-`Tmp451` and BICEP XADC/BoardTemp mappings. `WarmTdmCore(bicep=True)` forwards
+`warm_tdm.WarmTdmCommon(boardType='Bicep')` provides `Pac1954_U26`, `Pac1954_U28`,
+`Tmp451` and BICEP XADC/BoardTemp mappings. `WarmTdmCore(boardType='Bicep')` forwards
 the same profile to common configuration and timing. Defaults retain the legacy
 tree. This is low-level monitoring support; complete BICEP row/column board
 constructors and automatic carrier compatibility checks remain separate work.
@@ -155,13 +155,13 @@ GroupRoot (pyrogue.Root)
     ├── HardwareGroup (pr.Device)
     │   ├── SrpRssi (UdpRssiPack, port 8192)
     │   ├── DataRssi (UdpRssiPack, port 8193)
-    │   ├── ColumnBoard[0..N] (warm_tdm.ColumnFpgaBoard or variant)
+    │   ├── ColumnBoard[0..N] (warm_tdm.ColumnRev1Board or variant)
     │   │   ├── WarmTdmCore registers
     │   │   ├── DataPath
     │   │   ├── AdcDsp[0..7]
     │   │   ├── FastDacDriver
     │   │   └── Amplifiers, TesBias, etc.
-    │   └── RowBoard[0..N] (warm_tdm.RowFpgaBoard or variant)
+    │   └── RowBoard[0..N] (warm_tdm.RowRev1Board or variant)
     │       ├── WarmTdmCore registers
     │       ├── TimingTx (coordinator only)
     │       └── RowDacDriver
@@ -423,3 +423,30 @@ Core dependencies from `conda.yml`:
 - `matplotlib` — Plotting
 - `simple-pid` — PID algorithm reference
 - `pyzmq` — ZMQ server/client communication
+
+### Carrier names and compatibility
+
+The original FPGA carrier is **Rev1**. Use `ColumnRev1Board`, `RowRev1Board`,
+or `ColumnRev1AwaXeBoard` for its Python devices. The old `ColumnFpgaBoard`,
+`RowFpgaBoard`, and `ColumnAwaXeFpgaBoard` classes remain compatibility subclasses,
+including their default device names. The server accepts `--columnBoardType Rev1`
+and `--rowBoardType Rev1` (now the defaults), plus `Rev1AwaXe` for the AwaXe
+column variant; `FPGA` and `AwaXe` remain accepted aliases. Front-end class names
+are unchanged. HardwareGroup still names children `ColumnBoard[n]` and
+`RowBoard[n]`, so saved configuration paths below them remain stable.
+
+Shared devices (`WarmTdmCore`, `WarmTdmCommon`, `WarmTdmConfig`, `Timing`,
+`TimingTx`, and `BoardTemp`) now take `boardType='Rev1'` (default) or
+`boardType='Bicep'` instead of the development-only `bicep` boolean.
+Board selection is checked at the CLI boundary, and board-specific constructors
+pass their fixed profile to the shared devices. The shared constructors do not
+repeat that validation; direct callers must supply a supported profile.
+`CarrierType` labels are `Rev1`/`Bicep` with unchanged codes 0/1. The Rev1
+Python tree still omits the newer identity/status registers for old firmware.
+The complete Bicep board tree and front-end conversions remain unfinished;
+selecting a common/core profile does not supply them.
+
+Rev2 will be a separate board identity even if it shares monitoring or power
+hardware with Bicep. It is not an available board selection yet.
+Add its explicit hardware configuration when it is defined;
+share hardware-specific helpers where the wiring and behavior actually match.

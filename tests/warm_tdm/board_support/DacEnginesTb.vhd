@@ -11,11 +11,12 @@ library surf;
 use surf.StdRtlPkg.all;
 use surf.AxiLitePkg.all;
 library warm_tdm;
+use warm_tdm.WarmTdmPkg.all;
 use warm_tdm.TimingPkg.all;
 
 entity DacEnginesTb is
    generic (
-      BICEP_G : boolean := true);
+      BOARD_TYPE_G           : WarmTdmBoardType        := BICEP_C);
    port (
       -- AXI clock domain; rst also resets timing-domain engines
       clk           : in  sl;
@@ -63,9 +64,9 @@ entity DacEnginesTb is
       rowClk     : out slv(15 downto 0);
       feSclk     : out sl;
       feMosi     : out sl;
-      feCsL      : out slv(ite(BICEP_G, 2, 3)-1 downto 0);
-      feResetL   : out slv(ite(BICEP_G, 2, 3)-1 downto 0);
-      feLdacL    : out slv(ite(BICEP_G, 2, 3)-1 downto 0);
+      feCsL      : out slv(ite(BOARD_TYPE_G = BICEP_C, 2, 3)-1 downto 0);
+      feResetL   : out slv(ite(BOARD_TYPE_G = BICEP_C, 2, 3)-1 downto 0);
+      feLdacL    : out slv(ite(BOARD_TYPE_G = BICEP_C, 2, 3)-1 downto 0);
       tesSclk    : out sl;
       tesMosi    : out sl;
       tesLdacL   : out sl;
@@ -111,7 +112,7 @@ begin
    rm.rready               <= s_axi_rready;
 
    -- Board-equivalent CDC and legacy delay drive the parallel DAC engines.
-   GEN_BICEP_DAC_CONTROLS : if BICEP_G generate
+   GEN_BICEP_DAC_CONTROLS : if BOARD_TYPE_G = BICEP_C generate
       U_DacControlSync : entity surf.SynchronizerVector
          generic map (
             TPD_G   => 1 ns,
@@ -126,7 +127,7 @@ begin
    end generate GEN_BICEP_DAC_CONTROLS;
 
    -- Legacy initialization repeats after timing reset; normal outputs stay enabled.
-   GEN_LEGACY_DAC_CONTROLS : if not BICEP_G generate
+   GEN_REV1_DAC_CONTROLS : if BOARD_TYPE_G = REV1_C generate
       U_DacInitDelay : entity surf.PwrUpRst
          generic map (
             TPD_G          => 1 ns,
@@ -138,12 +139,12 @@ begin
             arst   => rst,              -- [in]
             rstOut => dacInitRequest);  -- [out]
       dacOutputEnable <= '1';
-   end generate GEN_LEGACY_DAC_CONTROLS;
+   end generate GEN_REV1_DAC_CONTROLS;
 
    U_Fast : entity warm_tdm.FastDacDriver
       generic map (
-         INIT_FROM_RAM_G => not BICEP_G,
-         SEPARATE_SEL_G  => BICEP_G)
+         INIT_FROM_RAM_G => BOARD_TYPE_G = REV1_C,
+         SEPARATE_SEL_G  => BOARD_TYPE_G = BICEP_C)
       port map (
          timingRxClk125  => timingClk,                     -- [in]
          timingRxRst125  => rst,                           -- [in]
@@ -165,7 +166,7 @@ begin
          axilReadSlave   => open);                         -- [out]
    U_Row : entity warm_tdm.RowDacDriver
       generic map (
-         SEPARATE_SEL_G => BICEP_G)
+         SEPARATE_SEL_G => BOARD_TYPE_G = BICEP_C)
       port map (
          timingRxClk125  => timingClk,                     -- [in]
          timingRxRst125  => rst,                           -- [in]
@@ -203,8 +204,8 @@ begin
          mAxiReadSlaves      => readSlaves);   -- [in]
    U_FeSpi : entity warm_tdm.FeSpi
       generic map (
-         AUTO_INIT_G         => BICEP_G,
-         FE_DAC_CHIPS_G      => ite(BICEP_G, 2, 3),
+         AUTO_INIT_G         => BOARD_TYPE_G = BICEP_C,
+         FE_DAC_CHIPS_G      => ite(BOARD_TYPE_G = BICEP_C, 2, 3),
          RESET_WAIT_CYCLES_G => 16,
          SPI_SCLK_PERIOD_G   => 100.0E-9)
       port map (

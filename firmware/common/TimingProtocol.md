@@ -264,7 +264,7 @@ Configuration values:
 Legacy special case: A's static `HIGH` selection is treated as LOW; `OSC` can
 still toggle A. Reserved mode `11` retains the previous output level.
 
-With `BICEP_G=true`, `0x80` resets to `0x15` (all HIGH). Each field accepts HIGH
+With `BOARD_TYPE_G=BICEP_C`, `0x80` resets to `0x15` (all HIGH). Each field accepts HIGH
 or OSC. Any LOW or reserved field rejects the whole write with SLVERR and leaves
 the modes unchanged. Analog shutdown uses `ANA_PWR_EN`. Mode changes take effect
 at divider boundaries; oscillating channels share one phase. Switching to HIGH
@@ -305,7 +305,7 @@ In Python, the moved timing-side power-sync controls live under `Timing.TimingTx
 - `AnaPowerOn()`
 - `AnaPowerOff()`
 
-The legacy analog-power commands are omitted with `TimingTx(bicep=True)`;
+The legacy analog-power commands are omitted with `TimingTx(boardType='Bicep')`;
 that profile exposes `PwrSyncIdle` and constrains mode/divider writes as above.
 
 They no longer live in `WarmTdmConfig`.

@@ -14,7 +14,7 @@ source -quiet $::env(RUCKUS_DIR)/vivado_proc.tcl
 loadRuckusTcl $::env(TOP_DIR)/submodules/surf
 
 # Warm TDM Common
-# (board top entities ColumnFpgaBoard/RowFpgaBoard and the Column testbench now
+# (board top entities ColumnBoard/RowBoard and the Column testbench now
 #  live in common/warm_tdm/{rtl,sim} and are loaded by the line below)
 loadRuckusTcl $::env(TOP_DIR)/common/warm_tdm
 
@@ -22,7 +22,7 @@ loadRuckusTcl $::env(TOP_DIR)/common/warm_tdm
 loadSource -lib warm_tdm -sim_only -dir $::env(PROJ_DIR)/tb -fileType "VHDL 2008"
 
 # Set the top level synth_1 and sim_1
-set_property top {ColumnFpgaBoard}       [get_filesets {sources_1}]
+set_property top {ColumnBoard}       [get_filesets {sources_1}]
 set_property top {GroupTb} [get_filesets {sim_1}]
 
 # Select a cold-load preset without editing the testbench. WAFER retains the

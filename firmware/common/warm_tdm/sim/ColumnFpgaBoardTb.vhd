@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------
--- Title      : Testbench for design "ColumnFpgaBoard"
+-- Title      : Testbench for design "ColumnBoard"
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Platform   : 

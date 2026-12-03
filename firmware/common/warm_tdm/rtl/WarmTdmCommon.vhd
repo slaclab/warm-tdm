@@ -36,12 +36,12 @@ entity WarmTdmCommon is
 
    generic (
       TPD_G                : time                     := 1 ns;
-      BICEP_G              : boolean                  := false;
+      BOARD_TYPE_G         : WarmTdmBoardType         := REV1_C;
       SIMULATION_G         : boolean                  := false;
       BUILD_INFO_G         : BuildInfoType;
       AXIL_BASE_ADDR_G     : slv(31 downto 0)         := (others => '0');
-      LOC_XADC_AUX_CHANS_G : IntegerArray(5 downto 0) := localXadcChannels(BICEP_G);
-      FE_XADC_AUX_CHANS_G  : IntegerArray(1 downto 0) := frontEndXadcChannels(BICEP_G);
+      LOC_XADC_AUX_CHANS_G : IntegerArray(5 downto 0) := localXadcChannels(BOARD_TYPE_G);
+      FE_XADC_AUX_CHANS_G  : IntegerArray(1 downto 0) := frontEndXadcChannels(BOARD_TYPE_G);
       AXIL_CLK_FREQ_G      : real                     := 125.0E6);
 
    port (
@@ -82,7 +82,7 @@ entity WarmTdmCommon is
       -- Aggregated config/identity bus for the datapath (boardId/groupId/
       -- adcFilterEn). The pin-facing config fields are also broken out to the
       -- individual pin ports below for the board top.
-      config  : out WarmTdmConfigType := warmTdmConfigInit(BICEP_G);
+      config  : out WarmTdmConfigType := warmTdmConfigInit(BOARD_TYPE_G);
 
       -- Enable LEDs
       ledEn : out sl;
@@ -101,7 +101,7 @@ entity WarmTdmCommon is
       feThermistorN    : in  slv(1 downto 0);
 
       -- Amplifier power down
-      ampPdB : out slv(7 downto 0) := (others => ite(BICEP_G, '0', '1')));
+      ampPdB : out slv(7 downto 0) := (others => ite(BOARD_TYPE_G = BICEP_C, '0', '1')));
 
 
 end entity WarmTdmCommon;
@@ -160,11 +160,11 @@ architecture rtl of WarmTdmCommon is
 
 
    function powerDeviceMap return I2cAxiLiteDevArray is
-      variable ret : I2cAxiLiteDevArray(0 to ite(BICEP_G, 4, 2)-1);
+      variable ret : I2cAxiLiteDevArray(0 to ite(BOARD_TYPE_G = BICEP_C, 4, 2)-1);
    begin
       ret(0) := MakeI2cAxiLiteDevType("1101111", 8, 8, '0', '1');
       ret(1) := MakeI2cAxiLiteDevType("1101010", 8, 8, '0', '1');
-      if BICEP_G then
+      if BOARD_TYPE_G = BICEP_C then
          ret(2) := MakeI2cAxiLiteDevType("0010000", 32, 8, '1', '1');
          ret(3) := MakeI2cAxiLiteDevType("0010001", 32, 8, '1', '1');
       end if;
@@ -176,7 +176,7 @@ architecture rtl of WarmTdmCommon is
    function powerTableEnable return BooleanArray is
       variable ret : BooleanArray(POWER_DEVICE_MAP_C'range) := (others => false);
    begin
-      if BICEP_G then
+      if BOARD_TYPE_G = BICEP_C then
          ret(2) := true;
          ret(3) := true;
       end if;
@@ -263,7 +263,7 @@ begin
    -------------------------------------------------------------------------------------------------
    U_WarmTdmConfig_1 : entity warm_tdm.WarmTdmConfig
       generic map (
-         BICEP_G => BICEP_G,
+         BOARD_TYPE_G => BOARD_TYPE_G,
          TPD_G   => TPD_G)
       port map (
          axilClk           => axilClk,                             -- [in]
@@ -281,7 +281,7 @@ begin
    U_BoardStartup : entity warm_tdm.WarmTdmBoardStartup
       generic map (
          TPD_G            => TPD_G,
-         RAIL_QUALIFIED_G => BICEP_G,
+         RAIL_QUALIFIED_G => BOARD_TYPE_G = BICEP_C,
          SIMULATION_G     => SIMULATION_G,
          AXIL_CLK_FREQ_G  => AXIL_CLK_FREQ_G)
       port map (

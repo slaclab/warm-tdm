@@ -18,10 +18,11 @@ library surf;
 use surf.StdRtlPkg.all;
 use surf.AxiLitePkg.all;
 library warm_tdm;
+use warm_tdm.WarmTdmPkg.all;
 
 entity TimingPowerTb is
    generic (
-      BICEP_G : boolean := false);
+      BOARD_TYPE_G           : WarmTdmBoardType        := REV1_C);
    port (
       clk           : in  sl;
       rst           : in  sl;
@@ -71,7 +72,7 @@ begin
    rm.rready <= s_axi_rready;
    U_DUT : entity warm_tdm.TimingTx
       generic map (
-         BICEP_G      => BICEP_G,
+         BOARD_TYPE_G      => BOARD_TYPE_G,
          SIMULATION_G => true)
       port map (
          timingRefClk    => clk,                         -- [in]

@@ -34,43 +34,43 @@ CondaDependencies:
 RogueConfig:
 
 Targets:
-  ColumnFpgaBoard325Fp:
-    ImageDir: targets/ColumnFpgaBoard325Fp/images
+  Rev1K325ColumnFp:
+    ImageDir: targets/Rev1K325ColumnFp/images
     Extensions:
       - mcs.gz
 
-  ColumnFpgaBoard325Int:
-    ImageDir: targets/ColumnFpgaBoard325Int/images
+  Rev1K325ColumnInt:
+    ImageDir: targets/Rev1K325ColumnInt/images
     Extensions:
       - mcs.gz
 
-  ColumnFpgaBoard325Fp1G:
-    ImageDir: targets/ColumnFpgaBoard325Fp1G/images
+  Rev1K325ColumnFp1G:
+    ImageDir: targets/Rev1K325ColumnFp1G/images
     Extensions:
       - mcs.gz
 
-  ColumnFpgaBoard325Int1G:
-    ImageDir: targets/ColumnFpgaBoard325Int1G/images
+  Rev1K325ColumnInt1G:
+    ImageDir: targets/Rev1K325ColumnInt1G/images
     Extensions:
       - mcs.gz
 
-  ColumnFpgaBoard325Fp10G:
-    ImageDir: targets/ColumnFpgaBoard325Fp10G/images
+  Rev1K325ColumnFp10G:
+    ImageDir: targets/Rev1K325ColumnFp10G/images
     Extensions:
       - mcs.gz
 
-  ColumnFpgaBoard325Int10G:
-    ImageDir: targets/ColumnFpgaBoard325Int10G/images
+  Rev1K325ColumnInt10G:
+    ImageDir: targets/Rev1K325ColumnInt10G/images
     Extensions:
       - mcs.gz
 
-  RowFpgaBoard160:
-    ImageDir: targets/RowFpgaBoard160/images
+  Rev1K160Row:
+    ImageDir: targets/Rev1K160Row/images
     Extensions:
       - mcs.gz
 
-  RowFpgaBoard325:
-    ImageDir: targets/RowFpgaBoard325/images
+  Rev1K325Row:
+    ImageDir: targets/Rev1K325Row/images
     Extensions:
       - mcs.gz
 
@@ -79,13 +79,13 @@ Releases:
   warmTdm:
     Primary: true
     Targets:
-      - ColumnFpgaBoard325Fp
-      - ColumnFpgaBoard325Int
-      - ColumnFpgaBoard325Fp1G
-      - ColumnFpgaBoard325Int1G
-      - ColumnFpgaBoard325Fp10G
-      - ColumnFpgaBoard325Int10G
-      - RowFpgaBoard160
-      - RowFpgaBoard325
+      - Rev1K325ColumnFp
+      - Rev1K325ColumnInt
+      - Rev1K325ColumnFp1G
+      - Rev1K325ColumnInt1G
+      - Rev1K325ColumnFp10G
+      - Rev1K325ColumnInt10G
+      - Rev1K160Row
+      - Rev1K325Row
     Types:
       - Rogue

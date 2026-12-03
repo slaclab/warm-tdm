@@ -22,7 +22,7 @@ use warm_tdm.WarmTdmPkg.all;
 
 entity BoardSupportTb is
    generic (
-      BICEP_G       : boolean := false;
+      BOARD_TYPE_G           : WarmTdmBoardType        := REV1_C;
       INVALID_MAP_G : natural := 0);
    port (
       -- AXI clock domain; rst also resets the power-sync clock domain
@@ -85,7 +85,7 @@ architecture rtl of BoardSupportTb is
    signal request : WarmTdmStartupRequestType;
    signal status  : WarmTdmStartupStatusType;
    function localChannels return IntegerArray is
-      variable ret : IntegerArray(5 downto 0) := localXadcChannels(BICEP_G);
+      variable ret : IntegerArray(5 downto 0) := localXadcChannels(BOARD_TYPE_G);
    begin
       if INVALID_MAP_G = 1 then
          ret(0) := ret(1);
@@ -123,7 +123,7 @@ begin
    filterEn      <= config.adcFilterEn;
    U_Config : entity warm_tdm.WarmTdmConfig
       generic map (
-         BICEP_G => BICEP_G)
+         BOARD_TYPE_G => BOARD_TYPE_G)
       port map (
          axilClk         => clk,         -- [in]
          axilRst         => rst,         -- [in]
@@ -138,7 +138,7 @@ begin
          config          => config);     -- [out]
    U_Startup : entity warm_tdm.WarmTdmBoardStartup
       generic map (
-         RAIL_QUALIFIED_G => BICEP_G,
+         RAIL_QUALIFIED_G => BOARD_TYPE_G = BICEP_C,
          SIMULATION_G     => true)
       port map (
          axilClk      => clk,         -- [in]
@@ -152,7 +152,7 @@ begin
          initError    => initError);  -- [in]
    U_Power : entity warm_tdm.WarmTdmPowerSync
       generic map (
-         BICEP_G => BICEP_G)
+         BOARD_TYPE_G => BOARD_TYPE_G)
       port map (
          clk       => powerClk,      -- [in]
          rst       => rst,           -- [in]
@@ -167,7 +167,7 @@ begin
    U_Xadc : entity warm_tdm.WarmTdmXadcWiring
       generic map (
          LOC_XADC_AUX_CHANS_G => localChannels,
-         FE_XADC_AUX_CHANS_G  => frontEndXadcChannels(BICEP_G))
+         FE_XADC_AUX_CHANS_G  => frontEndXadcChannels(BOARD_TYPE_G))
       port map (
          localThermistorP => thermP(5 downto 0),  -- [in]
          localThermistorN => thermN(5 downto 0),  -- [in]

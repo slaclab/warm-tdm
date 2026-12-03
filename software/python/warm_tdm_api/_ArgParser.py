@@ -84,7 +84,7 @@ class WarmTdmArgparse(argparse.ArgumentParser):
             help = "Hardware row-address width: the deployed RTL generic "
                    "ROW_ADDR_BITS_G (3..8). The firmware row RAMs are "
                    "2**rowAddrBits deep. Default 8 (depth 256), the RTL default; "
-                   "use 5 (depth 32) for the ColumnFpgaBoard160Coord target. "
+                   "use 5 (depth 32) for the Rev1K160ColumnInt1G target. "
                    "This must match the loaded bitfile.")
 
         self.add_argument(
@@ -103,14 +103,14 @@ class WarmTdmArgparse(argparse.ArgumentParser):
 
         self.add_argument(
             "--columnBoardType",
-            choices= ['FPGA', 'AwaXe'],
-            default= 'FPGA',
+            choices= ['Rev1', 'Rev1AwaXe', 'FPGA', 'AwaXe'],
+            default= 'Rev1',
             help = "Column board hardware type")
 
         self.add_argument(
             "--rowBoardType",
-            choices= ['FPGA'],
-            default= 'FPGA',
+            choices= ['Rev1', 'FPGA'],
+            default= 'Rev1',
             help = "Row board hardware type")
 
         self.add_argument(
@@ -133,6 +133,8 @@ class WarmTdmArgparse(argparse.ArgumentParser):
 
 
 colBoardDict = {
+    'Rev1': warm_tdm.ColumnRev1Board,
+    'Rev1AwaXe': warm_tdm.ColumnRev1AwaXeBoard,
     'FPGA': warm_tdm.ColumnFpgaBoard,
     'AwaXe': warm_tdm.ColumnAwaXeFpgaBoard}
 
@@ -143,6 +145,7 @@ colFeDict = {
     'FpgaColFebLnTes': warm_tdm.FpgaBoardColumnFebLnTes}
 
 rowBoardDict = {
+    'Rev1': warm_tdm.RowRev1Board,
     'FPGA': warm_tdm.RowFpgaBoard}
 
 rowFeDict = {

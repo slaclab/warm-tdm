@@ -29,13 +29,14 @@ use surf.AxiStreamPkg.all;
 use surf.AxiLitePkg.all;
 
 library warm_tdm;
+use warm_tdm.WarmTdmPkg.all;
 use warm_tdm.TimingPkg.all;
 
 entity TimingTx is
 
    generic (
       TPD_G            : time             := 1 ns;
-      BICEP_G          : boolean          := false;
+      BOARD_TYPE_G     : WarmTdmBoardType := REV1_C;
       RING_ADDR_0_G    : boolean          := false;
       SIMULATION_G     : boolean          := false;
       AXIL_CLK_FREQ_G  : real             := 125.0E+6;
@@ -54,8 +55,8 @@ entity TimingTx is
       timingTxClkN  : out sl;
       timingTxDataP : out sl;
       timingTxDataN : out sl;
-      pwrSyncA      : out sl := ite(BICEP_G, '1', '0');
-      pwrSyncB      : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncA      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
+      pwrSyncB      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
       pwrSyncC      : out sl := '1';
 
       axilClk         : in  sl;
@@ -154,10 +155,10 @@ architecture rtl of TimingTx is
       waveformCaptureTime     => toSlv(2, 32),
       daqReadoutPeriod        => toSlv(40, 32),  -- Readout once every 40 rowSequences
       daqReadoutPeriodCounter => (others => '0'),
-      pwrSyncACfg             => ite(BICEP_G, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
-      pwrSyncBCfg             => ite(BICEP_G, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
+      pwrSyncACfg             => ite(BOARD_TYPE_G = BICEP_C, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
+      pwrSyncBCfg             => ite(BOARD_TYPE_G = BICEP_C, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
       pwrSyncCCfg             => TIMING_PWR_SYNC_HIGH_C,
-      syncPeriodDiv2          => toSlv(ite(BICEP_G, BICEP_SYNC_DEFAULT_DIV_C,
+      syncPeriodDiv2          => toSlv(ite(BOARD_TYPE_G = BICEP_C, BICEP_SYNC_DEFAULT_DIV_C,
                                          integer(AXIL_CLK_FREQ_G / (2.0*2000000.0))+1), 32),
       syncClkCount            => (others => '0'),
       syncReset               => '0',
@@ -306,7 +307,7 @@ begin
       axiWrDetect(axilEp, X"84", v.syncReset);
       axiSlaveRegisterR(axilEp, X"88", 0, powerSyncIdle);
 
-      if BICEP_G then
+      if BOARD_TYPE_G = BICEP_C then
          -- Reject the entire mode write if any field is LOW or reserved.
          -- BICEP analog shutdown uses ANA_PWR_EN, not the SYNC mode register.
          if (v.pwrSyncACfg /= TIMING_PWR_SYNC_HIGH_C and v.pwrSyncACfg /= TIMING_PWR_SYNC_OSC_C) or
@@ -587,7 +588,7 @@ begin
    U_PowerSync : entity warm_tdm.WarmTdmPowerSync
       generic map (
          TPD_G   => TPD_G,
-         BICEP_G => BICEP_G)
+         BOARD_TYPE_G => BOARD_TYPE_G)
       port map (
          clk       => wordClk,           -- [in]
          rst       => wordRst,           -- [in]

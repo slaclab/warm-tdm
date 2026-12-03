@@ -7,22 +7,28 @@ policy are in [`docs/RELEASE.md`](../../docs/RELEASE.md).
 
 ## Naming and source ownership
 
-Names use `Function·FpgaBoard·Part·[FrontEnd]·[Pid]·[Coord|Eth]`:
+Names use `[Rev1|Bicep][K160|K325][Column|Row][FrontEnd][Int|Fp][1G|10G]`:
+carrier, FPGA, daughter board, then firmware options.
+Front-end, PID and Ethernet fields appear where applicable:
 
-- `160` and `325` identify XC7K160T and XC7K325T parts.
+- `Rev1` names the original FPGA carrier; `Bicep` names the BICEP carrier.
+  A future `Rev2` will have its own explicit profile; it is not an alias for Bicep.
+- `K160` and `K325` identify XC7K160T and XC7K325T Kintex-7 parts. The `K`
+  separates the carrier revision from the FPGA size without punctuation.
+- `Column` and `Row` identify the daughter-board role.
 - `AwaXe` identifies the front end.
-- For the split `ColumnFpgaBoard325` family, `Fp`/`Int` select the PID datapath
-  (`USE_FLOAT_PID_G` = `true`/`false`), and the Ethernet type doubles as the
-  coordinator marker: a `1G`/`10G` suffix = coordinator (`RING_ADDR_0_G=true`),
+- `Int`/`Fp` identify integer/floating-point PID on column targets. Row targets
+  omit this field. The AwaXe application uses integer PID.
+- The Ethernet suffix is also the coordinator marker:
+  `1G`/`10G` = coordinator (`RING_ADDR_0_G=true`),
   while a bare name (no Ethernet suffix) = non-coordinator (`RING_ADDR_0_G=false`).
   Non-coordinators carry no Ethernet: `PgpEthCore` gates the Ethernet core on ring
   address zero (`GEN_ETH`), so `RING_ADDR_0_G=false` ties off the Ethernet
   interfaces and instantiates no core.
-- Other targets retain the legacy `Coord` suffix for `RING_ADDR_0_G=true`
-  (e.g. `RowFpgaBoard160Coord`, `ColumnFpgaBoard325AwaXeCoord10G`), which replaced
-  the even older `0`/`Coordinator` suffixes.
+- No target uses a separate `Coord` marker. For example, `Rev1K160Row1G` is a
+  row coordinator and `Rev1K160Row` is a row follower.
 
-Each `ColumnFpgaBoard325` target's `ruckus.tcl` is self-contained: it sets its own
+Each split `Rev1K325Column` target's `ruckus.tcl` is self-contained: it sets its own
 generics (including `USE_FLOAT_PID_G`) and loads its own constraints directly. The
 `Fp`/`Int` siblings differ only in `USE_FLOAT_PID_G`, and the `1G`/`10G`/bare
 variants only in `RING_ADDR_0_G`/`ETH_10G_G` and the Ethernet XDC; keep the
@@ -30,18 +36,18 @@ matching families in sync by hand when editing shared generics.
 
 | Target | RTL top |
 |---|---|
-| `ColumnFpgaBoard160` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard160Coord` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard325Fp` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard325Int` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard325Fp1G` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard325Int1G` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard325Fp10G` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard325Int10G` | `ColumnFpgaBoard` |
-| `ColumnFpgaBoard325AwaXeCoord10G` | `ColumnFpgaBoardAwaXe` |
-| `RowFpgaBoard160` | `RowFpgaBoard` |
-| `RowFpgaBoard160Coord` | `RowFpgaBoard` |
-| `RowFpgaBoard325` | `RowFpgaBoard` |
+| `Rev1K160ColumnFp` | `ColumnBoard` |
+| `Rev1K160ColumnInt1G` | `ColumnBoard` |
+| `Rev1K325ColumnFp` | `ColumnBoard` |
+| `Rev1K325ColumnInt` | `ColumnBoard` |
+| `Rev1K325ColumnFp1G` | `ColumnBoard` |
+| `Rev1K325ColumnInt1G` | `ColumnBoard` |
+| `Rev1K325ColumnFp10G` | `ColumnBoard` |
+| `Rev1K325ColumnInt10G` | `ColumnBoard` |
+| `Rev1K325ColumnAwaXeInt10G` | `ColumnRev1BoardAwaXe` |
+| `Rev1K160Row` | `RowBoard` |
+| `Rev1K160Row1G` | `RowBoard` |
+| `Rev1K325Row` | `RowBoard` |
 
 The board tops live in `../common/warm_tdm/rtl/`, board simulation sources in
 `../common/warm_tdm/sim/`, and pinouts in `../common/warm_tdm/xdc/`. Targets
@@ -50,13 +56,19 @@ load shared RTL from sibling target directories.
 
 This removes the old dependency on a specially named canonical target that
 owned every variant's sources. Target names can then change without renaming
-RTL entities or the PyRogue device hierarchy. A broader `Dev/Bicep` naming
-scheme was rejected because it added churn without fixing that dependency.
+RTL entities or the PyRogue device hierarchy. The original `ColumnFpgaBoard*` and
+`RowFpgaBoard*` target directories are now `Rev1K*Column*` and `Rev1K*Row*`; Bicep
+targets are `BicepK*Column*` and `BicepK*Row*`. Build commands and release image names
+use these new names. The 160T column follower is `Rev1K160ColumnFp`, while its
+coordinator is `Rev1K160ColumnInt1G`, preserving their existing PID selections.
+The shared applications are `ColumnBoard` and `RowBoard`;
+Rev1 targets select `BOARD_TYPE_G=REV1_C`, and Bicep wrappers select `BICEP_C`.
+This changes neither the internal instance hierarchy nor register offsets.
 
 ## Constraint selection
 
 Each active target explicitly loads `WarmTdmCore.xdc` and exactly its own board
-pinout (`ColumnFpgaBoard.xdc`, `ColumnFpgaBoardAwaXe.xdc`, or `RowFpgaBoard.xdc`).
+pinout (`ColumnRev1Board.xdc`, `ColumnRev1BoardAwaXe.xdc`, or `RowRev1Board.xdc`).
 Coordinator targets also explicitly load `WarmTdmCore_1g.xdc` or
 `WarmTdmCore_10g.xdc` after the common XDC, matching `ETH_10G_G`.
 Non-coordinator targets load neither Ethernet XDC. Keep each target's
@@ -79,7 +91,7 @@ this project. From the repository root:
 ```bash
 source /sdf/group/faders/tools/xilinx/2024.1/Vivado/2024.1/settings64.sh
 make -C firmware/targets list
-make -C firmware/targets ColumnFpgaBoard325Fp1G
+make -C firmware/targets Rev1K325ColumnFp1G
 ```
 
 The aggregate build defaults to `prom`; `SUBTARGET` selects another supported
@@ -96,8 +108,8 @@ keeps going past failures, and prints an `OK`/`FAILED` table under
 target's log (the error itself; override the line count with `FAIL_TAIL=N`), plus
 the full log path. It exits non-zero if any target failed.
 
-The `warmTdm` release selects the six split `ColumnFpgaBoard325` targets
-(`Fp`/`Int` × non-coord/`1G`/`10G`), `RowFpgaBoard160`, and `RowFpgaBoard325`.
+The `warmTdm` release selects the six split `Rev1K325Column` targets
+(`Fp`/`Int` × non-coord/`1G`/`10G`), `Rev1K160Row`, and `Rev1K325Row`.
 `build_release.sh -r warmTdm --list` checks release resolution without building.
 Catalog consistency and source-path checks do not establish synthesis or
 timing closure. Current candidate build/resource obligations are on
@@ -109,16 +121,16 @@ timing closure. Current candidate build/resource obligations are on
 These opt-in targets use `XC7K325TFFG676-2`, 128 logical row slots and SPI-x1
 256-Mbit PROM packaging. They are excluded from `make all`, `make report` and
 release membership until qualification. List them with `make list-development`;
-build one explicitly with `make ColumnBicepBoard325Int1G` (Vivado 2024.1).
+build one explicitly with `make BicepK325ColumnInt1G` (Vivado 2024.1).
 
 | Target | RTL top | Role |
 | --- | --- | --- |
-| `ColumnBicepBoard325Int1G` | `ColumnBicepBoard` | Integer PID, 1G coordinator |
-| `ColumnBicepBoard325Int` | `ColumnBicepBoard` | Integer PID, column follower |
-| `RowBicepBoard325` | `RowBicepBoard` | Row follower |
+| `BicepK325ColumnInt1G` | `ColumnBicepBoard` | Integer PID, 1G coordinator |
+| `BicepK325ColumnInt` | `ColumnBicepBoard` | Integer PID, column follower |
+| `BicepK325Row` | `RowBicepBoard` | Row follower |
 
 Each top is a physical-interface wrapper around the shared board application,
-with `BICEP_G=true` and all 11 rail-good inputs connected. Both column variants
+with `BOARD_TYPE_G=BICEP_C` and all 11 rail-good inputs connected. Both column variants
 use the same top and pinout, with `RING_ADDR_0_G` and `ETH_10G_G` selected in
 the target Tcl. Only the coordinator loads the SFP0 serial-pin constraints,
 following the existing column targets. Both wrappers expose only the active

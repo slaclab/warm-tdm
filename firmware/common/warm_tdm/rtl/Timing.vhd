@@ -30,13 +30,14 @@ use surf.AxiStreamPkg.all;
 use surf.AxiLitePkg.all;
 
 library warm_tdm;
+use warm_tdm.WarmTdmPkg.all;
 use warm_tdm.TimingPkg.all;
 
 entity Timing is
 
    generic (
       TPD_G                  : time                  := 1 ns;
-      BICEP_G                : boolean               := false;
+      BOARD_TYPE_G           : WarmTdmBoardType      := REV1_C;
       TIMING_RX_CLK_INVERT_G : boolean               := false;
       SIMULATION_G           : boolean               := false;
       RING_ADDR_0_G          : boolean               := false;
@@ -75,8 +76,8 @@ entity Timing is
       timingTxClkN  : out sl;
       timingTxDataP : out sl;
       timingTxDataN : out sl;
-      pwrSyncA      : out sl := ite(BICEP_G, '1', '0');
-      pwrSyncB      : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncA      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
+      pwrSyncB      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
       pwrSyncC      : out sl := '1';
 
       -- XBAR select
@@ -226,7 +227,7 @@ begin
 
    U_TimingTx_1 : entity warm_tdm.TimingTx
       generic map (
-         BICEP_G          => BICEP_G,
+         BOARD_TYPE_G          => BOARD_TYPE_G,
          TPD_G            => TPD_G,
          SIMULATION_G     => SIMULATION_G,
          RING_ADDR_0_G    => RING_ADDR_0_G,

@@ -13,7 +13,7 @@ class GroupConfig:
         (range 3..8). The firmware row RAMs are `2**rowAddrBits` deep. This is a
         property of the bitfile, NOT a software choice: default 8 (=> depth 256)
         matches the RTL default that every 325 target inherits; the
-        ColumnFpgaBoard160Coord target builds with 5 (=> depth 32). Software has
+        Rev1K160ColumnInt1G target builds with 5 (=> depth 32). Software has
         no way to read this back, so it must be told which bitfile is deployed.
     maxRows : int
         Number of row indices the software actually maps/uses. A software choice,

@@ -9,7 +9,7 @@
 import importlib.util
 from pathlib import Path
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -47,14 +47,16 @@ def driver(name):
     module = importlib.util.module_from_spec(spec)
     rogue = SimpleNamespace(Device=Device, RemoteVariable=Node, RemoteCommand=Node,
                             LinkVariable=Node, Command=Node, Bool=bool, UInt=int)
-    with patch.dict(sys.modules, {"pyrogue": rogue, "warm_tdm": SimpleNamespace()}):
+    package = ModuleType("warm_tdm")
+    package.__path__ = [str(ROOT / "firmware/python/warm_tdm")]
+    with patch.dict(sys.modules, {"pyrogue": rogue, "warm_tdm": package}):
         spec.loader.exec_module(module)
     return getattr(module, name)
 
 
 @pytest.mark.parametrize("bicep", [False, True])
 def test_config_profile(bicep):
-    config = driver("WarmTdmConfig")(bicep=bicep)
+    config = driver("WarmTdmConfig")(boardType='Bicep' if bicep else 'Rev1')
     assert config.BoardId.offset == 0x2C
     assert config.BoardId.bitSize == 3
     assert config.AnaPwrEn.offset == config.AnaPwrStatus.offset == 0
@@ -66,11 +68,13 @@ def test_config_profile(bicep):
             assert config.nodes[name].mode == "RO"
             assert config.nodes[name].offset == offset
             assert config.nodes[name].groups == ["NoConfig"]
+    if bicep:
+        assert config.CarrierType.enum == {0: 'Rev1', 1: 'Bicep'}
 
 
 @pytest.mark.parametrize("bicep", [False, True])
 def test_power_sync_driver_profile(bicep):
-    timing = driver("TimingTx")(bicep=bicep)
+    timing = driver("TimingTx")(boardType='Bicep' if bicep else 'Rev1')
     for index, letter in enumerate("ABC"):
         node = timing.nodes[f"PwrSync{letter}"]
         assert node.offset == 0x80
@@ -92,7 +96,7 @@ def test_power_sync_driver_profile(bicep):
 
 @pytest.mark.parametrize("bicep", [False, True])
 def test_dac_startup_profile(bicep):
-    config = driver("WarmTdmConfig")(bicep=bicep)
+    config = driver("WarmTdmConfig")(boardType='Bicep' if bicep else 'Rev1')
     for name, offset, bit, size, mode in [
         ("DacOutputEnable", 0x3C, 0, 1, "RW"),
         ("DacReady", 0x40, 0, 1, "RO"),

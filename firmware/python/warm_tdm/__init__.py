@@ -31,8 +31,11 @@ from ._PidDebuggerFp import *
 from ._PidLockMonitor import *
 from ._PidDebugFilter import *
 from ._BoardTemp import *
+from ._ColumnRev1Board import *
 from ._ColumnFpgaBoard import *
+from ._ColumnRev1AwaXeBoard import *
 from ._ColumnAwaXeFpgaBoard import *
+from ._RowRev1Board import *
 from ._RowFpgaBoard import *
 from ._WarmTdmCommon import *
 from ._WarmTdmCore import *

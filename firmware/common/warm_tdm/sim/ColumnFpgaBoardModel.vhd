@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------
--- Title      : Testbench for design "ColumnFpgaBoard"
+-- Title      : Testbench for design "ColumnBoard"
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
 -- Platform   : 
@@ -228,7 +228,7 @@ architecture sim of ColumnFpgaBoardModel is
 
 begin
 
-   U_ColumnFpgaBoard_1 : entity warm_tdm.ColumnFpgaBoard
+   U_ColumnFpgaBoard_1 : entity warm_tdm.ColumnBoard
       generic map (
          TPD_G                   => TPD_G,
          SIMULATION_G            => SIMULATION_G,

@@ -66,7 +66,7 @@ the readout sequence / number of time slots) — never physical hardware:
 - `MaxRows` variable = `config.maxRows` — reported max logical rows.
 - `_setRowMap`'s `ram` list — indexed by logical row.
 - RTL `ROW_ADDR_BITS_G` — logical address space width: `maxRows = 2**bits`
-  (8 → 256 default; the `ColumnFpgaBoard160Coord` target uses 5 → 32).
+  (8 → 256 default; the `Rev1K160ColumnInt1G` target uses 5 → 32).
 
 Physical addressing (`rsBoard`/`rsAddr`) is the *content/values* of the map,
 never the *count*.
@@ -98,7 +98,7 @@ all mean "max logical rows" but only some track `config.maxRows`:
 - **`rowAddrBits`** = the deployed RTL generic `ROW_ADDR_BITS_G` (range 3..8).
   The firmware row RAMs are `2**rowAddrBits` deep. A property of the **bitfile**,
   not a software choice; software cannot read it back, so it must be told
-  (`--rowAddrBits`, default 8 → depth 256; the `ColumnFpgaBoard160Coord` target
+  (`--rowAddrBits`, default 8 → depth 256; the `Rev1K160ColumnInt1G` target
   builds with 5 → depth 32).
 - **`maxRows`** = how many row slots the **software** maps into Rogue variables
   and sizes the RowMap RAM for. Bounded by the hardware depth:

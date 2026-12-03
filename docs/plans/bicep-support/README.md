@@ -9,7 +9,7 @@ is implemented locally: opt-in reset/power policy, synchronized rail status and
 carrier identity, effective XADC routing, and low-level Python register profiles.
 The implemented interfaces and limits are in the
 [firmware guide](../../../firmware/FIRMWARE_GUIDE.md#bicep-carrier-support-foundation).
-Existing board tops retain the default legacy profile. The three development
+Existing board tops retain the default Rev1 profile. The three development
 targets and their two physical wrappers/pinouts now exist; the
 [target catalog](../../../firmware/targets/README.md#bicep-development-targets)
 describes the initial role/part/depth choices and default output inhibits. They remain
@@ -108,6 +108,40 @@ The timing RX clock inversion is user-confirmed; RTL compensation is implemented
 and covered by the vendor-model regression described in phase 3.
 Detailed uncertainties remain in findings BCP-01 through BCP-10 of the analysis.
 
+## Board naming
+
+The original carrier is now named **Rev1**, alongside **Bicep**. Python common
+and timing devices use `boardType='Rev1'/'Bicep'`; RTL uses the `WarmTdmBoardType`
+enum (`REV1_C`/`BICEP_C`) through `BOARD_TYPE_G`. Rev2 is intentionally unsupported
+until its own hardware profile exists, even if it resembles Bicep.
+
+Rev1 target directories, release entries and pinouts carry the Rev1 name.
+Target names order carrier, FPGA, daughter board and firmware options, for example
+`Rev1K325ColumnInt1G` and `BicepK325Row`. `K160`/`K325` identify Kintex-7 parts
+and separate the carrier revision from the FPGA size without punctuation.
+A `1G`/`10G` suffix identifies a coordinator; followers omit
+the suffix and instantiate no hardware Ethernet. The separate `Coord` marker
+and literal `Board` are omitted from target names. Column targets explicitly
+identify `Int`/`Fp`, including the older 160T and AwaXe configurations.
+`ColumnBoard` and `RowBoard` are the shared RTL applications; their instance
+hierarchy is unchanged. Explicit Rev1 Python classes coexist with compatibility
+classes for the previous names. HardwareGroup device paths remain unchanged.
+Python board selection is checked by the CLI; the concrete board constructors
+pass fixed profiles. Shared device constructors trust that selection, so direct
+callers must supply a supported `boardType`. There is no repeated validation
+helper or additional device base class.
+See the [software migration notes](../../../software/SOFTWARE_GUIDE.md#carrier-names-and-compatibility).
+
+Naming validation: 54 local RTL/target-loader/register/helper tests and 17
+subtests passed, plus 11 actual-Rogue monitoring/profile/compatibility tests and
+the CLI selection test. Rev1 and Bicep reset, power, startup and thermistor
+behavior retain regression coverage. No Vivado build or hardware acceptance
+was performed for this rename.
+The subsequent target-name reorder passed all 27 target-loader/pinout/catalog
+checks, including FPGA part, Ethernet suffix and PID selection consistency. Historical
+build results below use current target names; archived artifacts retain the
+names used when those images were built.
+
 ## Proposed implementation choices
 
 - Keep target directories as thin Makefile/Tcl/build-hook configurations. Put
@@ -126,8 +160,8 @@ Detailed uncertainties remain in findings BCP-01 through BCP-10 of the analysis.
   metadata. Do not repurpose `BoardId`, which is the PGP ring address. Python
   selects the matching board profile and checks compatibility before startup
   writes. Existing software selection remains valid for existing targets.
-- Implemented development target set: `ColumnBicepBoard325Int1G` (coordinator),
-  `ColumnBicepBoard325Int` (follower), and `RowBicepBoard325` (follower).
+- Implemented development target set: `BicepK325ColumnInt1G` (coordinator),
+  `BicepK325ColumnInt` (follower), and `BicepK325Row` (follower).
   Use `XC7K325TFFG676-2`, 250/156.25 MHz references and `prom` packaging,
   following the October export. No existing targets are renamed. Preserve `USE_FLOAT_PID_G` so FP siblings can
   be added without another implementation; qualify FP/10G variants when selected.
@@ -246,10 +280,10 @@ legacy rerun used an equivalent scalar query with the same four assignments.
 
 | Target | Routed WNS / WHS (ns) | Missing input / output delays | Result |
 | --- | --- | --- | --- |
-| `RowBicepBoard325` | +0.171 / +0.049 | 22 / 151 | Full build and strict guard pass |
-| `ColumnBicepBoard325Int` | +0.139 / +0.052 | 41 / 162 | Full build and strict guard pass |
-| `ColumnBicepBoard325Int1G` | +0.025 / +0.050 | 41 / 165 | Corrected implementation, images and guard pass |
-| `ColumnFpgaBoard325Int1G` | +0.223 / +0.049 | 30 / 167 | Corrected implementation and images pass |
+| `BicepK325Row` | +0.171 / +0.049 | 22 / 151 | Full build and strict guard pass |
+| `BicepK325ColumnInt` | +0.139 / +0.052 | 41 / 162 | Full build and strict guard pass |
+| `BicepK325ColumnInt1G` | +0.025 / +0.050 | 41 / 165 | Corrected implementation, images and guard pass |
+| `Rev1K325ColumnInt1G` | +0.223 / +0.049 | 30 / 167 | Corrected implementation and images pass |
 
 Completed BICEP results have zero setup/hold total negative slack and no
 unclocked or unconstrained internal endpoints. Configuration-voltage and

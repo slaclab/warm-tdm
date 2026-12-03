@@ -22,12 +22,13 @@ library surf;
 use surf.StdRtlPkg.all;
 
 library warm_tdm;
+use warm_tdm.WarmTdmPkg.all;
 use warm_tdm.TimingPkg.all;
 
 entity WarmTdmPowerSync is
    generic (
       TPD_G   : time    := 1 ns;
-      BICEP_G : boolean := false);
+      BOARD_TYPE_G: WarmTdmBoardType := REV1_C);
    port (
       -- Timing word-clock domain; syncPulse is the registered divider rollover.
       clk       : in  sl;
@@ -37,8 +38,8 @@ entity WarmTdmPowerSync is
       cfgB      : in  slv(1 downto 0);
       cfgC      : in  slv(1 downto 0);
       idle      : out sl := '1';
-      pwrSyncA  : out sl := ite(BICEP_G, '1', '0');
-      pwrSyncB  : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncA  : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
+      pwrSyncB  : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
       pwrSyncC  : out sl := '1');
 end entity WarmTdmPowerSync;
 
@@ -51,7 +52,7 @@ architecture rtl of WarmTdmPowerSync is
    end record;
 
    constant REG_INIT_C : RegType := (
-      levels => ite(BICEP_G, "111", "100"),
+      levels => ite(BOARD_TYPE_G = BICEP_C, "111", "100"),
       phase  => '1',
       idle   => '1');
 
@@ -70,7 +71,7 @@ begin
          1 => cfgB,
          2 => cfgC);
 
-      if BICEP_G then
+      if BOARD_TYPE_G = BICEP_C then
          if syncPulse = '1' then
             v.phase := not r.phase;
             for i in modes'range loop

@@ -11,7 +11,7 @@ import warm_tdm
 
 class WarmTdmCore(pr.Device):
     def __init__(self, local_therm_channels=None, fe_therm_channels=None,
-                 disable_timing_tx=False, ethPresent=True, *, bicep=False,
+                 disable_timing_tx=False, ethPresent=True, *, boardType='Rev1',
                  pacShunts=None, localThermistorCalibration=None,
                  feThermistorCalibration=None, **kwargs):
         super().__init__(**kwargs)
@@ -19,7 +19,7 @@ class WarmTdmCore(pr.Device):
         self.add(warm_tdm.WarmTdmCommon(
             offset = 0x00000000,
             expand = True,
-            bicep=bicep,
+            boardType=boardType,
             pacShunts=pacShunts,
             localThermistorCalibration=localThermistorCalibration,
             feThermistorCalibration=feThermistorCalibration,
@@ -29,7 +29,7 @@ class WarmTdmCore(pr.Device):
         self.add(warm_tdm.Timing(
             offset = 0x01000000,
             disable_tx = disable_timing_tx,
-            bicep=bicep,
+            boardType=boardType,
             expand = True))
 
         self.add(warm_tdm.ComCore(

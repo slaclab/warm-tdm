@@ -10,7 +10,7 @@ import pyrogue as pr
 import warm_tdm
 
 class WarmTdmConfig(pr.Device):
-    def __init__(self, *, bicep=False, **kwargs):
+    def __init__(self, *, boardType='Rev1', **kwargs):
         super().__init__(**kwargs)
 
         self.add(pr.RemoteVariable(
@@ -87,10 +87,10 @@ class WarmTdmConfig(pr.Device):
         # Opt-in until board constructors provide the complete BICEP profile.
         # Older firmware has no registers at these offsets; do not probe them
         # as part of the default legacy tree's ReadAll.
-        if bicep:
+        if boardType == 'Bicep':
             self.add(pr.RemoteVariable(
                 name='CarrierType', mode='RO', offset=0x30, bitSize=8,
-                enum={0: 'Legacy', 1: 'BICEP'}, groups=['NoConfig'],
+                enum={0: 'Rev1', 1: 'Bicep'}, groups=['NoConfig'],
                 description='Compiled carrier profile; independent of PGP BoardId.'))
             self.add(pr.RemoteVariable(
                 name='CarrierCapabilities', mode='RO', offset=0x34, bitSize=32,

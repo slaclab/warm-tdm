@@ -86,12 +86,12 @@ def timing_compiled(tmp_path_factory):
         path.write_text(entity + f"\narchitecture fixture of {name} is\nbegin\n{body}end architecture;\n")
         command("-i", *FLAGS, f"--work={library}", str(path))
     command("-i", *FLAGS, "--work=warm_tdm", *[str(rtl / f) for f in [
-        "TimingPkg.vhd", "TimingTx.vhd", "WarmTdmPowerSync.vhd"]])
+        "WarmTdmPkg.vhd", "TimingPkg.vhd", "TimingTx.vhd", "WarmTdmPowerSync.vhd"]])
     command("-i", *FLAGS, str(HERE / "TimingPowerTb.vhd"))
     command("-m", *FLAGS, "TimingPowerTb")
     return build
 
 
-@pytest.mark.parametrize("bicep", [False, True], ids=["legacy", "bicep"])
+@pytest.mark.parametrize("bicep", [False, True], ids=["Rev1", "Bicep"])
 def test_timing_power(timing_compiled, bicep):
     run_cocotb(timing_compiled, bicep, "TimingPowerTb", "timing_power_cocotb", 1)

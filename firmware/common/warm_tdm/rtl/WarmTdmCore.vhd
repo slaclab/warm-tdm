@@ -36,10 +36,10 @@ entity WarmTdmCore is
 
    generic (
       TPD_G                   : time                     := 1 ns;
-      BICEP_G                 : boolean                  := false;
+      BOARD_TYPE_G            : WarmTdmBoardType         := REV1_C;
       TIMING_RX_CLK_INVERT_G  : boolean               := false;
-      LOC_XADC_AUX_CHANS_G    : IntegerArray(5 downto 0) := localXadcChannels(BICEP_G);
-      FE_XADC_AUX_CHANS_G     : IntegerArray(1 downto 0) := frontEndXadcChannels(BICEP_G);
+      LOC_XADC_AUX_CHANS_G    : IntegerArray(5 downto 0) := localXadcChannels(BOARD_TYPE_G);
+      FE_XADC_AUX_CHANS_G     : IntegerArray(1 downto 0) := frontEndXadcChannels(BOARD_TYPE_G);
       SIMULATION_G            : boolean                  := false;
       SIMULATE_PGP_G          : boolean                  := true;
       SIM_PGP_PORT_NUM_G      : integer                  := 7000;
@@ -124,8 +124,8 @@ entity WarmTdmCore is
       anaPwrEn : out sl := '0';
 
       -- VR Synchronization
-      pwrSyncA : out sl := ite(BICEP_G, '1', '0');
-      pwrSyncB : out sl := ite(BICEP_G, '1', '0');
+      pwrSyncA : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
+      pwrSyncB : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
       pwrSyncC : out sl := '1';
 
       -- XADC
@@ -137,12 +137,12 @@ entity WarmTdmCore is
       asicResetB : out sl;
 
       -- Amplifier power down
-      ampPdB : out slv(7 downto 0) := (others => ite(BICEP_G, '0', '1'));
+      ampPdB : out slv(7 downto 0) := (others => ite(BOARD_TYPE_G = BICEP_C, '0', '1'));
 
       -- Aggregated config/identity bus for the data path (boardId/groupId/
       -- adcFilterEn). Pin-facing config (ledEn/anaPwrEn/asicResetB/ampPdB) is
       -- still surfaced on the individual pin ports above/below.
-      config : out WarmTdmConfigType := warmTdmConfigInit(BICEP_G);
+      config : out WarmTdmConfigType := warmTdmConfigInit(BOARD_TYPE_G);
 
       -- Status LEDs
       leds           : out slv(7 downto 0) := "00000000";
@@ -352,7 +352,7 @@ begin
    U_Timing_1 : entity warm_tdm.Timing
       generic map (
          TPD_G                  => TPD_G,
-         BICEP_G                => BICEP_G,
+         BOARD_TYPE_G                => BOARD_TYPE_G,
          TIMING_RX_CLK_INVERT_G => TIMING_RX_CLK_INVERT_G,
          SIMULATION_G           => SIMULATION_G,
          RING_ADDR_0_G          => RING_ADDR_0_G,
@@ -450,7 +450,7 @@ begin
    -------------------------------------------------------------------------------------------------
    U_WarmTdmCommon_1 : entity warm_tdm.WarmTdmCommon
       generic map (
-         BICEP_G          => BICEP_G,
+         BOARD_TYPE_G          => BOARD_TYPE_G,
          TPD_G            => TPD_G,
          SIMULATION_G     => SIMULATION_G,
          BUILD_INFO_G     => BUILD_INFO_G,

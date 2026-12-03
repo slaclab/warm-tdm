@@ -31,7 +31,7 @@ entity WarmTdmConfig is
 
    generic (
       TPD_G   : time    := 1 ns;
-      BICEP_G : boolean := false);
+      BOARD_TYPE_G: WarmTdmBoardType := REV1_C);
    port (
       axilClk         : in  sl;
       axilRst         : in  sl;
@@ -51,7 +51,7 @@ entity WarmTdmConfig is
       -- broken out to physical pins at the board top; identity/filter fields are
       -- consumed by DataPath. asicReset is a logic level (open-drain tristate is
       -- applied at the pad).
-      config : out WarmTdmConfigType := warmTdmConfigInit(BICEP_G);
+      config : out WarmTdmConfigType := warmTdmConfigInit(BOARD_TYPE_G);
       -- Asynchronous physical input, synchronized internally
       tempAlertL : in  sl);
 
@@ -71,7 +71,7 @@ architecture rtl of WarmTdmConfig is
    end record;
 
    constant REG_INIT_C : RegType := (
-      anaPwrEnAxi    => ite(BICEP_G, '0', '1'),
+      anaPwrEnAxi    => ite(BOARD_TYPE_G = BICEP_C, '0', '1'),
       asicReset      => '1',
       adcFilterEn    => (others => '0'),
       groupId        => (others => '0'),
@@ -84,9 +84,9 @@ architecture rtl of WarmTdmConfig is
    signal rin : RegType;
 
    signal tempAlertSync    : sl;
-   constant CARRIER_TYPE_C : slv(7 downto 0) := toSlv(ite(BICEP_G, 1, 0), 8);
+   constant CARRIER_TYPE_C : slv(7 downto 0) := toSlv(ite(BOARD_TYPE_G = BICEP_C, 1, 0), 8);
    -- Bit 0: rail-good; bit 1: guarded HIGH/OSC SYNC; bit 2: DAC startup.
-   constant CARRIER_CAPS_C : slv(31 downto 0) := toSlv(ite(BICEP_G, 7, 0), 32);
+   constant CARRIER_CAPS_C : slv(31 downto 0) := toSlv(ite(BOARD_TYPE_G = BICEP_C, 7, 0), 32);
 
 begin
 
@@ -124,7 +124,7 @@ begin
 
       axiSlaveRegisterR(axilEp, X"30", 0, CARRIER_TYPE_C);
       axiSlaveRegisterR(axilEp, X"34", 0, CARRIER_CAPS_C);
-      if BICEP_G then
+      if BOARD_TYPE_G = BICEP_C then
          axiSlaveRegisterR(axilEp, X"38", 0, startupStatus.railGood);
          axiSlaveRegister(axilEp, X"3C", 0, v.dacEnable);
          axiSlaveRegisterR(axilEp, X"40", 0, startupStatus.ready);

@@ -55,7 +55,7 @@ def compiled(tmp_path_factory):
     return build
 
 
-@pytest.mark.parametrize("bicep", [False, True], ids=["legacy", "bicep"])
+@pytest.mark.parametrize("bicep", [False, True], ids=["Rev1", "Bicep"])
 def test_board_support(compiled, bicep):
     run_cocotb(compiled, bicep, "BoardSupportTb", "board_support_cocotb", 4)
 
@@ -64,7 +64,7 @@ def run_cocotb(compiled, bicep, bench, module, case_count):
     from cocotb_tools.config import lib_name_path
     import find_libpython
 
-    name = "bicep" if bicep else "legacy"
+    name = "Bicep" if bicep else "Rev1"
     log = compiled / f"{name}.log"
     results = compiled / f"{name}.xml"
     env = dict(os.environ, LIBPYTHON_LOC=find_libpython.find_libpython(),
@@ -75,7 +75,7 @@ def run_cocotb(compiled, bicep, bench, module, case_count):
     with log.open("w") as stream:
         process = subprocess.Popen([
             "ghdl", "-r", *FLAGS, bench,
-            f"-gBICEP_G={str(bicep).lower()}",
+            f"-gBOARD_TYPE_G={'BICEP_C' if bicep else 'REV1_C'}",
             f"--vpi={lib_name_path('vpi', 'ghdl')}",
             "--assert-level=error", "--ieee-asserts=disable", "--stop-time=500us",
         ], cwd=compiled, stdout=stream, stderr=subprocess.STDOUT,
@@ -171,6 +171,6 @@ end package;
 
     for entity in ["WarmTdmDacStartup", "WarmTdmBoardStartup", "SerialDacDriver", "FeSpi", "FastDacDriver", "RowDacDriver", "WarmTdmPowerSync", "WarmTdmXadcWiring", "WarmTdmConfig",
                    "TimingTx", "TimingRx", "Timing", "WarmTdmCommon", "WarmTdmCore",
-                   "ColumnFpgaBoard", "ColumnFpgaBoardAwaXe", "RowFpgaBoard", "ColumnBicepBoard",
+                   "ColumnBoard", "ColumnRev1BoardAwaXe", "RowBoard", "ColumnBicepBoard",
                    "RowBicepBoard"]:
         load("warm_tdm", entity, full=True)

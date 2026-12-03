@@ -23,7 +23,7 @@ class WarmTdmCommon(pr.Device):
                  local_therm_channels       = None,
                  fe_therm_channels          = None,
                  *,
-                 bicep                      = False,
+                 boardType                  = 'Rev1',
                  pacShunts                  = None,
                  localThermistorCalibration = None,
                  feThermistorCalibration    = None,
@@ -34,14 +34,14 @@ class WarmTdmCommon(pr.Device):
             offset = 0x0000))
 
         self.add(warm_tdm.WarmTdmConfig(
-            bicep = bicep,
+            boardType = boardType,
             offset = 0x7000))
 
         # XADC channel order follows the physical thermistor connectors.
-        if bicep:
+        if boardType == 'Bicep':
             default_local_channels = [0, 8, 1, 9, 2, 10]
             default_fe_channels    = [3, 11]
-        else:
+        elif boardType == 'Rev1':
             default_local_channels = [9, 10, 1, 11, 0, 3]
             default_fe_channels    = [2, 8]
 
@@ -54,7 +54,7 @@ class WarmTdmCommon(pr.Device):
         fe_therm_channels    = list(fe_therm_channels)
 
         self.add(surf.xilinx.Xadc(
-            enabled = bicep,
+            enabled = boardType == 'Bicep',
             offset = 0x00001000,
             groups = ['NoConfig'],
             auxChannels = local_therm_channels + fe_therm_channels))
@@ -81,7 +81,7 @@ class WarmTdmCommon(pr.Device):
 
         # Amp Powerdown at 0x4000
 
-        if bicep:
+        if boardType == 'Bicep':
             if pacShunts is None:
                 pacShunts = (None, None)
             elif len(pacShunts) != 2:
@@ -100,7 +100,7 @@ class WarmTdmCommon(pr.Device):
                 shuntResistors = pacShunts[1]))
 
             self.add(surf.devices.ti.Tmp451(offset=0x100000))
-        else:
+        elif boardType == 'Rev1':
             self.add(surf.devices.nxp.Sa56004x(
                 enabled=False, groups=['NoConfig'], offset=0x100000))
 
@@ -122,16 +122,16 @@ class WarmTdmCommon(pr.Device):
 
         self.add(warm_tdm.BoardTemp(
             name = 'BoardTemp',
-            bicep = bicep,
+            boardType = boardType,
             xadc = self.Xadc,
             local_therm_channels = local_therm_channels,
             fe_therm_channels = fe_therm_channels,
-            sa56004x = None if bicep else self.Sa56004x,
-            tmp451 = self.Tmp451 if bicep else None,
+            sa56004x = None if boardType == 'Bicep' else self.Sa56004x,
+            tmp451 = self.Tmp451 if boardType == 'Bicep' else None,
             localThermistorCalibration = localThermistorCalibration,
             feThermistorCalibration = feThermistorCalibration))
 
-        if bicep:
+        if boardType == 'Bicep':
             @self.command()
             def ReadMonitors():
                 """Refresh both rail monitors and read paired temperature bytes."""

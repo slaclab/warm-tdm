@@ -17,6 +17,7 @@ use ieee.std_logic_1164.all;
 library surf;
 use surf.StdRtlPkg.all;
 library warm_tdm;
+use warm_tdm.WarmTdmPkg.all;
 
 entity ColumnBicepBoard is
    generic (
@@ -168,10 +169,10 @@ begin
    auxSleep <= dacSleep(0);
    lemoOut <= (others => '0');
 
-   U_Application : entity warm_tdm.ColumnFpgaBoard
+   U_Application : entity warm_tdm.ColumnBoard
       generic map (
          TPD_G                   => TPD_G,
-         BICEP_G                 => true,
+         BOARD_TYPE_G                 => BICEP_C,
          TIMING_RX_CLK_INVERT_G  => TIMING_RX_CLK_INVERT_G,
          SIMULATION_G            => SIMULATION_G,
          SIMULATE_PGP_G          => SIMULATE_PGP_G,

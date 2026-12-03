@@ -56,13 +56,17 @@ uses test-only finite binary32 models. Their oracle uses independent exact
 arithmetic. Do not select VCS through `WARM_TDM_SIM` to turn this into a
 generated-IP test: use the native target below.
 
-The carrier/startup regression checks both legacy and BICEP profiles:
+The carrier/startup regression checks both Rev1 and Bicep profiles:
 
 ```bash
 .venv/bin/python -m pytest tests/warm_tdm/board_support software/tests/test_bicep_register_profiles.py -q
 ```
 
-The BICEP monitoring tree has an additional actual-Rogue check:
+The same suite executes the Rev1 and Bicep target loaders and checks the renamed
+release catalog against the aggregate Makefile. CLI defaults and compatibility
+names can be checked with `python -m pytest software/tests/test_board_selection.py -q`.
+
+The monitoring trees have an additional actual-Rogue check:
 
 ```bash
 python -m pytest software/tests/test_bicep_monitoring.py -q
@@ -71,7 +75,9 @@ python -m pytest software/tests/test_bicep_monitoring.py -q
 Use a Rogue-capable Python environment with `firmware/submodules/surf/python`
 on `PYTHONPATH`. It loads the production common/core dependencies without the
 GUI/amplifier package imports and starts both profile trees against memory
-emulation; it skips explicitly without Rogue. Transport and sensor-driver
+emulation; it also checks compatibility classes. Unsupported board selections
+are checked at the CLI boundary by `test_board_selection.py`.
+It skips explicitly without Rogue. Transport and sensor-driver
 checks live in the [SURF I2C tests](../firmware/submodules/surf/tests/protocols/i2c/README.md).
 Those check wire transactions and modeled register access, not physical sensor
 accuracy or a Vivado build.

@@ -24,8 +24,8 @@ use warm_tdm.WarmTdmPkg.all;
 
 entity WarmTdmXadcWiring is
    generic (
-      LOC_XADC_AUX_CHANS_G : IntegerArray(5 downto 0) := LEGACY_LOC_XADC_C;
-      FE_XADC_AUX_CHANS_G  : IntegerArray(1 downto 0) := LEGACY_FE_XADC_C);
+      LOC_XADC_AUX_CHANS_G : IntegerArray(5 downto 0) := REV1_LOC_XADC_C;
+      FE_XADC_AUX_CHANS_G  : IntegerArray(1 downto 0) := REV1_FE_XADC_C);
    port (
       localThermistorP : in slv(5 downto 0);
       localThermistorN : in slv(5 downto 0);

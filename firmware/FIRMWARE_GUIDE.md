@@ -13,7 +13,7 @@ apply Vivado file properties). Dependencies and generated IP retain their own
 language settings.
 
 Generic defaults may therefore reference earlier generics, as in
-`localXadcChannels(BICEP_G)`. Keep the referenced generic earlier in the list.
+`localXadcChannels(BOARD_TYPE_G)`. Keep the referenced generic earlier in the list.
 When using an existing Vivado project, reload its sources or update the affected
 files' `FILE_TYPE` to `VHDL 2008` so the project reflects loader changes.
 
@@ -126,9 +126,10 @@ Platform-split entities:
 
 ### BICEP carrier support foundation
 
-The `bicep-support` branch adds an opt-in `BICEP_G` to `WarmTdmCore`, propagated
-through common configuration and timing. Its default is `false`; existing board
-tops retain the legacy profile. Three BICEP development targets now connect
+`WarmTdmCore` selects the carrier with `BOARD_TYPE_G : WarmTdmBoardType`,
+propagated through common configuration and timing. `REV1_C` (the default) and
+`BICEP_C` are defined in `WarmTdmPkg`; role, FPGA size and front end remain
+separate selections. Rev2 has no supported profile yet. Three BICEP development targets now connect
 physical wrappers to the shared row/column applications; see the
 [target catalog](targets/README.md#bicep-development-targets). Front-end mapping, the full Python board tree and
 hardware qualification remain tracked in the
@@ -182,13 +183,13 @@ RailGood bits 0 through 10 correspond to 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA,
 appropriate for status levels; it is not an atomic snapshot or a readiness
 qualification. The board top must provide the physical signals in this order.
 
-`WarmTdmConfig(bicep=True)` exposes those new registers in Python; the default
+`WarmTdmConfig(boardType='Bicep')` exposes those new registers in Python; the default
 constructor omits them so existing firmware's `ReadAll` does not touch unsupported
-addresses. `TimingTx(bicep=True)` exposes HIGH/OSC modes, divider limits and
+addresses. `TimingTx(boardType='Bicep')` exposes HIGH/OSC modes, divider limits and
 `PwrSyncIdle`, and omits the legacy `AnaPowerOn/Off` commands. These are low-level opt-ins; the complete
 BICEP board tree and startup compatibility check remain incomplete. The common
-monitoring profile is available through `WarmTdmCommon(bicep=True)` and
-`WarmTdmCore(bicep=True)`.
+monitoring profile is available through `WarmTdmCommon(boardType='Bicep')` and
+`WarmTdmCore(boardType='Bicep')`.
 
 XADC routing now uses `WarmTdmXadcWiring`, with the same mapping generics that
 select the sequencer channels. Defaults preserve the former hardcoded legacy
@@ -243,7 +244,7 @@ build guidance.
 | `WarmTdmCore.xdc` | `common/warm_tdm/xdc/` | Cross-domain false paths, async clock groups |
 | `WarmTdmCore_1g.xdc` | `common/warm_tdm/xdc/` | 1G Ethernet clock groups |
 | `WarmTdmCore_10g.xdc` | `common/warm_tdm/xdc/` | 10G Ethernet clock groups |
-| `ColumnFpgaBoard.xdc`, `ColumnFpgaBoardAwaXe.xdc`, `RowFpgaBoard.xdc` | `common/warm_tdm/xdc/` | Board pin assignments and I/O standards |
+| `ColumnRev1Board.xdc`, `ColumnRev1BoardAwaXe.xdc`, `RowRev1Board.xdc` | `common/warm_tdm/xdc/` | Board pin assignments and I/O standards |
 
 Each active target's `ruckus.tcl` explicitly loads its board pinout and
 `WarmTdmCore.xdc`. Coordinator targets additionally load `WarmTdmCore_1g.xdc`
@@ -528,7 +529,7 @@ column updates retain IQSEL through clock pulses. Neither engine performs normal
 manual/timed updates while outputs are disabled. Initialization finishes only
 after both update-clock pulses have fallen.
 
-On `bicep-support`, `ColumnFpgaBoard` instantiates `FeSpi` for the front-end
+On `bicep-support`, `ColumnBoard` instantiates `FeSpi` for the front-end
 serial DACs. It owns the slow-DAC and TES SPI engines, TES relay/LDAC registers,
 and board-specific reset and output gating. The board crossbar retains the
 existing FE SPI (`0xC0800000`), TES controls (`0xC0900000`) and TES SPI

@@ -22,6 +22,7 @@ use surf.StdRtlPkg.all;
 use surf.AxiLitePkg.all;
 
 library warm_tdm;
+use warm_tdm.WarmTdmPkg.all;
 use warm_tdm.TimingPkg.all;
 
 entity TimingRxPolarityTb is
@@ -76,7 +77,7 @@ begin
    U_Tx : entity warm_tdm.TimingTx
       generic map (
          TPD_G        => TPD_C,
-         BICEP_G      => true,
+         BOARD_TYPE_G      => BICEP_C,
          RING_ADDR_0_G => true,
          SIMULATION_G => true)
       port map (
