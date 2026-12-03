@@ -12,6 +12,17 @@ electrical signoff. Findings describe the supplied drawings and current source,
 not measurements of assembled hardware. The active handoff is
 [BICEP support](../plans/bicep-support/README.md).
 
+**Later assembly evidence (2026-12-03):** the
+[C00 loading corrections and circuit rework](bicep-fpga-loading.md) transcribe a
+2026-11-03 board-tracking update. It distinguishes wrong-BOM corrections from
+startup fixes, including replacement of digital-regulator U30A/B/C AND gates
+with XOR gates, enable rewiring and a PWR_SYNC_A pulldown. Consequently BCP-01's
+AND-gate static-level analysis below describes the original drawing, not the
+reworked digital supply path. The user confirms the enable rewiring and
+PWR_SYNC_A LOW for free-running digital supplies, with oscillation intended
+for synchronization. Synchronized operation remains untested pending firmware;
+see that record for the confirmed loading and remaining evidence limits.
+
 ## Evidence and revision boundary
 
 Repository baseline: `channelization`, commit
@@ -222,6 +233,30 @@ control without tying the other sources together. The analog-enable contention
 concern is therefore absent in that historical population. Retain only a
 current-population recheck for those links. The later digital-enable alternatives
 R258/R259 are absent from FPGA-JUN and remain unresolved for FPGA.
+
+**2026-12-03 loading clarification:** the user confirms R258 fitted and R259
+absent, selecting AUX_3.3V for DIG_PWR_EN. The permanent R200C rework is two
+parallel 31.6k resistors (15.8k); with R202C=4.99k this gives a nominal 3.333 V.
+The intended 15.6k design value gives 3.301 V and matches the October p15
+selection table, despite its incorrect 7.5k component annotation and p10's stale
+`C_VREG_1.8V` name. These resolve the intended digital-enable selection and the
+R200C value question, while board-by-board coverage and measured rail values
+remain separate. The user also confirms AUX_3.3V precedes FPGA VCCO, allowing
+unpowered FPGA pins to load pulled-up control signals toward ground. See the
+[loading record](bicep-fpga-loading.md#confirmed-loading-and-startup-mechanism)
+for the resulting startup dependencies, rework and remaining details. The
+preceding discussion retains the original intake evidence.
+
+The same follow-up records the user's historical measurements of approximately
+0.6 V on an FPGA-connected PGOOD net and 1.4 V on the intended 1.2 V MGT output.
+Unpowered I/O protection clamping is the working PGOOD diagnosis; 270 uA is a
+pullup-current estimate, not a measured clamp current. R232A=8.06k programs a
+nominal 1.209 V, supporting the intended correction, but original fitted value
+and post-change output remain unrecorded. A separate drawing/datasheet mismatch
+is now identified: U33A is fed from P1.8VD while TPS7A96 specifies a 1.9 V
+minimum input. See the [MGT LDO analysis](bicep-fpga-loading.md#mgt-ldo-output-setting-and-the-reported-14-v-observation)
+for evidence and limits; the resistor change does not close that input-range
+finding.
 
 **Monitoring-scale inconsistency.** FPGA pp13-18 label every R197 shunt 25mOhm,
 while the p10 table specifies 10mOhm for 1.0 V and 50mOhm for 1.8/2.0 V.

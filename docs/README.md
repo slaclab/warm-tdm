@@ -40,6 +40,9 @@ These analyses retain their stated source revisions and assumptions. They
 are useful evidence and rationale, not current tuning presets or acceptance.
 
 - [Historical measurement notebooks](reference/measurements/README.md)
+- [BICEP schematic support analysis](reference/bicep-schematic-intake.md),
+  [FPGA pin reference](reference/bicep-fpga-pins.csv), and
+  [C00 loading corrections and circuit rework](reference/bicep-fpga-loading.md)
 - [Integer/FP path comparison](reference/pid-path-comparison.md)
 - [MCE feedback-law comparison](reference/mce-controller-comparison.md)
 - [Physical PID coefficient derivation](reference/pid-coefficients.md)
