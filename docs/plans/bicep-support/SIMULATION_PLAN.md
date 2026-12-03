@@ -6,14 +6,55 @@ configuration file selects the simulated hardware, firmware options, transport
 and detector load. The build generates the matching HDL configuration and the
 manifest used to construct the software tree.
 
-Implementation is present locally; full-system vendor qualification remains open.
+Implementation is committed at `67805e34`; the fixes below are applied locally
+and uncommitted. Vendor qualification remains open.
 The [simulation README](../../../firmware/simulations/WarmTdmSystemSim/README_cosim.md)
 contains current configuration, launch and scenario instructions. Focused GHDL
 behavior/interface checks and a real Rogue tree start/stop with memory emulation
-pass. Neither is a VCS system result. SSH to both remote build hosts timed out,
-so Rev1 baseline equivalence, Bicep basic/multiboard runs and affected production
-builds remain unverified. The prior Rev1 settings were recorded from source;
-a pre-rename vendor baseline could not be run.
+pass. Remote access to `rdsrv419` and `rdsrv401` now works. December 3 runs use
+Vivado 2025.1, VCS X-2025.06 and Rogue 6.15.0, with the committed SURF revision
+`4cd6479a` and explicit source patches. The concurrently changed local SURF
+checkout is not part of those vendor results. Logs, manifests, script hashes,
+patches and captures are retained under the ignored local directory
+`build-evidence/systemsim-20261203/` and the servers' independent workspaces
+under `/u1/bareese/agent-builds/warm-tdm/systemsim-20261203-*`.
+
+The first vendor runs exposed and isolated several fixes: restore SystemVerilog
+file types after the pinned SURF I2C loader; give the power-bus register-table
+generic arrays explicit bounds to avoid a VCS startup crash; accept deliberate
+rejection of early output arming; enable DSP with zero gains for readout; and
+drain the final Ethernet batch before closing each capture. Readout under
+backpressure also exposed `EventBuilder` emitting headers for discarded frames.
+Suppressing all four headers with the existing burn flag passes a focused VCS
+regression with 18 dropped events and intact masked recovery; the original RTL
+fails recovery. Corrected Rev1 passes its complete scenario, including exact
+row masking despite reported FIFO drops; this is functional validation, not a
+lossless-throughput result. Bicep basic also passes its corrected acquisition
+rerun through the PGP ring. Both multiboard runs were intentionally stopped
+when the user requested wrap-up; unfinished checks remain unverified.
+
+| Configuration | Current vendor result | Local evidence directory |
+|---|---|---|
+| Rev1 basic, corrected | PASS: timing/register transport, ADC alignment, all eight columns and both rows, exact row mask | `rev1-final/` |
+| Bicep basic, first scenario | Nine check groups pass through ADC alignment; acquisition fails with the superseded capture helper | `bicep-peripherals/` |
+| Bicep basic, corrected acquisition | PASS: initialization/arming, timing/register transport, ADC alignment, all eight columns and both rows, exact row mask; peripheral checks excluded | `bicep-acquisition/` |
+| Bicep multiboard, peripheral scenario | INTERRUPTED: timing/register access, missing-rail/power-cycle/arming checks and telemetry/NACK recovery pass; connector and later checks incomplete | `multiboard-peripherals/` |
+| Bicep multiboard, corrected acquisition | INTERRUPTED: timing/register access and initialization/arming pass; ADC calibration and acquisition incomplete | `multiboard-acquisition/` |
+
+Evidence directories are relative to `build-evidence/systemsim-20261203/`.
+Completed scenario results retain their manifest and scenario SHA-256. The
+interrupted runs have explicit `partial-result.json` files derived from completed
+PASS markers in their logs, plus shutdown records. Split runs do not establish
+one uninterrupted full-scenario pass after all injected faults. All task-owned
+remote runs have stopped and their evidence has been retrieved locally.
+
+Next: run the full Bicep basic and multiboard scenarios with these fixes,
+recording the chosen SURF revision explicitly. Complete multiboard connector,
+fault recovery, both ADC alignments, readout routing and exact masking.
+
+Rev1 equivalence to a pre-rename vendor baseline and affected production builds
+remain unverified. The prior Rev1 settings were recorded from source; a
+pre-rename vendor baseline has not been run.
 
 A focused GHDL column-FEB fixture also exposes a time-zero overflow in the
 unchanged `ColumnFebSaBiasAmp`: uninitialized real-valued signals enter its gain

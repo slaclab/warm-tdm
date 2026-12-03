@@ -211,32 +211,35 @@ begin
             end if;
 
          -- Word 0: shared frame-identity header (formatType/version/groupId/
-         -- boardId). SOF is set here for the whole frame.
+         -- boardId). SOF is set here for the whole frame. A burned frame must
+         -- suppress its headers as well as its samples and trailer.
          when DO_HEADER_0_S =>
             emitFrameHeaderWord0(
                axisConfig => EVENT_AXIS_CFG_C,
                axisMaster => v.eventAxisMaster,
                formatType => FRAME_FORMAT_READOUT_C,
                boardId    => "00000" & config.boardId,
-               groupId    => config.groupId);
+               groupId    => config.groupId,
+               valid      => not r.burn);
             v.state := DO_HEADER_1_S;
 
          -- Word 1: 64-bit absolute-ns timestamp (supersedes the old runTime word).
          when DO_HEADER_1_S =>
             emitFrameHeaderWord1(
                axisMaster  => v.eventAxisMaster,
-               timestampNs => fifoRunTimeNs);
+               timestampNs => fifoRunTimeNs,
+               valid       => not r.burn);
             v.state := DO_HEADER_2_S;
 
          -- Word 2: readout structural counter (daqReadoutCount).
          when DO_HEADER_2_S =>
-            v.eventAxisMaster.tValid             := '1';
+            v.eventAxisMaster.tValid             := not r.burn;
             v.eventAxisMaster.tData(63 downto 0) := fifoDaqReadoutCount(63 downto 0);
             v.state                              := DO_HEADER_3_S;
 
          -- Word 3: readout structural counter (rowSeqCount); prefetch first data.
          when DO_HEADER_3_S =>
-            v.eventAxisMaster.tValid             := '1';
+            v.eventAxisMaster.tValid             := not r.burn;
             v.eventAxisMaster.tData(63 downto 0) := fifoRowSeqCount(63 downto 0);
             v.fifoRdEn                           := '1';
             v.state                              := DO_DATA_S;

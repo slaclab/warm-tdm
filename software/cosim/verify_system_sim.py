@@ -13,12 +13,12 @@ Vendor simulations can take minutes per simulated millisecond. --timeout is
 wall time; model settling/fault durations use the simulator's tick counter.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
 import time
-from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'software/python'))
@@ -42,6 +42,7 @@ def run(args):
     manifest = read_manifest(args.manifest)
     args.output.mkdir(parents=True, exist_ok=True)
     report = dict(result='FAIL', manifest=manifest, checks=[], artifacts=[],
+                  scenarioSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   softwareCommit=subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip())
     root = None
     started = False
@@ -98,8 +99,10 @@ def run(args):
                 require(control.status(i) & (1 << 12), 'DAC sleep did not assert')
                 control.set_stimulus(i, rail_fault=1 << 6)
                 cfg.AnaPwrEn.set(True)
-                cfg.DacOutputEnable.set(True)
+                # This early request must be discarded by the startup FSM.
+                cfg.DacOutputEnable.set(True, verify=False)
                 settle(20000)
+                require(not cfg.DacOutputEnable.get(), 'Early output-enable request was retained')
                 require(cfg.DacStartupFault.get() & 1, 'Missing rail did not time out')
                 require(not cfg.DacReady.get() and not cfg.DacOutputsEnabled.get(), 'Missing rail allowed outputs')
                 control.set_stimulus(i)
@@ -243,15 +246,44 @@ def run(args):
             board.InitDacAdc()
             require(board.Ad9681Alignment.Outcome.get() == 2, 'ADC alignment did not pass')
             board.ZeroFastDacs()
+            # Readout samples are produced by the enabled DSP pipeline. Zero
+            # gains exercise that pipeline without applying feedback corrections.
+            for dsp in board.DataPath.AdcDsp.values():
+                for name in ('P_Coef', 'I_Coef', 'D_Coef'):
+                    if hasattr(dsp, name):
+                        getattr(dsp, name).set(0.0)
         for board in rows:
             board.ZeroFastDacs()
-        session = ops.Session(group, output=SimpleNamespace(sessiondir=str(args.output)))
+        passed('ADC alignment')
+        session = ops.Session(group)
         group.RowMap1x32()
         group.RowReadoutOrder.set([0,1])
         group.ColEnableMask.set((1 << (len(columns)*8))-1)
-        session.setup_mux(num_pts=512, sample_num=64, sample_end_offset=32, enable_pid=False)
+        session.setup_mux(num_pts=512, sample_num=64, sample_end_offset=32, enable_pid=True)
         tx.RowSequencesPerDaqReadout.set(1)
-        filename = session.take_data(args.acquire_seconds)
+
+        def capture(name):
+            writer = root.DataWriter
+            require(not writer.IsOpen.get(), 'Data writer is already open')
+            filename = str(args.output.resolve()/name)
+            writer.DataFile.set(filename)
+            report['artifacts'].append(filename)
+            try:
+                writer.Open()
+                tx.StartRun()
+                time.sleep(args.acquire_seconds)
+            finally:
+                try:
+                    tx.EndRun()
+                    # Keep the writer open while the final Ethernet batch
+                    # flushes after its 80-us idle timeout. Wall-time capture
+                    # windows may be shorter than a full batch in simulation.
+                    settle(20000)
+                finally:
+                    writer.Close()
+            return filename
+
+        filename = capture('readout.dat')
         import numpy as np
         reader = StreamReader()
         reader.readStream(filename)
@@ -261,21 +293,19 @@ def run(args):
             require(set(data) == {0,1}, f'Missing rows for column {col}')
             require(all(np.asarray(data[row]).size and np.all(np.isfinite(data[row])) for row in (0,1)),
                     f'Empty or non-finite data for column {col}')
-        report['artifacts'].append(str(filename))
         passed('ADC alignment and finite readout', columns=sorted(reader.data), rows=[0,1])
         dsp = columns[0].DataPath.AdcDsp[0]
         row_depth = 1 << manifest['config']['firmware']['rowAddrBits']
         full_mask = (1 << row_depth)-1
         dsp.RowEnableMask.set(full_mask ^ 1)
         try:
-            masked_file = session.take_data(args.acquire_seconds)
+            masked_file = capture('masked-readout.dat')
             masked = StreamReader()
             masked.readStream(masked_file)
             expected = {(col, row) for col in range(8*expected_boards) for row in (0,1)}-{(0,0)}
             actual = {(col, row) for col, data in masked.data.items() for row, values in data.items()
                       if np.asarray(values).size}
             require(actual == expected, 'Readout mask suppressed the wrong channel/row')
-            report['artifacts'].append(str(masked_file))
         finally:
             dsp.RowEnableMask.set(full_mask)
         passed('exact per-channel row mask')

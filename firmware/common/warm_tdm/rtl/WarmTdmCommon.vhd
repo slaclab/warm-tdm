@@ -183,6 +183,12 @@ architecture rtl of WarmTdmCommon is
       return ret;
    end function;
 
+   -- Materialize the dependent generic arrays with explicit bounds to avoid
+   -- a VCS startup crash with the four-device Bicep power-bus map.
+   constant POWER_TABLE_ENABLE_C : BooleanArray(POWER_DEVICE_MAP_C'range)            := powerTableEnable;
+   constant POWER_REG_TABLE_C    : I2cAxiLiteRegTableArray(POWER_DEVICE_MAP_C'range) :=
+      (others => PAC1954_REG_TABLE_C);
+
    signal locAxilWriteMasters : AxiLiteWriteMasterArray(NUM_AXIL_MASTERS_C-1 downto 0);
    signal locAxilWriteSlaves  : AxiLiteWriteSlaveArray(NUM_AXIL_MASTERS_C-1 downto 0);
    signal locAxilReadMasters  : AxiLiteReadMasterArray(NUM_AXIL_MASTERS_C-1 downto 0);
@@ -410,8 +416,8 @@ begin
       generic map (
          TPD_G             => TPD_G,
          DEVICE_MAP_G      => POWER_DEVICE_MAP_C,
-         REG_TABLE_EN_G    => powerTableEnable,
-         REG_TABLE_G       => (others => PAC1954_REG_TABLE_C),
+         REG_TABLE_EN_G    => POWER_TABLE_ENABLE_C,
+         REG_TABLE_G       => POWER_REG_TABLE_C,
          I2C_SCL_FREQ_G    => ite(SIMULATION_G, 2.0e6, 100.0E+3),
          I2C_MIN_PULSE_G   => ite(SIMULATION_G, 50.0e-9, 100.0E-9),
          AXI_CLK_FREQ_G    => AXIL_CLK_FREQ_G)                   --156.25E+6)

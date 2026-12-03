@@ -15,6 +15,9 @@ foreach obsolete {LOAD USE_FLOAT_PID ETH_10G SIM_PGP_RING VARIATION_SEED TES_CUR
    }
 }
 loadRuckusTcl $::env(TOP_DIR)/submodules/surf
+# The pinned SURF I2C loader applies VHDL 2008 to its mixed-language RTL
+# directory. Restore the SystemVerilog type before Vivado checks syntax.
+set_property file_type SystemVerilog [get_files -all "$::env(TOP_DIR)/submodules/surf/protocols/i2c/rtl/*.sv"]
 loadRuckusTcl $::env(TOP_DIR)/common/warm_tdm
 loadSource -lib warm_tdm -sim_only -path "$::env(OUT_DIR)/WarmTdmSystemSimConfigPkg.vhd" -fileType "VHDL 2008"
 loadSource -lib warm_tdm -sim_only -dir "$::env(PROJ_DIR)/tb" -fileType "VHDL 2008"

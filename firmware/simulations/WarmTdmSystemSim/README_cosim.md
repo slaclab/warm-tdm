@@ -108,8 +108,9 @@ Direct mode are selectors; the old TCP PGP link implementation is disabled.
 Endpoints are assigned from `portBase` (default 10000). SRP/data use port pairs;
 per-board bridge banks are spaced by 128, data starts at base+1024, and control
 at base+4096. The manifest contains actual host ports and HDL bridge bases.
-Use widely separated allocation bases (for example 10000 and 20000) for
-concurrent runs. Host bridges are on localhost. Hardware RSSI behavior and
+Use widely separated allocation bases (for example 10000 and 20000) and
+independent source/build workspaces for concurrent runs. Host bridges are on
+localhost. Hardware RSSI behavior and
 physical Ethernet PHY behavior are not covered by the TCP bridges.
 
 ## Scenarios and model observations
@@ -125,12 +126,18 @@ It verifies live identity, register/timing access, Bicep power qualification and
 explicit arming, telemetry and NACK recovery, row/column/slow/TES connector
 mapping, relay and offset behavior, rail loss, timing interruption/relock, PGP
 recovery, selected SSA response/channel isolation, ADC calibration, readout and exact masks. It retains `system-result.json`, the
-compiled configuration, timestamped fault actions and acquisition files. A
+compiled configuration, scenario SHA-256, timestamped fault actions and acquisition files. A
 failed assertion is a failed result, including cleanup failures. Runtime waits
 use simulation ticks where possible; transaction/acquisition timeouts are wall
 time. Existing `verify_cosim_readout.py`, controls/tuning/PID clients remain
 available for their more specialized checks. The integer/FP PID suite now
 resolves YAML configurations and launches from generated manifests.
+
+Bicep telemetry sweeps and ADC alignment can each take many minutes of wall
+time. `--timeout` applies to individual waits, not the complete scenario.
+The ADC alignment process exposes `Progress`, `Message` and `Outcome` for
+monitoring. Readout uses enabled DSPs with zero feedback gains and keeps the
+writer open after stopping timing until the final Ethernet batch drains.
 
 The separate `SystemSimControl` AXI memory service is simulation-only:
 
@@ -201,7 +208,7 @@ Local checks:
 
 These exercise real reusable digital models and analyze board/top integrations
 against actual child interfaces. They do not replace vendor primitives or prove
-PGP/PLL/ADC system operation. **The new presets and system scenarios still need
-Vivado/VCS qualification.** During implementation both configured remote build
-hosts timed out over SSH; no fresh vendor baseline, system run or FPGA build is
-claimed. Physical hardware acceptance remains on the Bicep workstream.
+PGP/PLL/ADC system operation. Remote Vivado/VCS runs now exercise all three
+presets; the [qualification state](../../../docs/plans/bicep-support/SIMULATION_PLAN.md)
+records completed checks, fixes, evidence and remaining coverage. Pre-rename
+Rev1 equivalence and physical hardware acceptance remain open.
