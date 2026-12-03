@@ -2,10 +2,10 @@
 -- Title      : Ad5679R Simulation Module
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
--- Platform   : 
+-- Platform   :
 -- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
--- Description: 
+-- Description: Serial AD5679R command/register and nominal voltage model.
 -------------------------------------------------------------------------------
 -- This file is part of Warm TDM. It is subject to
 -- the license terms in the LICENSE.txt file found in the top-level directory
@@ -15,6 +15,7 @@
 -- copied, modified, propagated, or distributed except according to the terms
 -- contained in the LICENSE.txt file.
 -------------------------------------------------------------------------------
+
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.std_logic_arith.all;
@@ -27,22 +28,23 @@ library warm_tdm;
 
 entity Ad5679R is
    generic (
-      TPD_G : time := 1 ns);
+      TPD_G                : time    := 1 ns;
+      EXTERNAL_REFERENCE_G : boolean := false;
+      REFERENCE_G          : real    := 2.5);
    port (
       --
-      sclk  : in  sl;
-      sdi   : in  sl;
-      sdo   : out sl;
-      syncB : in  sl;
+      sclk  : in    sl;
+      sdi   : in    sl;
+      sdo   : out   sl;
+      syncB : in    sl;
 
-      ldacB  : in sl;
-      resetB : in sl;
+      ldacB  : in    sl;
+      resetB : in    sl;
 
-      vout : out RealArray(15 downto 0));
+      vout : out   RealArray(15 downto 0));
 end entity Ad5679R;
 
-
-architecture sim of Ad5679R is
+architecture rtl of Ad5679R is
 
    constant NOP_CMD_C        : slv(3 downto 0) := "0000";
    constant WR_INP_CMD_C     : slv(3 downto 0) := "0001";
@@ -57,8 +59,6 @@ architecture sim of Ad5679R is
    constant WR_ALL_INP_CMD_C : slv(3 downto 0) := "1010";
    constant WR_ALL_DAC_CMD_C : slv(3 downto 0) := "1011";
 
-
-
    signal clk : sl;
    signal rst : sl;
 
@@ -66,23 +66,25 @@ architecture sim of Ad5679R is
    signal wrStb  : sl               := '0';
 
    type RegType is record
-      inp       : slv16Array(15 downto 0);
-      dac       : slv16Array(15 downto 0);
-      rdData    : slv(23 downto 0);
-      rdStb     : sl;
-      ldacMask  : slv(15 downto 0);
-      ldacLast  : sl;
-      wrStbLast : sl;
+      internalRef : sl;
+      inp         : slv16Array(15 downto 0);
+      dac         : slv16Array(15 downto 0);
+      rdData      : slv(23 downto 0);
+      rdStb       : sl;
+      ldacMask    : slv(15 downto 0);
+      ldacLast    : sl;
+      wrStbLast   : sl;
    end record;
 
    constant REG_INIT_C : RegType := (
-      inp       => (others => (others => '0')),
-      dac       => (others => (others => '0')),
-      rdData    => (others => '0'),
-      rdStb     => '0',
-      ldacMask  => (others => '0'),
-      ldacLast  => '0',
-      wrStbLast => '0');
+      internalRef => '1',
+      inp         => (others => (others => '0')),
+      dac         => (others => (others => '0')),
+      rdData      => (others => '0'),
+      rdStb       => '0',
+      ldacMask    => (others => '0'),
+      ldacLast    => '0',
+      wrStbLast   => '0');
 
    signal r   : RegType := REG_INIT_C;
    signal rin : RegType;
@@ -97,8 +99,8 @@ begin
          RST_HOLD_TIME_G   => 20 ns,
          SYNC_RESET_G      => true)
       port map (
-         clkP => clk,                   -- [out]
-         rst  => rst);                  -- [out]
+         clkP => clk,   -- [out]
+         rst  => rst);  -- [out]
 
    U_Spilave_1 : entity surf.SpiSlave
       generic map (
@@ -107,22 +109,23 @@ begin
          CPHA_G      => '1',
          WORD_SIZE_G => 24)
       port map (
-         clk    => clk,                 -- [in]
-         rst    => rst,                 -- [in]
-         sclk   => sclk,                -- [in]
-         mosi   => sdi,                 -- [in]
-         miso   => sdo,                 -- [out]
-         selL   => syncB,               -- [in]
-         rdData => r.rdData,            -- [in]
-         rdStb  => r.rdStb,             -- [in]
-         wrData => wrData,              -- [out]
-         wrStb  => wrStb);              -- [out]
+         clk    => clk,       -- [in]
+         rst    => rst,       -- [in]
+         sclk   => sclk,      -- [in]
+         mosi   => sdi,       -- [in]
+         miso   => sdo,       -- [out]
+         selL   => syncB,     -- [in]
+         rdData => r.rdData,  -- [in]
+         rdStb  => r.rdStb,   -- [in]
+         wrData => wrData,    -- [out]
+         wrStb  => wrStb);    -- [out]
 
    comb : process (ldacB, r, resetB, wrData, wrStb) is
-      variable v    : RegType;
-      variable cmd  : slv(3 downto 0);
-      variable addr : integer range 0 to 15;
-      variable data : slv(15 downto 0);
+      variable v       : RegType;
+      variable cmd     : slv(3 downto 0);
+      variable addr    : integer range 0 to 15;
+      variable data    : slv(15 downto 0);
+      variable voltage : RealArray(15 downto 0);
 
    begin
       v := r;
@@ -142,11 +145,14 @@ begin
                v.inp(addr) := data;
 
             when DAC_UPDATE_CMD_C =>
-               v.dac(addr) := data;
+               v.dac(addr) := r.inp(addr);
 
             when WR_DAC_CMD_C =>
                v.inp(addr) := data;
                v.dac(addr) := data;
+
+            when INT_REF_CMD_C =>
+               v.internalRef := not data(0);
 
             when LDAC_MASK_CMD_C =>
                v.ldacMask := data;
@@ -169,25 +175,36 @@ begin
                for i in 15 downto 0 loop
                   v.dac(i) := data;
                end loop;
-            when others => null;
+            when others =>
+               null;
          end case;
 
       end if;
 
-
+      for i in 0 to 15 loop
+         if (r.ldacLast = '1' and ldacB = '0') or r.ldacMask(i) = '1' then
+            v.dac(i) := v.inp(i);
+         end if;
+      end loop;
 
       if (resetB = '0') then
          v := REG_INIT_C;
       end if;
 
-
-      rin <= v;
-
+      -- Continuous voltage conversion from the retained DAC codes.
       for i in 15 downto 0 loop
-         vout(i) <= 2.5 * (real(conv_integer(r.dac(i))) / 65536.0);
+         if EXTERNAL_REFERENCE_G and r.internalRef = '1' then
+            -- Deliberately inhibit until production initialization disables the
+            -- internal reference. This is not a reference-contention model.
+            voltage(i) := 0.0;
+         else
+            voltage(i) := REFERENCE_G * real(conv_integer(r.dac(i))) / 65536.0;
+         end if;
       end loop;
 
-   end process;
+      rin  <= v;
+      vout <= voltage;
+   end process comb;
 
    seq : process (clk) is
    begin
@@ -196,5 +213,4 @@ begin
       end if;
    end process;
 
-
-end architecture sim;
+end architecture rtl;

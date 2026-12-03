@@ -29,8 +29,8 @@ frame:
 
 Run it against ANY warmTdmServer that produces real framed data:
 
-  * GroupTb cosim (Vivado 2024.1 + VCS):
-        cd firmware/simulations/GroupTb && make        # build + launch the sim
+  * WarmTdmSystemSim cosim (Vivado 2024.1 + VCS):
+        cd firmware/simulations/WarmTdmSystemSim && make        # build + launch the sim
         # in another shell, with the conda env active:
         cd software/scripts && python warmTdmServer.py --sim
         # then:

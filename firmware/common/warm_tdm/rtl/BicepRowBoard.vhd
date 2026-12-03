@@ -21,12 +21,15 @@ use warm_tdm.WarmTdmPkg.all;
 
 entity BicepRowBoard is
    generic (
-      TPD_G                  : time := 1 ns;
-      TIMING_RX_CLK_INVERT_G : boolean               := true;
-      SIMULATION_G           : boolean := false;
-      SIMULATE_PGP_G         : boolean := true;
-      BUILD_INFO_G           : BuildInfoType;
-      ROW_ADDR_BITS_G        : integer range 3 to 8 := 7);
+      TPD_G                   : time                  := 1 ns;
+      TIMING_RX_CLK_INVERT_G  : boolean               := true;
+      SIMULATION_G            : boolean               := false;
+      SIMULATE_PGP_G          : boolean               := true;
+      SIM_PGP_PORT_NUM_G      : integer               := 0;
+      SIM_ETH_SRP_PORT_NUM_G  : integer               := 8000;
+      SIM_ETH_DATA_PORT_NUM_G : integer               := 9000;
+      BUILD_INFO_G            : BuildInfoType;
+      ROW_ADDR_BITS_G         : integer range 3 to 8  := 7);
    port (
       gtRefClk0P         : in    sl;
       gtRefClk0N         : in    sl;
@@ -44,11 +47,11 @@ entity BicepRowBoard is
       timingTxClkN       : out   sl;
       timingTxDataP      : out   sl;
       timingTxDataN      : out   sl;
-      xbarDataSel        : out   slv(1 downto 0) := "00";
-      xbarClkSel         : out   slv(1 downto 0) := "00";
-      xbarMgtSel         : out   slv(1 downto 0) := "00";
-      xbarTimingSel      : out   slv(1 downto 0) := "00";
-      ampPdB             : out   slv(7 downto 0) := (others => '0');
+      xbarDataSel        : out   slv(1 downto 0)  := "00";
+      xbarClkSel         : out   slv(1 downto 0)  := "00";
+      xbarMgtSel         : out   slv(1 downto 0)  := "00";
+      xbarTimingSel      : out   slv(1 downto 0)  := "00";
+      ampPdB             : out   slv(7 downto 0)  := (others => '0');
       bootCsL            : out   sl;
       bootMosi           : out   sl;
       bootMiso           : in    sl;
@@ -57,20 +60,20 @@ entity BicepRowBoard is
       tempAlertL         : in    sl;
       pwrScl             : inout sl;
       pwrSda             : inout sl;
-      anaPwrEn           : out   sl := '0';
-      pwrSyncA           : out   sl := '1';
-      pwrSyncB           : out   sl := '1';
-      pwrSyncC           : out   sl := '1';
+      anaPwrEn           : out   sl               := '0';
+      pwrSyncA           : out   sl               := '1';
+      pwrSyncB           : out   sl               := '1';
+      pwrSyncC           : out   sl               := '1';
       sfpScl             : inout slv(1 downto 0);
       sfpSda             : inout slv(1 downto 0);
       railGood           : in    slv(10 downto 0) := (others => '0');
       lemoIn             : in    slv(1 downto 0);
       lemoOut            : out   slv(1 downto 0);
-      leds               : out   slv(7 downto 0) := "00000000";
-      conRxGreenLed      : out   sl              := '1';
-      conRxYellowLed     : out   sl              := '1';
-      conTxGreenLed      : out   sl              := '1';
-      conTxYellowLed     : out   sl              := '1';
+      leds               : out   slv(7 downto 0)  := "00000000";
+      conRxGreenLed      : out   sl               := '1';
+      conRxYellowLed     : out   sl               := '1';
+      conTxGreenLed      : out   sl               := '1';
+      conTxYellowLed     : out   sl               := '1';
       localThermistorP   : in    slv(5 downto 0);
       localThermistorN   : in    slv(5 downto 0);
       feThermistorP      : in    slv(1 downto 0);
@@ -80,33 +83,36 @@ entity BicepRowBoard is
       saFbClk            : out   slv(3 downto 0);
       saFbSel            : out   slv(3 downto 0);
       saFbReset          : out   slv(3 downto 0);
-      saFbSleep          : out   sl := '1';
+      saFbSleep          : out   sl               := '1';
       sq1FbDb            : out   slv(13 downto 0);
       sq1FbWrt           : out   slv(3 downto 0);
       sq1FbClk           : out   slv(3 downto 0);
       sq1FbSel           : out   slv(3 downto 0);
       sq1FbReset         : out   slv(3 downto 0);
-      sq1FbSleep         : out   sl := '1';
+      sq1FbSleep         : out   sl               := '1';
       sq1BiasDb          : out   slv(13 downto 0);
       sq1BiasWrt         : out   slv(3 downto 0);
       sq1BiasClk         : out   slv(3 downto 0);
       sq1BiasSel         : out   slv(3 downto 0);
       sq1BiasReset       : out   slv(3 downto 0);
-      sq1BiasSleep       : out   sl := '1';
+      sq1BiasSleep       : out   sl               := '1';
       auxDb              : out   slv(13 downto 0);
       auxWrt             : out   slv(3 downto 0);
       auxClk             : out   slv(3 downto 0);
       auxSel             : out   slv(3 downto 0);
       auxReset           : out   slv(3 downto 0);
-      auxSleep           : out   sl := '1';
-      adcPdwn            : out   sl := '1');
+      auxSleep           : out   sl               := '1';
+      adcPdwn            : out   sl               := '1');
 end entity BicepRowBoard;
 
 architecture rtl of BicepRowBoard is
+
    signal dacSleep : slv(0 downto 0);
    signal pgpTxPInt : slv(1 downto 0);
    signal pgpTxNInt : slv(1 downto 0);
+
 begin
+
    pgpTxP <= pgpTxPInt(0 downto 0);
    pgpTxN <= pgpTxNInt(0 downto 0);
 
@@ -124,6 +130,9 @@ begin
          TIMING_RX_CLK_INVERT_G => TIMING_RX_CLK_INVERT_G,
          SIMULATION_G           => SIMULATION_G,
          SIMULATE_PGP_G         => SIMULATE_PGP_G,
+         SIM_PGP_PORT_NUM_G      => SIM_PGP_PORT_NUM_G,
+         SIM_ETH_SRP_PORT_NUM_G  => SIM_ETH_SRP_PORT_NUM_G,
+         SIM_ETH_DATA_PORT_NUM_G => SIM_ETH_DATA_PORT_NUM_G,
          BUILD_INFO_G           => BUILD_INFO_G,
          RING_ADDR_0_G          => false,
          ETH_10G_G              => false,
@@ -220,4 +229,5 @@ begin
          feDacLdacB                 => open, -- [out]
          feDacResetB                => open, -- [out]
          tesDelatch                 => open); -- [out]
+
 end architecture rtl;

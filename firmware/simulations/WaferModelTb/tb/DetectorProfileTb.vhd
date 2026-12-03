@@ -18,7 +18,6 @@
 -- copied, modified, propagated, or distributed except according to the terms
 -- contained in the LICENSE.txt file.
 -------------------------------------------------------------------------------
-
 use std.env.all;
 
 library warm_tdm;
@@ -194,7 +193,7 @@ begin
       assert validLoadName("LOAD_BOARD") and validLoadName("WAFER") and
              validLoadName("WAFER_32") and validLoadName("WAFER_8X10") and
              not validLoadName("UNKNOWN")
-         report "GroupTb load-name validation is incorrect"
+         report "WarmTdmSystemSim load-name validation is incorrect"
          severity failure;
 
       wait for 1 ns;

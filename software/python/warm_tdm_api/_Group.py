@@ -71,6 +71,7 @@ class Group(pr.Device):
                  emulate=False,
                  useFloatPid=False,
                  simPgpRing=False,
+                 simEndpoints=None,
                  **kwargs):
         """
         Warm TDM Device
@@ -117,6 +118,7 @@ class Group(pr.Device):
             rowAddrBits=groupConfig.rowAddrBits,
             maxRows=groupConfig.maxRows,
             simPgpRing=simPgpRing,
+            simEndpoints=simEndpoints,
             groups=['Hardware'],
             expand=True))
 

@@ -1,4 +1,25 @@
-# VirtualClient checks against VCS
+# System simulation checks
+
+For the new Rev1/Bicep presets, build and launch using
+[WarmTdmSystemSim](../../firmware/simulations/WarmTdmSystemSim/README_cosim.md).
+Start the hardware server with `--simManifest <build>/sim-manifest.json`.
+The generated manifest and live simulator identity replace independently repeated
+structural CLI settings. Existing VirtualClient clients verify the server's
+checked digest when given this manifest; legacy manifests below remain supported
+for archived/older simulations and do not establish live identity.
+
+`verify_system_sim.py --manifest <build>/sim-manifest.json --output <results>`
+owns its Rogue tree directly: do not also run a hardware server on those endpoints.
+It covers one/two/three columns plus one row for the 32-row load, including Bicep
+power/timeouts, telemetry errors, all connector outputs, relock, ring recovery,
+selected SSA response/channel isolation, ADC alignment, finite readout and exact masks. It retains actions with simulation
+ticks and acquisition artifacts. These scenarios are implemented but have not
+been run against the new vendor system; remote build access is unavailable.
+Analog gain/compliance and detector response still require model and bench
+qualification. The existing PID/tuning suites below provide separate detector
+response scenarios; they must also be rerun on the matching configuration.
+
+## VirtualClient checks against VCS
 
 These scripts connect to an already-running `warmTdmServer --sim` using an
 actual `pyrogue.interfaces.VirtualClient` and an explicit operations `Session`.
@@ -7,7 +28,7 @@ an endpoint is VCS. Use a dedicated simulation server, with timing stopped,
 writer closed and tuning/waveform processes idle. One column board and one row
 board are required by these checks.
 
-Build/start GroupTb using [the VCS setup](../../firmware/simulations/GroupTb/README_cosim.md).
+Build/start WarmTdmSystemSim using [the VCS setup](../../firmware/simulations/WarmTdmSystemSim/README_cosim.md).
 Simulation uses Vivado 2025.1 + VCS X-2025.06; physical bitfiles use Vivado 2024.1.
 Use a compatible Rogue Python/native pair and configure its client/transport
 timeouts for slow simulated register transactions. These scripts' timing waits
@@ -34,7 +55,7 @@ candidate. Hardware criteria remain open on #68/#86/#55. A script's availability
 or a MemEmulate test is not a VCS pass. Completed #50/#60 evidence remains valid
 for its recorded setup; a new combined-candidate run is recorded on #68.
 
-The stock GroupTb can exercise timing/register/data checks. Rich sensor-model
+The stock WarmTdmSystemSim can exercise timing/register/data checks. Rich sensor-model
 tuning needs an initialized and validated sensor fixture (#98), suitable row
 select currents and amplifier settings. Do not import the sensor branch's
 additional production tuning/setup changes into #78 solely to obtain a passing
@@ -47,8 +68,9 @@ Run clients on the server host, or use a filesystem shared at the **same absolut
 path**: DataWriter and waveform files are created by the server and inspected
 by the client. `--output` contains a unique `cosim-*` directory per invocation.
 Each result includes source revisions, script copies/checksums, the local tracked
-patch, build stamps, arguments, measured values/counts and failures. The manifest
+patch, build stamps, arguments, measured values/counts and failures. For legacy manifests, this
 is operator-supplied provenance, not proof that the loaded sim matches it.
+Generated manifests additionally require the server's checked live build digest.
 Save server/model patches and VCS compile/run logs with these artifacts too.
 
 Create a manifest **in the checkout used to build the simulator**, then update
@@ -66,7 +88,7 @@ print(json.dumps({
     'server_software_commit': git('rev-parse', 'HEAD'),
     'surf_commit': git('rev-parse', 'HEAD:firmware/submodules/surf'),
     'ruckus_commit': git('rev-parse', 'HEAD:firmware/submodules/ruckus'),
-    'fixture': 'GroupTb, WAFER, 1 column + 1 row board, 32 rows; record model patches/generics here',
+    'fixture': 'WarmTdmSystemSim, WAFER, 1 column + 1 row board, 32 rows; record model patches/generics here',
     'toolchain': 'Vivado 2025.1; VCS X-2025.06'
 }, indent=2))
 PY
@@ -114,7 +136,7 @@ masks, but PID histories and generated files are not restored. Stop/zero leaves
 PID disabled and column outputs zeroed, restores per-row currents and the column
 enable selection, and leaves row DAC behavior to the existing sequence.
 
-For #86, correlate the register sequence with the modeled GroupTb signals
+For #86, correlate the register sequence with the modeled WarmTdmSystemSim signals
 `sq1FbP/N`, `saFbP/N` and `sq1BiasP/N`; retain the nonzero/run/zero trace and the
 conversion/tolerances used. These VHDL real-valued signals are not exposed as
 VirtualClient nodes, so the script does not claim to inspect them. Physical
@@ -159,7 +181,7 @@ built-in defaults and their provenance are in
 [`docs/plans/pid-cosim-verification/`](../../docs/plans/pid-cosim-verification/).
 
 `run_cosim_pid_suite.py` is the **turnkey driver**: for each requested path it
-rebuilds GroupTb with the right compile-time generic (`USE_FLOAT_PID`,
+rebuilds WarmTdmSystemSim with the right compile-time generic (`USE_FLOAT_PID`,
 `VARIATION_SEED=0`), compiles and free-runs `simv`, starts `warmTdmServer --sim`,
 gates on a real SRP read, runs `verify_cosim_pid.py`, tears down, and aggregates
 `suite_result.json`. Use `--no-build` to reuse an already-compiled `simv` (single
@@ -198,4 +220,4 @@ PID frames. Record it as client plumbing only.
 Attach `result.json`, its script/source snapshot, relevant data and VCS traces to
 a dated result comment on #68 or #86. Record pass/fail separately for digital,
 modeled-sensor and physical criteria; do not close the whole issue from a partial
-simulation result. Prerequisite GroupTb acceptance remains open until executed.
+simulation result. Prerequisite WarmTdmSystemSim acceptance remains open until executed.

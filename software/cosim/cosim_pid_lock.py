@@ -4,7 +4,7 @@
 # https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
 # No part may be copied, modified, propagated or distributed except under
 # those license terms.
-"""Bring up (and monitor) a closed-loop muxed SQ1-FB PID lock in the GroupTb cosim.
+"""Bring up (and monitor) a closed-loop muxed SQ1-FB PID lock in the WarmTdmSystemSim cosim.
 
 Encapsulates the exact process we use to chase a lock so it is repeatable across
 sessions. Run against a live ``warmTdmServer --sim`` (see

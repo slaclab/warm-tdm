@@ -1,20 +1,21 @@
 -------------------------------------------------------------------------------
--- Title      : Testbench for design "ColumnBoard"
--------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
--- Platform   : 
--- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
--- Description: 
+-- Description: Rev1 column carrier and front-end simulation assembly.
+--
+-- Combines the production column FPGA top, carrier peripherals, converter
+-- models and Rev1 column FEB. Timing crossbars and PGP lanes connect to the
+-- system ring; simulation bridge generics select the host endpoints.
 -------------------------------------------------------------------------------
--- This file is part of Warm TDM. It is subject to
--- the license terms in the LICENSE.txt file found in the top-level directory
--- of this distribution and at:
+-- This file is part of 'warm-tdm'.
+-- It is subject to the license terms in the LICENSE.txt file found in the
+-- top-level directory of this distribution and at:
 --    https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
--- No part of Warm TDM, including this file, may be
--- copied, modified, propagated, or distributed except according to the terms
--- contained in the LICENSE.txt file.
+-- No part of 'warm-tdm', including this file, may be copied, modified,
+-- propagated, or distributed except according to the terms contained in the
+-- LICENSE.txt file.
 -------------------------------------------------------------------------------
+
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -25,79 +26,92 @@ library ruckus;
 use ruckus.BuildInfoPkg.all;
 
 library warm_tdm;
+use warm_tdm.SimPkg.all;
 
-----------------------------------------------------------------------------------------------------
-
-entity ColumnFpgaBoardModel is
+entity Rev1ColumnBoardSim is
    generic (
       TPD_G                   : time                  := 1 ns;
+      ROW_ADDR_BITS_G         : integer range 3 to 8  := 7;
       RING_ADDR_0_G           : boolean               := false;
       ETH_10G_G               : boolean               := true;
       USE_FLOAT_PID_G         : boolean               := false;
       SIM_PGP_PORT_NUM_G      : integer               := 7000;
       SIM_ETH_SRP_PORT_NUM_G  : integer               := 8000;
       SIM_ETH_DATA_PORT_NUM_G : integer               := 9000;
-      ADC_R_GAIN_G            : RealArray(7 downto 0) := (others => 1.00e3);
-      ADC_R_FB_G              : RealArray(7 downto 0) := (others => 3.66e3));
+      AWAXE_G                 : boolean               := false;
+      ADC_R_GAIN_G            : RealArray(7 downto 0) := (others => 1.00E3);
+      ADC_R_FB_G              : RealArray(7 downto 0) := (others => 3.66E3));
+
    port (
-      -- Front End Connector
-      feThermistor : in    slv(1 downto 0) := "00";
-      feI2cScl     : inout slv(3 downto 0);
-      feI2cSda     : inout slv(3 downto 0);
-      resetB       : out   sl;
-      fePwrSyncA   : out   sl;
-      fePwrSyncB   : out   sl;
-      feDacMosi    : out   sl;
-      feDacMiso    : in    sl;
-      feDacSclk    : out   sl;
-      feDacSyncB   : out   slv(2 downto 0);
-      feDacLdacB   : out   slv(2 downto 0) := (others => '1');
-      feDacResetB  : out   slv(2 downto 0) := (others => '1');
-      tesDelatch   : out   slv(7 downto 0) := (others => '0');
-      saFbDacP     : out   RealArray(7 downto 0);
-      saFbDacN     : out   RealArray(7 downto 0);
-      sq1FbDacP    : out   RealArray(7 downto 0);
-      sq1FbDacN    : out   RealArray(7 downto 0);
-      sq1BiasDacP  : out   RealArray(7 downto 0);
-      sq1BiasDacN  : out   RealArray(7 downto 0);
-      auxDacP      : out   RealArray(7 downto 0);
-      auxDacN      : out   RealArray(7 downto 0);
-      saOutP       : in    RealArray(7 downto 0);
-      saOutN       : in    RealArray(7 downto 0);
+      tesBiasP   : out   RealArray(7 downto 0);
+      tesBiasN   : out   RealArray(7 downto 0);
+      saBiasOutP : out   CurrentArray(7 downto 0);
+      saBiasOutN : out   CurrentArray(7 downto 0);
+      saBiasInP  : in    RealArray(7 downto 0);
+      saBiasInN  : in    RealArray(7 downto 0);
+      saFbP      : out   CurrentArray(7 downto 0);
+      saFbN      : out   CurrentArray(7 downto 0);
+      sq1BiasP   : out   CurrentArray(7 downto 0);
+      sq1BiasN   : out   CurrentArray(7 downto 0);
+      sq1FbP     : out   CurrentArray(7 downto 0);
+      sq1FbN     : out   CurrentArray(7 downto 0);
 
+      -- component ports
+      rj45TimingRxClkP  : in    sl;
+      rj45TimingRxClkN  : in    sl;
+      rj45TimingRxDataP : in    sl;
+      rj45TimingRxDataN : in    sl;
+      -- PGP ring MGT lanes. Defaulted so callers that don't simulate the ring
+      -- (e.g. Rev1ColumnBoardTb) elaborate unchanged; WarmTdmSystemSim wires them in a
+      -- ring when SIM_PGP_PORT_NUM_G = 0 (real GTX model).
+      rj45TimingRxMgtP  : in    sl := '0';
+      rj45TimingRxMgtN  : in    sl := '1';
+      rj45PgpRxMgtP     : in    sl := '0';
+      rj45PgpRxMgtN     : in    sl := '1';
+      rj45TimingTxClkP  : out   sl;
+      rj45TimingTxClkN  : out   sl;
+      rj45TimingTxDataP : out   sl;
+      rj45TimingTxDataN : out   sl;
+      rj45TimingTxMgtP  : out   sl := '0';
+      rj45TimingTxMgtN  : out   sl := '0';
+      rj45PgpTxMgtP     : out   sl := '0';
+      rj45PgpTxMgtN     : out   sl := '0');
 
-      -- RJ-45 Connectors
-      rj45TimingRxClkP  : in  sl;          -- [in]
-      rj45TimingRxClkN  : in  sl;          -- [in]
-      rj45TimingRxDataP : in  sl;          -- [in]
-      rj45TimingRxDataN : in  sl;          -- [in]
-      rj45TimingRxMgtP  : in  sl;          -- [in]
-      rj45TimingRxMgtN  : in  sl;          -- [in]
-      rj45PgpRxMgtP     : in  sl;          -- [in]
-      rj45PgpRxMgtN     : in  sl;          -- [in]
-      rj45TimingTxClkP  : out sl;          -- [out]
-      rj45TimingTxClkN  : out sl;          -- [out]
-      rj45TimingTxDataP : out sl;          -- [out]
-      rj45TimingTxDataN : out sl;          -- [out]
-      rj45TimingTxMgtP  : out sl;          -- [out]
-      rj45TimingTxMgtN  : out sl;          -- [out]
-      rj45PgpTxMgtP     : out sl := '0';   -- [out]
-      rj45PgpTxMgtN     : out sl := '0');  -- [out]
+end entity Rev1ColumnBoardSim;
 
+architecture rtl of Rev1ColumnBoardSim is
 
-end entity ColumnFpgaBoardModel;
-
-----------------------------------------------------------------------------------------------------
-
-architecture sim of ColumnFpgaBoardModel is
+   signal feThermistor : slv(1 downto 0) := "00";
+   signal feI2cScl     : slv(3 downto 0);
+   signal feI2cSda     : slv(3 downto 0);
+   signal resetB       : sl;
+   signal fePwrSyncA   : sl;
+   signal fePwrSyncB   : sl;
+   signal feDacMosi    : sl;
+   signal feDacMiso    : sl;
+   signal feDacSclk    : sl;
+   signal feDacSyncB   : slv(2 downto 0);
+   signal feDacLdacB   : slv(2 downto 0) := "111";
+   signal feDacResetB  : slv(2 downto 0) := "111";
+   signal tesDelatch   : slv(7 downto 0) := (others => '0');
+   signal saFbDacP     : RealArray(7 downto 0);
+   signal saFbDacN     : RealArray(7 downto 0);
+   signal sq1FbDacP    : RealArray(7 downto 0);
+   signal sq1FbDacN    : RealArray(7 downto 0);
+   signal sq1BiasDacP  : RealArray(7 downto 0);
+   signal sq1BiasDacN  : RealArray(7 downto 0);
+   signal auxDacP      : RealArray(7 downto 0);
+   signal auxDacN      : RealArray(7 downto 0);
+   signal saOutP       : RealArray(7 downto 0);
+   signal saOutN       : RealArray(7 downto 0);
 
    -- component generics
-   constant SIMULATION_G : boolean       := true;
-   constant BUILD_INFO_G : BuildInfoType := BUILD_INFO_C;
+   constant SIMULATION_C       : boolean       := true;
+   constant LOCAL_BUILD_INFO_C : BuildInfoType := BUILD_INFO_C;
 
-   constant DHCP_G     : boolean          := true;
-   constant IP_ADDR_G  : slv(31 downto 0) := x"0A01A8C0";
-   constant MAC_ADDR_G : slv(47 downto 0) := x"0B_00_16_56_00_08";
+   constant DHCP_C     : boolean          := true;
+   constant IP_ADDR_C  : slv(31 downto 0) := x"0A01A8C0";
+   constant MAC_ADDR_C : slv(47 downto 0) := x"0B_00_16_56_00_08";
 
    -- FPGA IO to Board
    signal gtRefClk0P       : sl;                                                 -- [in]
@@ -146,7 +160,7 @@ architecture sim of ColumnFpgaBoardModel is
    signal conTxYellowLed   : sl              := '1';                             -- [out]
    signal localThermistorP : slv(5 downto 0);                                    -- [in]
    signal localThermistorN : slv(5 downto 0);                                    -- [in]
-   signal ampPdB           : slv(7 downto 0) := (others => '1');                 -- [out]
+   signal ampPdB           : slv(7 downto 0) := (others => '1');  -- [out]
    signal adcFClkP         : slv(1 downto 0);                                    -- [in]
    signal adcFClkN         : slv(1 downto 0);                                    -- [in]
    signal adcDClkP         : slv(1 downto 0);                                    -- [in]
@@ -182,7 +196,6 @@ architecture sim of ColumnFpgaBoardModel is
    signal feThermistorP    : slv(1 downto 0);                                    -- [in]
    signal feThermistorN    : slv(1 downto 0);                                    -- [in]
 
-
    -- Local signals
    signal clk     : sl;
    signal rst     : sl;
@@ -199,23 +212,23 @@ architecture sim of ColumnFpgaBoardModel is
    -- Each value is the data-trace delay minus its DCO reference-trace delay.
    ---------------------------------------------------------------------------
    constant ADC_DATA_SKEW_C : TimeArray(15 downto 0) := (
-      0      => -17 ps,                 -- Group 0, channel 0: -0.10 inch
-      1      =>   9 ps,                 -- Group 0, channel 1: +0.05 inch
-      2      =>  20 ps,                 -- Group 0, channel 2: +0.12 inch
-      3      => -14 ps,                 -- Group 0, channel 3: -0.08 inch
-      4      =>  31 ps,                 -- Group 0, channel 4: +0.18 inch
-      5      =>   0 ps,                 -- Group 0, channel 5: matched
-      6      => -26 ps,                 -- Group 0, channel 6: -0.15 inch
-      7      =>  17 ps,                 -- Group 0, channel 7: +0.10 inch
+      0 => -17 ps,                 -- Group 0, channel 0: -0.10 inch
+      1 =>   9 ps,                 -- Group 0, channel 1: +0.05 inch
+      2 =>  20 ps,                 -- Group 0, channel 2: +0.12 inch
+      3 => -14 ps,                 -- Group 0, channel 3: -0.08 inch
+      4 =>  31 ps,                 -- Group 0, channel 4: +0.18 inch
+      5 =>   0 ps,                 -- Group 0, channel 5: matched
+      6 => -26 ps,                 -- Group 0, channel 6: -0.15 inch
+      7 =>  17 ps,                 -- Group 0, channel 7: +0.10 inch
 
-      8      =>  10 ps,                 -- Group 1, channel 0: +0.06 inch
-      9      => -20 ps,                 -- Group 1, channel 1: -0.12 inch
-      10     =>  34 ps,                 -- Group 1, channel 2: +0.20 inch
-      11     =>  -9 ps,                 -- Group 1, channel 3: -0.05 inch
-      12     =>  24 ps,                 -- Group 1, channel 4: +0.14 inch
-      13     => -31 ps,                 -- Group 1, channel 5: -0.18 inch
-      14     =>   5 ps,                 -- Group 1, channel 6: +0.03 inch
-      15     =>  15 ps);                -- Group 1, channel 7: +0.09 inch
+      8  =>  10 ps,                 -- Group 1, channel 0: +0.06 inch
+      9  => -20 ps,                 -- Group 1, channel 1: -0.12 inch
+      10 =>  34 ps,                 -- Group 1, channel 2: +0.20 inch
+      11 =>  -9 ps,                 -- Group 1, channel 3: -0.05 inch
+      12 =>  24 ps,                 -- Group 1, channel 4: +0.14 inch
+      13 => -31 ps,                 -- Group 1, channel 5: -0.18 inch
+      14 =>   5 ps,                 -- Group 1, channel 6: +0.03 inch
+      15 =>  15 ps);                -- Group 1, channel 7: +0.09 inch
 
    constant ADC_FCO_SKEW_C : TimeArray(1 downto 0) := (
       0 => -17 ps,
@@ -225,25 +238,25 @@ architecture sim of ColumnFpgaBoardModel is
 --    signal localTemperatureK    : RealArray(5 downto 0);
 --    signal thermistorResistance : RealArray(5 downto 0);
 
-
 begin
 
-   U_ColumnFpgaBoard_1 : entity warm_tdm.ColumnBoard
+   U_DUT : entity warm_tdm.ColumnBoard
       generic map (
          TPD_G                   => TPD_G,
-         SIMULATION_G            => SIMULATION_G,
+         SIMULATION_G            => SIMULATION_C,
          SIMULATE_PGP_G          => false,
          SIM_PGP_PORT_NUM_G      => SIM_PGP_PORT_NUM_G,
          SIM_ETH_SRP_PORT_NUM_G  => SIM_ETH_SRP_PORT_NUM_G,
          SIM_ETH_DATA_PORT_NUM_G => SIM_ETH_DATA_PORT_NUM_G,
-         BUILD_INFO_G            => BUILD_INFO_G,
+         ROW_ADDR_BITS_G         => ROW_ADDR_BITS_G,
+         BUILD_INFO_G            => LOCAL_BUILD_INFO_C,
          RING_ADDR_0_G           => RING_ADDR_0_G,
          GEN_ADC_FILTER_G        => false,
          USE_FLOAT_PID_G         => USE_FLOAT_PID_G,
          ETH_10G_G               => ETH_10G_G,
-         DHCP_G                  => DHCP_G,
-         IP_ADDR_G               => IP_ADDR_G,
-         MAC_ADDR_G              => MAC_ADDR_G)
+         DHCP_G                  => DHCP_C,
+         IP_ADDR_G               => IP_ADDR_C,
+         MAC_ADDR_G              => MAC_ADDR_C)
       port map (
          gtRefClk0P       => gtRefClk0P,        -- [in]
          gtRefClk0N       => gtRefClk0N,        -- [in]
@@ -323,39 +336,38 @@ begin
          auxWrt           => auxWrt,            -- [out]
          auxClk           => auxClk,            -- [out]
          auxSel           => auxSel,            -- [out]
-         auxReset         => auxReset,          -- [out]         
+         auxReset         => auxReset,          -- [out]
          feThermistorP    => feThermistorP,     -- [in]
          feThermistorN    => feThermistorN,     -- [in]
---          feI2cScl         => feI2cScl,          -- [inout]
---          feI2cSda         => feI2cSda,          -- [inout]
-         resetB           => resetB,            -- [out]
-         fePwrSyncA       => fePwrSyncA,        -- [out]
-         fePwrSyncB       => fePwrSyncB,        -- [out]
-         feDacMosi        => feDacMosi,         -- [out]
-         feDacMiso        => feDacMiso,         -- [in]
-         feDacSclk        => feDacSclk,         -- [out]
-         feDacSyncB       => feDacSyncB,        -- [out]
-         feDacLdacB       => feDacLdacB,        -- [out]
-         feDacResetB      => feDacResetB,       -- [out]
-         tesDelatch       => tesDelatch);       -- [out]
+                                                --          feI2cScl         => feI2cScl,          -- [inout]
+                                                --          feI2cSda         => feI2cSda,          -- [inout]
+         resetB      => resetB,                 -- [out]
+         fePwrSyncA  => fePwrSyncA,             -- [out]
+         fePwrSyncB  => fePwrSyncB,             -- [out]
+         feDacMosi   => feDacMosi,              -- [out]
+         feDacMiso   => feDacMiso,              -- [in]
+         feDacSclk   => feDacSclk,              -- [out]
+         feDacSyncB  => feDacSyncB,             -- [out]
+         feDacLdacB  => feDacLdacB,             -- [out]
+         feDacResetB => feDacResetB,            -- [out]
+         tesDelatch  => tesDelatch);            -- [out]
 
    -------------------------------------------------------------------------------------------------
    -- Front End Thermistors
    -------------------------------------------------------------------------------------------------
---    feThermistorP <= feThermistor;
---    feThermistorN <= (others => 0.0);
+   --    feThermistorP <= feThermistor;
+   --    feThermistorN <= (others => 0.0);
 
---    -------------------------------------------------------------------------------------------------
---    -- Board Thermistors
---    -------------------------------------------------------------------------------------------------
---    localTemperatureC <= (20.0, 21.0, 22.0, 23.0, 24.0, 25.0);
---    GEN_TEMPERATURE : for i in 5 downto 0 generate
---       localTemperatureK(i) <= localTemperatureC(i) + 273.15;
---       thermistorResistance(i) <= .03448533 * exp(3750.0/localTemperatureK(i));
---       localThermistorP(i) <= thermistorResistance(i) / (thermistorResistance(i) + 10e3);
---       localThermistorN(i) <= 0.0;
---    end generate GEN_TEMPERATURE;
-
+   --    -------------------------------------------------------------------------------------------------
+   --    -- Board Thermistors
+   --    -------------------------------------------------------------------------------------------------
+   --    localTemperatureC <= (20.0, 21.0, 22.0, 23.0, 24.0, 25.0);
+   --    GEN_TEMPERATURE : for i in 5 downto 0 generate
+   --       localTemperatureK(i) <= localTemperatureC(i) + 273.15;
+   --       thermistorResistance(i) <= .03448533 * exp(3750.0/localTemperatureK(i));
+   --       localThermistorP(i) <= thermistorResistance(i) / (thermistorResistance(i) + 10e3);
+   --       localThermistorN(i) <= 0.0;
+   --    end generate GEN_TEMPERATURE;
 
    -------------------------------------------------------------------------------------------------
    -- Clocks
@@ -365,45 +377,63 @@ begin
          CLK_PERIOD_G => 4.0 ns,
          CLK_DELAY_G  => 1 ns)
       port map (
-         clkP => gtRefClk0P,
-         clkN => gtRefClk0N);
+         clkP => gtRefClk0P,   -- [out]
+         clkN => gtRefClk0N);  -- [out]
 
    U_ClkRst_REFCLK_125 : entity surf.ClkRst
       generic map (
          CLK_PERIOD_G => 8.0 ns,
          CLK_DELAY_G  => 1 ns)
       port map (
-         clkP => gtRefClk1P,
-         clkN => gtRefClk1N);
+         clkP => gtRefClk1P,   -- [out]
+         clkN => gtRefClk1N);  -- [out]
 
    -------------------------------------------------------------------------------------------------
    -- Timing crossbars
    -------------------------------------------------------------------------------------------------
-   rj45TimingTxDataP <= rj45TimingRxDataP when xbarDataSel(0) = '0' else timingTxDataP;
-   rj45TimingTxDataN <= rj45TimingRxDataN when xbarDataSel(0) = '0' else timingTxDataN;
+   -- External asynchronous crossbar/clock wiring. These pin-level selections
+   -- intentionally remain continuous; registering them would alter clock edges
+   -- and bypass behavior. Fault controls likewise act at the physical inputs.
+   rj45TimingTxDataP <= rj45TimingRxDataP when xbarDataSel(0) = '0' else
+                        timingTxDataP;
+   rj45TimingTxDataN <= rj45TimingRxDataN when xbarDataSel(0) = '0' else
+                        timingTxDataN;
 
-   timingRxDataP <= rj45TimingRxDataP when xbarDataSel(1) = '0' else timingTxDataP;
-   timingRxDataN <= rj45TimingRxDataN when xbarDataSel(1) = '0' else timingTxDataN;
+   timingRxDataP <= rj45TimingRxDataP when xbarDataSel(1) = '0' else
+                    timingTxDataP;
+   timingRxDataN <= rj45TimingRxDataN when xbarDataSel(1) = '0' else
+                    timingTxDataN;
 
+   rj45TimingTxClkP <= rj45TimingRxClkP when xbarClkSel(0) = '0' else
+                       timingTxClkP;
+   rj45TimingTxClkN <= rj45TimingRxClkN when xbarClkSel(0) = '0' else
+                       timingTxClkN;
 
-   rj45TimingTxClkP <= rj45TimingRxClkP when xbarClkSel(0) = '0' else timingTxClkP;
-   rj45TimingTxClkN <= rj45TimingRxClkN when xbarClkSel(0) = '0' else timingTxClkN;
-
-   timingRxClkP <= rj45TimingRxClkP when xbarClkSel(1) = '0' else timingTxClkP;
-   timingRxClkN <= rj45TimingRxClkN when xbarClkSel(1) = '0' else timingTxClkN;
+   timingRxClkP <= rj45TimingRxClkP when xbarClkSel(1) = '0' else
+                   timingTxClkP;
+   timingRxClkN <= rj45TimingRxClkN when xbarClkSel(1) = '0' else
+                   timingTxClkN;
 
    -- Put PGP on timingMgt
-   rj45TimingTxMgtP <= rj45TimingRxMgtP when xbarMgtSel(0) = '0' else pgpTxP(0);
-   rj45TimingTxMgtN <= rj45TimingRxMgtN when xbarMgtSel(0) = '0' else pgpTxN(0);
+   rj45TimingTxMgtP <= rj45TimingRxMgtP when xbarMgtSel(0) = '0' else
+                       pgpTxP(0);
+   rj45TimingTxMgtN <= rj45TimingRxMgtN when xbarMgtSel(0) = '0' else
+                       pgpTxN(0);
 
-   pgpRxP(0) <= rj45TimingRxMgtP when xbarMgtSel(1) = '0' else pgpTxP(0);
-   pgpRxN(0) <= rj45TimingRxMgtN when xbarMgtSel(1) = '0' else pgpTxN(0);
+   pgpRxP(0) <= rj45TimingRxMgtP when xbarMgtSel(1) = '0' else
+                pgpTxP(0);
+   pgpRxN(0) <= rj45TimingRxMgtN when xbarMgtSel(1) = '0' else
+                pgpTxN(0);
 
-   rj45PgpTxMgtP <= rj45PgpRxMgtP when xbarTimingSel(0) = '0' else pgpTxP(1);
-   rj45PgpTxMgtN <= rj45PgpRxMgtN when xbarTimingSel(0) = '0' else pgpTxN(1);
+   rj45PgpTxMgtP <= rj45PgpRxMgtP when xbarTimingSel(0) = '0' else
+                    pgpTxP(1);
+   rj45PgpTxMgtN <= rj45PgpRxMgtN when xbarTimingSel(0) = '0' else
+                    pgpTxN(1);
 
-   pgpRxP(1) <= rj45PgpRxMgtP when xbarTimingSel(1) = '0' else pgpTxP(1);
-   pgpRxN(1) <= rj45PgpRxMgtN when xbarTimingSel(1) = '0' else pgpTxN(1);
+   pgpRxP(1) <= rj45PgpRxMgtP when xbarTimingSel(1) = '0' else
+                pgpTxP(1);
+   pgpRxN(1) <= rj45PgpRxMgtN when xbarTimingSel(1) = '0' else
+                pgpTxN(1);
 
    -------------------------------------------------------------------------------------------------
    -- Clock and reset for things that need it
@@ -413,8 +443,8 @@ begin
          CLK_PERIOD_G => 10 ns,
          SYNC_RESET_G => true)
       port map (
-         clkP => clk,                   -- [out]
-         rst  => rst);                  -- [out]
+         clkP => clk,   -- [out]
+         rst  => rst);  -- [out]
 
    -------------------------------------------------------------------------------------------------
    -- 24LC64FT
@@ -431,10 +461,10 @@ begin
          DATA_SIZE_G  => 1,
          ENDIANNESS_G => 1)
       port map (
-         clk    => clk,                 -- [in]
-         rst    => rst,                 -- [in]
-         i2cSda => locSda,              -- [inout]
-         i2cScl => locScl);             -- [inout]
+         clk    => clk,      -- [in]
+         rst    => rst,      -- [in]
+         i2cSda => locSda,   -- [inout]
+         i2cScl => locScl);  -- [inout]
 
    -------------------------------------------------------------------------------------------------
    -- SA56004EDP
@@ -449,10 +479,10 @@ begin
          DATA_SIZE_G  => 1,
          ENDIANNESS_G => 1)
       port map (
-         clk    => clk,                 -- [in]
-         rst    => rst,                 -- [in]
-         i2cSda => locSda,              -- [inout]
-         i2cScl => locScl);             -- [inout]
+         clk    => clk,      -- [in]
+         rst    => rst,      -- [in]
+         i2cSda => locSda,   -- [inout]
+         i2cScl => locScl);  -- [inout]
 
    -------------------------------------------------------------------------------------------------
    -- LTC4151
@@ -469,10 +499,10 @@ begin
          DATA_SIZE_G  => 1,
          ENDIANNESS_G => 1)
       port map (
-         clk    => clk,                 -- [in]
-         rst    => rst,                 -- [in]
-         i2cSda => pwrSda,              -- [inout]
-         i2cScl => pwrScl);             -- [inout]
+         clk    => clk,      -- [in]
+         rst    => rst,      -- [in]
+         i2cSda => pwrSda,   -- [inout]
+         i2cScl => pwrScl);  -- [inout]
 
    U_i2cRamSlave_LTC4151_ANA : entity surf.i2cRamSlave
       generic map (
@@ -484,11 +514,10 @@ begin
          DATA_SIZE_G  => 1,
          ENDIANNESS_G => 1)
       port map (
-         clk    => clk,                 -- [in]
-         rst    => rst,                 -- [in]
-         i2cSda => pwrSda,              -- [inout]
-         i2cScl => pwrScl);             -- [inout]
-
+         clk    => clk,      -- [in]
+         rst    => rst,      -- [in]
+         i2cSda => pwrSda,   -- [inout]
+         i2cScl => pwrScl);  -- [inout]
 
    -------------------------------------------------------------------------------------------------
    -- SFP
@@ -506,11 +535,11 @@ begin
             R_GAIN_G => ADC_R_GAIN_G(i),
             R_FB_G   => ADC_R_FB_G(i))
          port map (
-            ainP  => saOutP(i),         -- [in]
-            ainN  => saOutN(i),         -- [in]
-            vocm  => 0.9,               -- [in]
-            aoutP => adcVinP(i),        -- [out]
-            aoutN => adcVinN(i));       -- [out]
+            ainP  => saOutP(i),    -- [in]
+            ainN  => saOutN(i),    -- [in]
+            vocm  => 0.9,          -- [in]
+            aoutP => adcVinP(i),   -- [out]
+            aoutN => adcVinN(i));  -- [out]
 
       adcVin(i) <= adcVinP(i) - adcVinN(i);
    end generate GEN_ADC_AMPS;
@@ -520,44 +549,43 @@ begin
    ---------------------------------------
    U_Ad9681_1 : entity surf.Ad9681Sim
       generic map (
-         TPD_G         => TPD_G,
+         TPD_G => TPD_G,
 
          -- 125 MHz encode/sample clock (timingRxClk125)
-         CLK_PERIOD_G  => 8 ns,
+         CLK_PERIOD_G => 8 ns,
 
          -- Nominal centered DCO timing. Sweep these for static PVT corners.
-         DATA_PHASE_G  => 0 ps,
-         FCO_PHASE_G   => 0 ps,
+         DATA_PHASE_G => 0 ps,
+         FCO_PHASE_G  => 0 ps,
 
          -- Board routing mismatch relative to the DCO reference path.
-         DATA_SKEW_G   => ADC_DATA_SKEW_C,
-         FCO_SKEW_G    => ADC_FCO_SKEW_C,
+         DATA_SKEW_G => ADC_DATA_SKEW_C,
+         FCO_SKEW_G  => ADC_FCO_SKEW_C,
 
          -- Alternating deterministic edge displacement: ±50 ps.
-         JITTER_G      => 50 ps,
+         JITTER_G => 50 ps,
 
          -- Simulation-only scheduling allowance.
          -- Required minimum here is:
          -- 50 ps - (-31 ps) = 81 ps, so use a rounded 100 ps.
          TIMING_BIAS_G => 100 ps)
       port map (
-         clkP => adcClkP,               -- [in]
-         clkN => adcClkN,               -- [in]
-         vin  => adcVin,                -- [in]
-         dP   => adcChP,                -- [out]
-         dN   => adcChN,                -- [out]
-         dcoP => adcDClkP,              -- [out]
-         dcoN => adcDClkN,              -- [out]
-         fcoP => adcFClkP,              -- [out]
-         fcoN => adcFClkN,              -- [out]
-         sclk => adcSclk,               -- [in]
-         sdio => adcSdio,               -- [inout]
-         csb  => adcCsb);               -- [in]
+         clkP => adcClkP,   -- [in]
+         clkN => adcClkN,   -- [in]
+         vin  => adcVin,    -- [in]
+         dP   => adcChP,    -- [out]
+         dN   => adcChN,    -- [out]
+         dcoP => adcDClkP,  -- [out]
+         dcoN => adcDClkN,  -- [out]
+         fcoP => adcFClkP,  -- [out]
+         fcoN => adcFClkN,  -- [out]
+         sclk => adcSclk,   -- [in]
+         sdio => adcSdio,   -- [inout]
+         csb  => adcCsb);   -- [in]
 
    adcSclk <= 'H';
    adcSdio <= 'H';
    adcCsb  <= 'H';
-
 
    -------------------------------------------------------------------------------------------------
    -- Fast Dacs
@@ -566,8 +594,8 @@ begin
 
       U_Ad9767_SA_FB : entity warm_tdm.Ad9767
          generic map (
-            FSADJ1_G => 2.0e3,
-            FSADJ2_G => 2.0e3)
+            FSADJ1_G => 2.0E3,
+            FSADJ2_G => 2.0E3)
          port map (
             db     => saFbDb,            -- [in]
             iqsel  => saFbSel(i),        -- [in]
@@ -580,8 +608,8 @@ begin
 
       U_Ad9767_SQ1_BIAS : entity warm_tdm.Ad9767
          generic map (
-            FSADJ1_G => 2.0e3,
-            FSADJ2_G => 2.0e3)
+            FSADJ1_G => 2.0E3,
+            FSADJ2_G => 2.0E3)
          port map (
             db     => sq1BiasDb,            -- [in]
             iqsel  => sq1BiasSel(i),        -- [in]
@@ -594,8 +622,8 @@ begin
 
       U_Ad9767_SQ1_FB : entity warm_tdm.Ad9767
          generic map (
-            FSADJ1_G => 2.0e3,
-            FSADJ2_G => 2.0e3)
+            FSADJ1_G => 2.0E3,
+            FSADJ2_G => 2.0E3)
          port map (
             db     => sq1FbDb,            -- [in]
             iqsel  => sq1FbSel(i),        -- [in]
@@ -608,8 +636,8 @@ begin
 
       U_Ad9767_AUX : entity warm_tdm.Ad9767
          generic map (
-            FSADJ1_G => 2.0e3,
-            FSADJ2_G => 2.0e3)
+            FSADJ1_G => 2.0E3,
+            FSADJ2_G => 2.0E3)
          port map (
             db     => auxDb,            -- [in]
             iqsel  => auxSel(i),        -- [in]
@@ -622,6 +650,47 @@ begin
 
    end generate;
 
-end architecture sim;
+   U_Rev1ColumnFebModel_1 : entity warm_tdm.Rev1ColumnFebModel
+      generic map (
+         TPD_G   => TPD_G,
+         AWAXE_G => AWAXE_G)
+      port map (
+         -- FEB Connector
+         feThermistor => feThermistor,  -- [out]
+         feI2cScl     => feI2cScl,      -- [inout]
+         feI2cSda     => feI2cSda,      -- [inout]
+         resetB       => resetB,        -- [in]
+         fePwrSyncA   => fePwrSyncA,    -- [in]
+         fePwrSyncB   => fePwrSyncB,    -- [in]
+         feDacMosi    => feDacMosi,     -- [in]
+         feDacMiso    => feDacMiso,     -- [out]
+         feDacSclk    => feDacSclk,     -- [in]
+         feDacSyncB   => feDacSyncB,    -- [in]
+         feDacLdacB   => feDacLdacB,    -- [in]
+         feDacResetB  => feDacResetB,   -- [in]
+         tesDelatch   => tesDelatch,    -- [in]
+         saFbDacP     => saFbDacP,      -- [in]
+         saFbDacN     => saFbDacN,      -- [in]
+         sq1FbDacP    => sq1FbDacP,     -- [in]
+         sq1FbDacN    => sq1FbDacN,     -- [in]
+         sq1BiasDacP  => sq1BiasDacP,   -- [in]
+         sq1BiasDacN  => sq1BiasDacN,   -- [in]
+         auxDacP      => auxDacP,       -- [in]
+         auxDacN      => auxDacN,       -- [in]
+         saSigOutP    => saOutP,        -- [out]
+         saSigOutN    => saOutN,        -- [out]
+         -- CRYO connector
+         tesBiasP   => tesBiasP,    -- [out]
+         tesBiasN   => tesBiasN,    -- [out]
+         saBiasOutP => saBiasOutP,  -- [out]
+         saBiasOutN => saBiasOutN,  -- [out]
+         saBiasInP  => saBiasInP,   -- [in]
+         saBiasInN  => saBiasInN,   -- [in]
+         saFbP      => saFbP,       -- [out]
+         saFbN      => saFbN,       -- [out]
+         sq1BiasP   => sq1BiasP,    -- [out]
+         sq1BiasN   => sq1BiasN,    -- [out]
+         sq1FbP     => sq1FbP,      -- [out]
+         sq1FbN     => sq1FbN);     -- [out]
 
-----------------------------------------------------------------------------------------------------
+end architecture rtl;

@@ -1,3 +1,5 @@
+import json
+
 import pyrogue
 import pyrogue.utilities.fileio
 import pyrogue.interfaces.stream
@@ -6,7 +8,7 @@ import warm_tdm_api
 
 
 class GroupRoot(pyrogue.Root):
-    def __init__(self, colBoardClass, colFeClass, rowBoardClass, rowFeClass, numRowSelects, numChipSelects, groupConfig, simulation=False, emulate=False, useFloatPid=False, simPgpRing=False, **kwargs):
+    def __init__(self, colBoardClass, colFeClass, rowBoardClass, rowFeClass, numRowSelects, numChipSelects, groupConfig, simulation=False, emulate=False, useFloatPid=False, simPgpRing=False, simEndpoints=None, simulationSession=None, **kwargs):
         """
         Root class container for Warm-TDM Groups.
         Parameters
@@ -28,6 +30,18 @@ class GroupRoot(pyrogue.Root):
 
         # Remembered for start(): SaTune debug logging is enabled post-attach.
         self._simMode = simulation
+        self.simulationSession = simulationSession
+        if simulationSession is not None:
+            self.add(pyrogue.LocalVariable(
+                name = 'SimulationBuildDigest',
+                value = simulationSession.manifest['buildDigest'],
+                mode = 'RO',
+                groups = ['NoConfig']))
+            self.add(pyrogue.LocalVariable(
+                name = 'SimulationManifest',
+                value = json.dumps(simulationSession.manifest, sort_keys=True),
+                mode = 'RO',
+                groups = ['NoConfig']))
 
         self.zmqServer = pyrogue.interfaces.ZmqServer(root=self, addr='127.0.0.1', port=0)
         self.addInterface(self.zmqServer)
@@ -73,7 +87,8 @@ class GroupRoot(pyrogue.Root):
             dataWriter=self.DataWriter,
             simulation=simulation,
             emulate=emulate,
-            simPgpRing=simPgpRing))
+            simPgpRing=simPgpRing,
+            simEndpoints=simEndpoints))
 
     def start(self, *args, **kwargs):
         """Start the tree, then (in simulation) enable SaTune debug logging.
@@ -88,6 +103,8 @@ class GroupRoot(pyrogue.Root):
         GroupRoot.start() covers every --sim entry point (server, GUI, Jupyter,
         callSubroutines) that starts the tree.
         """
+        if self.simulationSession is not None:
+            self.simulationSession.verify()
         super().start(*args, **kwargs)
 
         if self._simMode:
@@ -95,3 +112,11 @@ class GroupRoot(pyrogue.Root):
                          self.find(typ=warm_tdm_api.SaTuneProcess)):
                 node.setLogLevel('DEBUG', includeRogue=False)
 
+
+    def stop(self):
+        try:
+            if self.running:
+                super().stop()
+        finally:
+            if self.simulationSession is not None:
+                self.simulationSession.close()

@@ -1,11 +1,11 @@
 -------------------------------------------------------------------------------
--- Title      : 
+-- Title      :
 -------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
--- Platform   : 
+-- Platform   :
 -- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
--- Description: 
+-- Description:
 -------------------------------------------------------------------------------
 -- This file is part of Warm TDM. It is subject to
 -- the license terms in the LICENSE.txt file found in the top-level directory
@@ -15,6 +15,7 @@
 -- copied, modified, propagated, or distributed except according to the terms
 -- contained in the LICENSE.txt file.
 -------------------------------------------------------------------------------
+
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -75,11 +76,11 @@ package SimPkg is
       ColumnCryoSenseType;
 
    constant ZERO_THEVENIN_SOURCE_C : TheveninSourceType :=
-      (voltage => 0.0, impedance => 0.0);
+   (voltage => 0.0, impedance => 0.0);
    constant ZERO_DIFFERENTIAL_SOURCE_C : DifferentialSourceType :=
-      (p => ZERO_THEVENIN_SOURCE_C, n => ZERO_THEVENIN_SOURCE_C);
+   (p => ZERO_THEVENIN_SOURCE_C, n => ZERO_THEVENIN_SOURCE_C);
    constant ZERO_DIFFERENTIAL_REAL_C : DifferentialRealType :=
-      (p => 0.0, n => 0.0);
+   (p => 0.0, n => 0.0);
    constant ZERO_COLUMN_CRYO_DRIVE_C : ColumnCryoDriveType := (
       tesBias     => ZERO_DIFFERENTIAL_REAL_C,
       ssaBias     => ZERO_DIFFERENTIAL_SOURCE_C,
@@ -114,10 +115,30 @@ package SimPkg is
       load   : real := 0.0)
       return real;
 
+   -- Simulator control observations. Invalid/unsettled analog values use the
+   -- signed minimum sentinel rather than overflowing integer conversion at t=0.
+   function modelSample(p : real;
+      n     : real := 0.0;
+      scale : real := 1.0E6) return slv;
 
 end package SimPkg;
 
 package body SimPkg is
+
+   function modelSample(p : real;
+      n              : real := 0.0;
+      scale          : real := 1.0E6) return slv is
+      variable value : real;
+   begin
+      if abs(p) > 1.0E4 or abs(n) > 1.0E4 then
+         return x"80000000";
+      end if;
+      value := (p-n)*scale;
+      if abs(value) > 2147483647.0 then
+         return x"80000000";
+      end if;
+      return toSlv(integer(value), 32);
+   end function;
 
    function current (
       c    : CurrentType;

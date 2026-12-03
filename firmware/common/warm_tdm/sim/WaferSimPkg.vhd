@@ -151,10 +151,10 @@ package WaferSimPkg is
    -- per physical device (per column, per pixel, or per bank) so a wafer can
    -- carry realistic device-to-device spread.  See the seeded builder functions
    -- below and docs/plans/sensor-wafer-model/README.md.
-   type SsaParamsArray       is array (natural range <>) of SsaParamsType;
-   type Sq1ParamsArray       is array (natural range <>) of Sq1ParamsType;
-   type RowFasParamsArray    is array (natural range <>) of RowFasParamsType;
-   type ChipFasParamsArray   is array (natural range <>) of ChipFasParamsType;
+   type SsaParamsArray is array (natural range <>) of SsaParamsType;
+   type Sq1ParamsArray is array (natural range <>) of Sq1ParamsType;
+   type RowFasParamsArray is array (natural range <>) of RowFasParamsType;
+   type ChipFasParamsArray is array (natural range <>) of ChipFasParamsType;
    type MuxColumnParamsArray is array (natural range <>) of MuxColumnParamsType;
 
    constant SSA_SQUID_SYNTHETIC_C : SquidParamsType := (
@@ -527,7 +527,7 @@ package body WaferSimPkg is
          return BA4_PROFILE_C;
       else
          -- WAFER is retained as the legacy spelling for WAFER_32.  LOAD_BOARD
-         -- also resolves here because GroupTb needs a harmless static record
+         -- also resolves here because WarmTdmSystemSim needs a harmless static record
          -- even when the wafer generate block is disabled.
          return WAFER_32_PROFILE_C;
       end if;
@@ -540,7 +540,7 @@ package body WaferSimPkg is
       return IntegerVector is
       variable result : IntegerVector(0 to numWarmColumns-1) := (others => -1);
    begin
-      for warmColumn in result'range loop
+      for warmcolumn in result'range loop
          if warmColumn < numDetectors*columnsPerDetector then
             result(warmColumn) := warmColumn / columnsPerDetector;
          end if;
@@ -555,7 +555,7 @@ package body WaferSimPkg is
       return IntegerVector is
       variable result : IntegerVector(0 to numWarmColumns-1) := (others => -1);
    begin
-      for warmColumn in result'range loop
+      for warmcolumn in result'range loop
          if warmColumn < numDetectors*columnsPerDetector then
             result(warmColumn) := warmColumn mod columnsPerDetector;
          end if;
@@ -576,7 +576,7 @@ package body WaferSimPkg is
          stride := rowsPerBank + numBanks;
       end if;
       for detector in 0 to numDetectors-1 loop
-         for rowSelect in 0 to rowsPerBank-1 loop
+         for rowselect in 0 to rowsPerBank-1 loop
             result(detector*rowsPerBank + rowSelect) :=
                detector*stride + rowSelect;
          end loop;
@@ -591,7 +591,9 @@ package body WaferSimPkg is
       twoLevel     : boolean)
       return IntegerVector is
       variable result : IntegerVector(0 to numDetectors*numBanks-1) :=
-         (others => -1);
+      (
+         others => -1
+      );
       variable stride : positive := rowsPerBank;
    begin
       if twoLevel then

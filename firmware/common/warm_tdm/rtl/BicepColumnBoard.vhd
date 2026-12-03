@@ -21,21 +21,24 @@ use warm_tdm.WarmTdmPkg.all;
 
 entity BicepColumnBoard is
    generic (
-      TPD_G                   : time := 1 ns;
+      TPD_G                   : time                  := 1 ns;
       TIMING_RX_CLK_INVERT_G  : boolean               := true;
-      SIMULATION_G            : boolean := false;
-      SIMULATE_PGP_G          : boolean := true;
+      SIMULATION_G            : boolean               := false;
+      SIMULATE_PGP_G          : boolean               := true;
+      SIM_PGP_PORT_NUM_G      : integer               := 0;
+      SIM_ETH_SRP_PORT_NUM_G  : integer               := 8000;
+      SIM_ETH_DATA_PORT_NUM_G : integer               := 9000;
       BUILD_INFO_G            : BuildInfoType;
-      RING_ADDR_0_G           : boolean := false;
-      ETH_10G_G               : boolean := false;
-      GEN_ADC_FILTER_G        : boolean := false;
-      GEN_PID_DEBUG_G         : boolean := false;
-      RSSI_WINDOW_ADDR_SIZE_G : positive := 2;
-      ROW_ADDR_BITS_G         : integer range 3 to 8 := 7;
-      USE_FLOAT_PID_G         : boolean := false;
-      DHCP_G                  : boolean := false;
-      IP_ADDR_G               : slv(31 downto 0) := x"0B03A8C0";
-      MAC_ADDR_G              : slv(47 downto 0) := x"0B_00_16_56_00_08");
+      RING_ADDR_0_G           : boolean               := false;
+      ETH_10G_G               : boolean               := false;
+      GEN_ADC_FILTER_G        : boolean               := false;
+      GEN_PID_DEBUG_G         : boolean               := false;
+      RSSI_WINDOW_ADDR_SIZE_G : positive              := 2;
+      ROW_ADDR_BITS_G         : integer range 3 to 8  := 7;
+      USE_FLOAT_PID_G         : boolean               := false;
+      DHCP_G                  : boolean               := false;
+      IP_ADDR_G               : slv(31 downto 0)      := x"0B03A8C0";
+      MAC_ADDR_G              : slv(47 downto 0)      := x"0B_00_16_56_00_08");
    port (
       gtRefClk0P         : in    sl;
       gtRefClk0N         : in    sl;
@@ -57,11 +60,11 @@ entity BicepColumnBoard is
       timingTxClkN       : out   sl;
       timingTxDataP      : out   sl;
       timingTxDataN      : out   sl;
-      xbarDataSel        : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
-      xbarClkSel         : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
-      xbarMgtSel         : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
-      xbarTimingSel      : out   slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
-      ampPdB             : out   slv(7 downto 0) := (others => '0');
+      xbarDataSel        : out   slv(1 downto 0)  := ite(RING_ADDR_0_G, "11", "00");
+      xbarClkSel         : out   slv(1 downto 0)  := ite(RING_ADDR_0_G, "11", "00");
+      xbarMgtSel         : out   slv(1 downto 0)  := ite(RING_ADDR_0_G, "11", "00");
+      xbarTimingSel      : out   slv(1 downto 0)  := ite(RING_ADDR_0_G, "11", "00");
+      ampPdB             : out   slv(7 downto 0)  := (others => '0');
       bootCsL            : out   sl;
       bootMosi           : out   sl;
       bootMiso           : in    sl;
@@ -70,20 +73,20 @@ entity BicepColumnBoard is
       tempAlertL         : in    sl;
       pwrScl             : inout sl;
       pwrSda             : inout sl;
-      anaPwrEn           : out   sl := '0';
-      pwrSyncA           : out   sl := '1';
-      pwrSyncB           : out   sl := '1';
-      pwrSyncC           : out   sl := '1';
+      anaPwrEn           : out   sl               := '0';
+      pwrSyncA           : out   sl               := '1';
+      pwrSyncB           : out   sl               := '1';
+      pwrSyncC           : out   sl               := '1';
       sfpScl             : inout slv(1 downto 0);
       sfpSda             : inout slv(1 downto 0);
       railGood           : in    slv(10 downto 0) := (others => '0');
       lemoIn             : in    slv(1 downto 0);
       lemoOut            : out   slv(1 downto 0);
-      leds               : out   slv(7 downto 0) := "00000000";
-      conRxGreenLed      : out   sl              := '1';
-      conRxYellowLed     : out   sl              := '1';
-      conTxGreenLed      : out   sl              := '1';
-      conTxYellowLed     : out   sl              := '1';
+      leds               : out   slv(7 downto 0)  := "00000000";
+      conRxGreenLed      : out   sl               := '1';
+      conRxYellowLed     : out   sl               := '1';
+      conTxGreenLed      : out   sl               := '1';
+      conTxYellowLed     : out   sl               := '1';
       localThermistorP   : in    slv(5 downto 0);
       localThermistorN   : in    slv(5 downto 0);
       feThermistorP      : in    slv(1 downto 0);
@@ -93,30 +96,30 @@ entity BicepColumnBoard is
       saFbClk            : out   slv(3 downto 0);
       saFbSel            : out   slv(3 downto 0);
       saFbReset          : out   slv(3 downto 0);
-      saFbSleep          : out   sl := '1';
+      saFbSleep          : out   sl               := '1';
       sq1FbDb            : out   slv(13 downto 0);
       sq1FbWrt           : out   slv(3 downto 0);
       sq1FbClk           : out   slv(3 downto 0);
       sq1FbSel           : out   slv(3 downto 0);
       sq1FbReset         : out   slv(3 downto 0);
-      sq1FbSleep         : out   sl := '1';
+      sq1FbSleep         : out   sl               := '1';
       sq1BiasDb          : out   slv(13 downto 0);
       sq1BiasWrt         : out   slv(3 downto 0);
       sq1BiasClk         : out   slv(3 downto 0);
       sq1BiasSel         : out   slv(3 downto 0);
       sq1BiasReset       : out   slv(3 downto 0);
-      sq1BiasSleep       : out   sl := '1';
+      sq1BiasSleep       : out   sl               := '1';
       auxDb              : out   slv(13 downto 0);
       auxWrt             : out   slv(3 downto 0);
       auxClk             : out   slv(3 downto 0);
       auxSel             : out   slv(3 downto 0);
       auxReset           : out   slv(3 downto 0);
-      auxSleep           : out   sl := '1';
+      auxSleep           : out   sl               := '1';
       adcSclk            : out   sl;
       adcSdio            : inout sl;
       adcCsb             : out   sl;
       adcSync            : out   sl;
-      adcPdwn            : out   sl := '0';
+      adcPdwn            : out   sl               := '0';
       adcFClkP           : in    slv(1 downto 0);
       adcFClkN           : in    slv(1 downto 0);
       adcDClkP           : in    slv(1 downto 0);
@@ -128,17 +131,18 @@ entity BicepColumnBoard is
       feDacSclk          : out   sl;
       feDacMosi          : out   sl;
       feDacMiso          : in    sl;
-      feDacSyncB         : out   slv(1 downto 0) := (others => '1');
-      feDacLdacB         : out   slv(1 downto 0) := (others => '1');
-      feDacResetB        : out   slv(1 downto 0) := (others => '0');
+      feDacSyncB         : out   slv(1 downto 0)  := (others => '1');
+      feDacLdacB         : out   slv(1 downto 0)  := (others => '1');
+      feDacResetB        : out   slv(1 downto 0)  := (others => '0');
       tesDacSclk         : out   sl;
       tesDacDin          : out   sl;
-      tesDacLdacL        : out   sl := '0';
+      tesDacLdacL        : out   sl               := '0';
       tesDacCsL          : out   slv(7 downto 0);
-      tesDelatch         : out   slv(7 downto 0) := (others => '0'));
+      tesDelatch         : out   slv(7 downto 0)  := (others => '0'));
 end entity BicepColumnBoard;
 
 architecture rtl of BicepColumnBoard is
+
    signal dacSleep : slv(0 downto 0);
    signal pgpTxPInt : slv(1 downto 0);
    signal pgpTxNInt : slv(1 downto 0);
@@ -146,7 +150,9 @@ architecture rtl of BicepColumnBoard is
    signal sfp0TxNInt : sl;
    signal sfp0RxPInt : sl;
    signal sfp0RxNInt : sl;
+
 begin
+
    pgpTxP <= pgpTxPInt(0 downto 0);
    pgpTxN <= pgpTxNInt(0 downto 0);
 
@@ -176,6 +182,9 @@ begin
          TIMING_RX_CLK_INVERT_G  => TIMING_RX_CLK_INVERT_G,
          SIMULATION_G            => SIMULATION_G,
          SIMULATE_PGP_G          => SIMULATE_PGP_G,
+         SIM_PGP_PORT_NUM_G      => SIM_PGP_PORT_NUM_G,
+         SIM_ETH_SRP_PORT_NUM_G  => SIM_ETH_SRP_PORT_NUM_G,
+         SIM_ETH_DATA_PORT_NUM_G => SIM_ETH_DATA_PORT_NUM_G,
          BUILD_INFO_G            => BUILD_INFO_G,
          RING_ADDR_0_G           => RING_ADDR_0_G,
          ETH_10G_G               => ETH_10G_G,
@@ -290,4 +299,5 @@ begin
          feDacLdacB                 => feDacLdacB, -- [out]
          feDacResetB                => feDacResetB, -- [out]
          tesDelatch                 => tesDelatch); -- [out]
+
 end architecture rtl;

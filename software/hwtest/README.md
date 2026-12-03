@@ -6,7 +6,7 @@ The owning issue holds the remaining checklist and test results. Reusable setup
 instructions live on the [Hardware Verification wiki](https://github.com/slaclab/warm-tdm/wiki/Hardware-Verification).
 Physical measurements and real-link tests remain manual acceptance steps.
 
-The GroupTb/VCS cosimulation checks (VirtualClient against `warmTdmServer --sim`)
+The WarmTdmSystemSim/VCS cosimulation checks (VirtualClient against `warmTdmServer --sim`)
 now live in [`software/cosim/`](../cosim/README_cosim.md); this directory keeps
 the physical-bench scripts and the two dual-purpose scripts that run on cosim or
 hardware (`verify_frame_header.py`, `reproduce_readall_lockup.py`).
@@ -52,6 +52,6 @@ zero readbacks after timing stops. It restores saved per-row current settings
 and attempts stop/zero on failure; timing is left stopped and PID disabled.
 `--skip-cols` is diagnostic-only. A missing/non-finite readback or zero-only
 baseline fails the test. MemEmulate does not run the DAC FSM and is not expected
-to pass this sequence; use GroupTb cosimulation or hardware and record which.
+to pass this sequence; use WarmTdmSystemSim cosimulation or hardware and record which.
 The `--diagnose` matrix explains override behavior; it is not the full acceptance
 sequence. Scope/DMM measurements remain on #86.

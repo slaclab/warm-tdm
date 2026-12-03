@@ -64,6 +64,11 @@ def git(*args):
 
 
 def validate_manifest(manifest):
+    if 'buildDigest' in manifest:
+        sys.path.insert(0, str(ROOT/'software/python'))
+        from warm_tdm_sim.client import validate_manifest as validate_generated
+        validate_generated(manifest)
+        return
     for field in ['firmware_commit', 'server_software_commit', 'surf_commit', 'ruckus_commit']:
         require(isinstance(manifest.get(field), str) and
                 re.fullmatch(r'[0-9a-fA-F]{40}', manifest[field]) is not None,
@@ -167,6 +172,11 @@ def run(args, check):
         report['rogue_native'] = dict(path=rogue.__file__, sha256=hashlib.sha256(Path(rogue.__file__).read_bytes()).hexdigest())
         report['pyrogue_source'] = str(Path(pyrogue.__file__).resolve())
         client = pyrogue.interfaces.VirtualClient(addr=args.host, port=args.port)
+        if 'buildDigest' in manifest:
+            live = client.root.SimulationBuildDigest.get()
+            require(live == manifest['buildDigest'], 'Rogue server is attached to a different simulator')
+            report['live_simulator_digest'] = live
+            report['compiled_configuration'] = manifest['config']
         sess = ops.Session(client.root.Group, output=SimpleNamespace(sessiondir=str(directory)))
         report['boards'] = {}
         for name, board in sess.boards().items():

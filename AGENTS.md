@@ -29,7 +29,7 @@ warm-tdm/
 │   │   ├── ip/                 #   Xilinx IP cores (Int2Fp, FpMac)
 │   │   └── ruckus.tcl          #   Loads common sources into build
 │   ├── python/warm_tdm/        # PyRogue device drivers (~47 files)
-│   ├── simulations/            # GroupTb, AdcDspFpTb, WaferModelTb
+│   ├── simulations/            # WarmTdmSystemSim, AdcDspFpTb, WaferModelTb
 │   ├── submodules/             # surf + ruckus (git submodules)
 │   └── releases.yaml           # Release and packaging config
 ├── software/
@@ -39,7 +39,7 @@ warm-tdm/
 │   │                           #   setup, analysis); import explicitly
 │   ├── scripts/                # Executable entry points (server, GUI, client);
 │   ├── hwtest/                 # Physical-bench checks and reproducers
-│   ├── cosim/                  # GroupTb/VCS cosim checks (VirtualClient) +
+│   ├── cosim/                  # WarmTdmSystemSim/VCS cosim checks (VirtualClient) +
 │   │                           #   PID-lock driver; see README_cosim.md
 │   ├── examples/cpp_extension/ # Unmaintained native-extension reference
 │   ├── notebooks/              # Output-free hardware/cosim/diagnostic templates
@@ -115,6 +115,15 @@ Platform-specific files use suffixes: `*7s.vhd` (7-Series), `*Usp.vhd` (UltraSca
 | WarmTdmPkg | `WarmTdmPkg.vhd` | Package constants and AXI stream configs |
 
 ## Firmware Conventions
+
+Follow [SURF's VHDL conventions](firmware/submodules/surf/docs/vhdl-conventions.md)
+for new and substantially reworked project VHDL, including RTL, simulation
+models, wrappers and testbenches. This includes the state-record `comb`/`seq`
+pattern where applicable, interface timing, readable statement layout and
+annotated port maps. Preserve established interfaces and avoid restyling
+unrelated code. Check edited VHDL with
+`vsg -c firmware/submodules/surf/vsg-linter.yml -f <files>`; the written
+conventions also apply where lint rules are disabled.
 
 - **Library**: All RTL loaded as `-lib warm_tdm`
 - **VHDL standard**: 2008 (`-fileType "VHDL 2008"`)
@@ -327,7 +336,7 @@ perform that migration.
 | Adding a new target | Copy existing target dir; modify `Makefile` (PRJ_PART, target) and `ruckus.tcl` (generics, constraints) |
 | PyRogue drivers | `_WarmTdmCore.py`, `_AdcDsp.py`, `_HardwareGroup.py`, `_TimingTx.py`, `_TimingRx.py` |
 | Tuning algorithms | `software/python/warm_tdm_api/_SaTune.py`, `_Sq1Tune.py`, `_FasTune.py` |
-| Simulation | `firmware/simulations/GroupTb/` (current boards), `firmware/simulations/AdcDspFpTb/`, `firmware/simulations/WaferModelTb/`, `firmware/common/warm_tdm/sim/` (device models) |
+| Simulation | `firmware/simulations/WarmTdmSystemSim/` (current boards), `firmware/simulations/AdcDspFpTb/`, `firmware/simulations/WaferModelTb/`, `firmware/common/warm_tdm/sim/` (device models) |
 | Constraints / timing closure | `common/warm_tdm/xdc/WarmTdmCore.xdc` (shared), target-specific `xdc/` dirs |
 
 ## Task Plans

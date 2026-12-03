@@ -132,7 +132,9 @@ begin
          generic map (
             TPD_G               => TPD_G,
             SETTLE_CYCLES_G     => ite(SIMULATION_G, 16, integer(2.0*AXIL_CLK_FREQ_G)),
-            TIMEOUT_CYCLES_G    => ite(SIMULATION_G, 1024, integer(5.0*AXIL_CLK_FREQ_G)),
+            -- 34 FE transactions at the simulated 100-ns SPI period need
+            -- over 80 us. Allow 131 us at 125 MHz, including AXI overhead.
+            TIMEOUT_CYCLES_G    => ite(SIMULATION_G, 16384, integer(5.0*AXIL_CLK_FREQ_G)),
             DAC_SETTLE_CYCLES_G => ite(SIMULATION_G, 16, integer(0.001*AXIL_CLK_FREQ_G)))
          port map (
             clk          => axilClk,              -- [in]

@@ -64,7 +64,7 @@ class CosimChecks(unittest.TestCase):
 
     def test_manifest_requires_exact_revisions_and_fixture(self):
         good = dict(firmware_commit='a'*40, server_software_commit='b'*40,
-                    surf_commit='c'*40, ruckus_commit='d'*40, fixture='GroupTb', toolchain='VCS')
+                    surf_commit='c'*40, ruckus_commit='d'*40, fixture='WarmTdmSystemSim', toolchain='VCS')
         common.validate_manifest(good)
         for key, value in [('firmware_commit', 'HEAD'), ('fixture', ''), ('server_software_commit', None)]:
             with self.subTest(key=key), self.assertRaises(AssertionError):

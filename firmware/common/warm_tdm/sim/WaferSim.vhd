@@ -6,7 +6,7 @@
 -- Standard   : VHDL-2008
 -------------------------------------------------------------------------------
 -- Description:
--- Adapts the historical flat GroupTb analog interface to DetectorModuleSim.
+-- Adapts the historical flat WarmTdmSystemSim analog interface to DetectorModuleSim.
 -- Physical row-select lines 0 .. ROWS_PER_BANK_G-1 drive the row FAS devices;
 -- in a two-level configuration, the following NUM_BANKS_G lines drive the
 -- chip-select FAS devices.  The logical detector row count is
@@ -48,20 +48,20 @@ entity WaferSim is
       R_SHUNT_G        : real                  := 1.0;
 
       SSA_RN_G     : real := 120.0;
-      SSA_IC0_G    : real := 55.0e-6;
-      SSA_PHINOT_G : real := 35.0e-6;
+      SSA_IC0_G    : real := 55.0E-6;
+      SSA_PHINOT_G : real := 35.0E-6;
 
       SQ1_RN_G     : real := 14.0;
-      SQ1_IC0_G    : real := 20.0e-6;
+      SQ1_IC0_G    : real := 20.0E-6;
       SQ1_PHINOT_G : real := SQ1_SQUID_SYNTHETIC_C.currentPerPhi0Amp;
 
       RS_RN_G     : real := 14.0;
-      RS_IC0_G    : real := 20.0e-6;
-      RS_PHINOT_G : real := 300.0e-6;
+      RS_IC0_G    : real := 20.0E-6;
+      RS_PHINOT_G : real := 300.0E-6;
 
       CS_RN_G     : real := 12.0;
-      CS_IC0_G    : real := 18.0e-6;
-      CS_PHINOT_G : real := 250.0e-6;
+      CS_IC0_G    : real := 18.0E-6;
+      CS_PHINOT_G : real := 250.0E-6;
 
       SSA_ELEMENT_COUNT_G : positive := 1;
       SQ1_ELEMENT_COUNT_G : positive := 1;
@@ -72,28 +72,28 @@ entity WaferSim is
       RS_SERIES_R_G  : real := 0.1;
       CS_SERIES_R_G  : real := 0.1;
 
-      TES_CURRENT_SCALE_G      : real     := 1.0;
+      TES_CURRENT_SCALE_G       : real     := 1.0;
       USE_EXACT_MUX_SOLVER_G    : boolean  := false;
       MUX_SOLVER_ITERATIONS_G   : positive := 24;
 
-      SSA_MODEL_PARAMS_G : SsaParamsType := (
+      SSA_MODEL_PARAMS_G        : SsaParamsType       := (
          squid => (SSA_IC0_G, SSA_RN_G, SSA_PHINOT_G, 0.0),
          elementCount => SSA_ELEMENT_COUNT_G,
          inputPolarity => 1, feedbackPolarity => -1,
          inputCouplingScale => 1.0, feedbackCouplingScale => 1.0,
          outputOffsetVolt => 0.0, outputClampVolt => 1.0);
-      SQ1_MODEL_PARAMS_G : Sq1ParamsType := (
+      SQ1_MODEL_PARAMS_G        : Sq1ParamsType       := (
          squid => (SQ1_IC0_G, SQ1_RN_G, SQ1_PHINOT_G, 0.0),
          elementCount => SQ1_ELEMENT_COUNT_G,
          tesPolarity => 1, feedbackPolarity => -1,
          tesCouplingScale => 1.0, feedbackCouplingScale => 1.0,
          seriesResistanceOhm => SQ1_SERIES_R_G);
-      ROW_FAS_MODEL_PARAMS_G : RowFasParamsType := (
+      ROW_FAS_MODEL_PARAMS_G    : RowFasParamsType    := (
          squid => (RS_IC0_G, RS_RN_G, RS_PHINOT_G, 0.0),
          elementCount => RS_ELEMENT_COUNT_G,
          selectPolarity => 1,
          seriesResistanceOhm => RS_SERIES_R_G);
-      CHIP_FAS_MODEL_PARAMS_G : ChipFasParamsType := (
+      CHIP_FAS_MODEL_PARAMS_G   : ChipFasParamsType   := (
          squid => (CS_IC0_G, CS_RN_G, CS_PHINOT_G, 0.0),
          elementCount => CS_ELEMENT_COUNT_G,
          selectPolarity => 1,
@@ -103,22 +103,22 @@ entity WaferSim is
          seriesResistanceOhm => 0.0,
          useExactNetworkSolver => USE_EXACT_MUX_SOLVER_G,
          solverIterations => MUX_SOLVER_ITERATIONS_G)
-      );
+   );
    port (
-      tesBiasP   : in  RealArray(7 downto 0);
-      tesBiasN   : in  RealArray(7 downto 0);
-      saBiasOutP : in  CurrentArray(7 downto 0);
-      saBiasOutN : in  CurrentArray(7 downto 0);
-      saBiasInP  : out RealArray(7 downto 0);
-      saBiasInN  : out RealArray(7 downto 0);
-      saFbP      : in  CurrentArray(7 downto 0);
-      saFbN      : in  CurrentArray(7 downto 0);
-      sq1BiasP   : in  CurrentArray(7 downto 0);
-      sq1BiasN   : in  CurrentArray(7 downto 0);
-      sq1FbP     : in  CurrentArray(7 downto 0);
-      sq1FbN     : in  CurrentArray(7 downto 0);
-      rsP        : in  CurrentArray(31 downto 0);
-      rsN        : in  CurrentArray(31 downto 0);
+      tesBiasP       : in  RealArray(7 downto 0);
+      tesBiasN       : in  RealArray(7 downto 0);
+      saBiasOutP     : in  CurrentArray(7 downto 0);
+      saBiasOutN     : in  CurrentArray(7 downto 0);
+      saBiasInP      : out RealArray(7 downto 0);
+      saBiasInN      : out RealArray(7 downto 0);
+      saFbP          : in  CurrentArray(7 downto 0);
+      saFbN          : in  CurrentArray(7 downto 0);
+      sq1BiasP       : in  CurrentArray(7 downto 0);
+      sq1BiasN       : in  CurrentArray(7 downto 0);
+      sq1FbP         : in  CurrentArray(7 downto 0);
+      sq1FbN         : in  CurrentArray(7 downto 0);
+      rsP            : in  CurrentArray(31 downto 0);
+      rsN            : in  CurrentArray(31 downto 0);
       tesStimulusAmp : in RealArray(0 to 8*NUM_ROWS_G-1) := (others => 0.0));
 
 

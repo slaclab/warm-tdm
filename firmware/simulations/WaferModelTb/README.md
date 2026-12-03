@@ -1,7 +1,7 @@
 # Sensor-wafer model tests
 
 These focused VHDL-2008 tests exercise the cold TES/SQUID model without the
-vendor IP required by the full `GroupTb` simulation.
+vendor IP required by the full `WarmTdmSystemSim` simulation.
 
 Run them locally with:
 
@@ -39,4 +39,4 @@ The NIST `5x10` bank factorization remains provisional until it is checked
 against the mask schematic.
 
 The full board, ADC, fixed-point PID, and event-builder paths remain VCS
-integration tests under `../GroupTb`.
+integration tests under `../WarmTdmSystemSim`.

@@ -7,14 +7,14 @@
 """Turnkey PID cosim suite: build + run verify_cosim_pid.py for BOTH controllers.
 
 The integer (AdcDsp) and float (AdcDspFp) datapaths are selected by a compile-time
-generic and share the GroupTb build dir + TCP ports, so they cannot run at once.
+configuration and use distinct build directories. The default TCP allocation
+is shared, so this suite runs the paths sequentially.
 This driver does, sequentially for each requested path:
 
-    rm -rf firmware/build/GroupTb
-    USE_FLOAT_PID=<0|1> VARIATION_SEED=0 make vcs        (Vivado 2025.1 export)
+    make vcs SIM_CONFIG=<resolved YAML>                 (Vivado 2025.1 export)
     source setup_env.sh && ./sim_vcs_mx.sh               (VCS compile -> simv)
     ./simv -licqueue                                     (free-run, TCP bridges)
-    warmTdmServer.py --sim [--floatPid] ...              (Rogue server on :9099)
+    warmTdmServer.py --simManifest <generated manifest>              (Rogue server on :9099)
     <readiness gate: bridge ports + a real SRP read>
     verify_cosim_pid.py --path <path> ...                (the harness, subprocess)
     <teardown: kill server, then simv>
@@ -31,12 +31,17 @@ import socket
 import subprocess
 import sys
 import time
+import shlex
+import yaml
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-GROUPTB = ROOT / 'firmware/simulations/GroupTb'
-BEHAV = ROOT / 'firmware/build/GroupTb/GroupTb_project.sim/sim_1/behav'
+SYSTEM_SIM = ROOT / 'firmware/simulations/WarmTdmSystemSim'
+sys.path.insert(0, str(ROOT/'software/python'))
+from warm_tdm_sim.config import resolve, build_manifest
+from warm_tdm_sim.client import read_manifest
+BEHAV = MANIFEST = SIM_CONFIG = None
 HARNESS = ROOT / 'software/cosim/verify_cosim_pid.py'
 
 VIVADO_ENV = os.environ.get('WTJ_VIVADO_ENV',
@@ -47,7 +52,7 @@ CONDA_SH = os.environ.get('WTJ_CONDA_SH',
                           str(Path.home() / 'group/miniforge3/etc/profile.d/conda.sh'))
 CONDA_ENV = os.environ.get('WTJ_CONDA_ENV', 'warm-tdm-r615')
 
-BRIDGE_PORTS = [10000, 11000, 20000, 21000]
+BRIDGE_PORTS = []
 ROGUE_PORT = 9099
 
 
@@ -108,32 +113,39 @@ def _preflight():
                          'Tear down any running cosim first (int/float cannot coexist).')
 
 
+def select_configuration(path_kind, logdir):
+    global BEHAV, MANIFEST, SIM_CONFIG, BRIDGE_PORTS
+    raw = yaml.safe_load((SYSTEM_SIM/'configs/rev1-basic.yaml').read_text())
+    raw['firmware']['pid'] = 'Fp' if path_kind == 'float' else 'Int'
+    SIM_CONFIG = logdir/'simulation.yaml'
+    SIM_CONFIG.write_text(yaml.safe_dump(raw, sort_keys=False))
+    config = resolve(raw)
+    BRIDGE_PORTS = sorted({config['controlPort'],
+                           *(e['srpBase'] for e in config['endpoints']),
+                           *(e['dataBase'] for e in config['endpoints'])})
+    manifest = build_manifest(config, ROOT)
+    project = 'WarmTdmSystemSim-'+manifest['buildDigest']
+    build_dir = ROOT/'firmware/build'/project
+    MANIFEST = build_dir/'sim-manifest.json'
+    BEHAV = build_dir/(project+'_project.sim')/'sim_1/behav'
+
+
 def make_manifest(path_kind, out):
-    def git(*a):
-        return subprocess.check_output(['git', '-C', str(ROOT), *a], text=True).strip()
-    manifest = dict(
-        firmware_commit=git('rev-parse', 'HEAD'),
-        server_software_commit=git('rev-parse', 'HEAD'),
-        surf_commit=git('rev-parse', 'HEAD:firmware/submodules/surf'),
-        ruckus_commit=git('rev-parse', 'HEAD:firmware/submodules/ruckus'),
-        fixture=f'GroupTb WAFER, 1 col + 1 row board, 32 rows, VARIATION_SEED=0, '
-                f'USE_FLOAT_PID={"1" if path_kind == "float" else "0"} ({path_kind} AdcDsp)',
-        toolchain='Vivado 2025.1; VCS X-2025.06')
-    out.write_text(json.dumps(manifest, indent=2))
+    out.write_text(json.dumps(read_manifest(MANIFEST), indent=2)+'\n')
     return out
 
 
 def build(path_kind, logdir, timeout):
-    use_float = '1' if path_kind == 'float' else '0'
     env = f'source {VIVADO_ENV} && source {VCS_ENV}'
     rc = _bash_wait(
-        f'{env} && rm -rf {ROOT}/firmware/build/GroupTb && cd {GROUPTB} && '
-        f'USE_FLOAT_PID={use_float} VARIATION_SEED=0 make vcs',
+        f'{env} && cd {shlex.quote(str(SYSTEM_SIM))} && '
+        f'make vcs SIM_CONFIG={shlex.quote(str(SIM_CONFIG))}',
         logdir / f'{path_kind}_make_vcs.log', timeout)
     if rc != 0:
         return rc
     return _bash_wait(
-        f'{env} && cd {BEHAV} && source setup_env.sh && ./sim_vcs_mx.sh',
+        f'{env} && cd {ROOT} && PYTHONPATH=software/python python3 -m warm_tdm_sim.elaborate '
+        f'--manifest {shlex.quote(str(MANIFEST))}',
         logdir / f'{path_kind}_sim_vcs_mx.log', timeout)
 
 
@@ -146,12 +158,11 @@ def launch_simv(logdir, path_kind):
 
 
 def launch_server(logdir, path_kind):
-    float_flag = '--floatPid ' if path_kind == 'float' else ''
     log = open(logdir / f'{path_kind}_server.log', 'wb')
     return subprocess.Popen(
         ['bash', '-c', f'source {CONDA_SH} && conda activate {CONDA_ENV} && '
-                       f'cd {ROOT}/software/scripts && exec python warmTdmServer.py --sim '
-                       f'{float_flag}--columnBoards 1 --rowBoards 1 --rowAddrBits 5 --maxRows 32'],
+                       f'cd {ROOT}/software/scripts && exec python warmTdmServer.py '
+                       f'--simManifest {shlex.quote(str(MANIFEST))} --maxRows 32'],
         cwd=str(ROOT), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 
 
@@ -221,6 +232,7 @@ def run_one(path_kind, args):
                  result='FAIL')
     simv = server = None
     try:
+        select_configuration(path_kind, logdir)
         _preflight()
         if args.build:
             rc = build(path_kind, logdir, args.build_timeout)

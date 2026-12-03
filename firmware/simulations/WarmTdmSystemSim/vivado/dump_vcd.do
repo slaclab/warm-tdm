@@ -6,11 +6,11 @@
 # This dumps switching activity for the ColumnFpgaBoard instance only.
 #
 # After running, convert FSDB to VCD:
-#   fsdb2vcd GroupTb_column.fsdb -o GroupTb_column.vcd
+#   fsdb2vcd WarmTdmSystemSim_column.fsdb -o WarmTdmSystemSim_column.vcd
 
 # Use FSDB (Verdi native format - works without -debug_access on compile)
-fsdbDumpfile "GroupTb_column.fsdb"
-fsdbDumpvars 0 /GROUPTB/GEN_COL_BOARDS(0)/U_COLUMNFPGABOARDSIM/U_COLUMNFPGABOARD/U_COLUMNFPGABOARD_1
+fsdbDumpfile "WarmTdmSystemSim_column.fsdb"
+fsdbDumpvars 0 /WARMTDMSYSTEMSIM/GEN_COL_BOARDS(0)/GEN_REV1/U_REV1COLUMNBOARDSIM/U_DUT
 
 # Run for 3ms of steady-state activity (reset releases at ~6us)
 run 3ms

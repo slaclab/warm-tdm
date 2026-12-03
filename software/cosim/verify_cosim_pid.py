@@ -4,7 +4,7 @@
 # https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
 # No part may be copied, modified, propagated or distributed except under
 # those license terms.
-"""Closed-loop PID behavior + performance check for the GroupTb cosim.
+"""Closed-loop PID behavior + performance check for the WarmTdmSystemSim cosim.
 
 Locks the muxed SQ1-FB servo with REAL (nonzero) gains and measures its
 behavior/performance from the per-visit PID-debug stream -- for BOTH the integer

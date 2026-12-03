@@ -1,0 +1,20 @@
+schemaVersion: 1
+boards:
+  - name: Column0
+    boardType: Rev1
+    role: Column
+    frontEnd: Rev1ColumnFeb
+    coordinator: true
+  - name: Row0
+    boardType: Rev1
+    role: Row
+    frontEnd: Rev1RowFeb
+firmware:
+  pid: Int
+  ethernet: 10G
+  rowAddrBits: 7
+transport: Direct
+load:
+  profile: WAFER_32
+  detectors: 1
+  variationSeed: 0

@@ -18,8 +18,9 @@ When using an existing Vivado project, reload its sources or update the affected
 files' `FILE_TYPE` to `VHDL 2008` so the project reflects loader changes.
 
 Follow [SURF's VHDL conventions](submodules/surf/docs/vhdl-conventions.md) for
-project RTL and testbenches, including its two-process pattern, registered
-interfaces, clock-domain grouping and port-map annotations. Check edited files
+project RTL, simulation models, wrappers and testbenches, including its
+two-process pattern, registered interfaces, clock-domain grouping and port-map
+annotations. Check edited files
 with `vsg -c firmware/submodules/surf/vsg-linter.yml -f <files>` from the repository
 root; the written conventions also apply where lint rules are disabled.
 
@@ -258,17 +259,27 @@ Current simulation targets in `firmware/simulations/`:
 
 | Testbench | Scope | Description |
 |-----------|-------|-------------|
-| `GroupTb` | Group level | Board group with device models |
+| `WarmTdmSystemSim` | Group level | Board group with device models |
 | `AdcDspFpTb` | Controller | Floating-point controller acceptance bench |
 | `WaferModelTb` | Detector models | Focused wafer, profile, scaling and compatibility benches |
 
 ### Running Simulation
 
 ```bash
-cd firmware/simulations/GroupTb && make vcs
+cd firmware/simulations/WarmTdmSystemSim
+make vcs SIM_CONFIG=configs/bicep-basic.yaml
 ```
 
-Device models in `common/warm_tdm/sim/` provide behavioral representations of external ICs (AD5679R, AD9767) and board assemblies (ColumnFpgaBoardModel, RowFpgaBoardModel, SQUID models).
+Choose a checked-in Rev1/Bicep YAML preset or a validated custom configuration.
+The generated HDL package and `sim-manifest.json` supply board families, firmware
+options, load topology and bridge ports. Launch software with `--simManifest`;
+its live simulator identity check runs before DUT initialization. See the
+[system simulation guide](simulations/WarmTdmSystemSim/README_cosim.md) for build,
+elaboration, toolchain and scenario commands.
+
+Device models in `common/warm_tdm/sim/` include AD5679R, AD9767, AD5542,
+PAC1954 and TMP451 models, explicit `Rev1*BoardSim`/`Bicep*BoardSim` assemblies,
+separate front ends and shared SQUID models.
 
 The simulation environment supports PyRogue co-simulation via TCP socket bridges (`SIMULATION_G => true`, `SIM_PGP_PORT_NUM_G`).
 

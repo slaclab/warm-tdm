@@ -9,7 +9,7 @@
 # - Compile the actual Ethernet bandwidth helper and checked-out SURF pacer.
 # - Run bounded GHDL/cocotb cases at both Ethernet rates; stimulus and throughput
 #   assertions live in bandwidth_cocotb.py. No vendor-IP or socket behavior.
-# - Exercise the real GroupTb Tcl selector with only Vivado commands stubbed.
+# - Exercise the real WarmTdmSystemSim Tcl selector with only Vivado commands stubbed.
 """Isolated Ethernet simulation-bandwidth and build-selection regression."""
 from pathlib import Path
 import os
@@ -124,45 +124,33 @@ def test_ethcore_interfaces(compiled):
     analyze(core, "warm_tdm")
 
 
-@pytest.mark.parametrize("setting,expected", [
-    (None, "true"), ("0", "false"), ("false", "false"), ("NO", "false"),
-    ("1", "true"), ("TRUE", "true"), ("yes", "true"), ("10G", None), ("", None),
-])
-def test_group_selector(tmp_path, setting, expected):
+@pytest.mark.parametrize("obsolete", [None, "ETH_10G", "USE_FLOAT_PID", "LOAD", "SIM_PGP_RING"])
+def test_system_config_loader(tmp_path, obsolete):
     if not shutil.which("tclsh"):
         pytest.skip("Tcl is required")
-    # Preserve and check unrelated simulation generics as Vivado would.
     (tmp_path / "vivado_proc.tcl").write_text("""
 proc loadRuckusTcl {args} {}
-proc loadSource {args} {}
+proc loadSource {args} { puts $args }
 proc get_filesets {name} { return $name }
-set generics {EXISTING_G=1}
-proc get_property {args} { return $::generics }
-proc set_property {name value fileset} {
-    if {$name eq "generic"} { set ::generics $value }
-}
+proc set_property {args} { puts $args }
 """)
     script = tmp_path / "selector.tcl"
     script.write_text(f"""
 rename source tcl_source
 proc source {{args}} {{ uplevel 1 [list tcl_source [lindex $args end]] }}
-source {{{ROOT / 'firmware/simulations/GroupTb/ruckus.tcl'}}}
-puts "GENERICS=$generics"
+source {{{ROOT / 'firmware/simulations/WarmTdmSystemSim/ruckus.tcl'}}}
 """)
     env = dict(os.environ, RUCKUS_DIR=str(tmp_path), TOP_DIR=str(ROOT / "firmware"),
-               PROJ_DIR=str(ROOT / "firmware/simulations/GroupTb"), USE_FLOAT_PID="0",
-               VARIATION_SEED="123", TES_CURRENT_SCALE="1000.0")
-    env.pop("ETH_10G", None)
-    if setting is not None:
-        env["ETH_10G"] = setting
-    result = subprocess.run(["tclsh", str(script)], text=True, capture_output=True,
-                            env=env, timeout=10)
-    if expected is None:
+               PROJ_DIR=str(ROOT / "firmware/simulations/WarmTdmSystemSim"), OUT_DIR=str(tmp_path))
+    for name in ('ETH_10G','USE_FLOAT_PID','LOAD','SIM_PGP_RING','VARIATION_SEED','TES_CURRENT_SCALE'):
+        env.pop(name, None)
+    if obsolete:
+        env[obsolete] = '1'
+    result = subprocess.run(["tclsh", str(script)], text=True, capture_output=True, env=env, timeout=10)
+    if obsolete:
         assert result.returncode != 0
-        assert "ETH_10G must be" in result.stderr
+        assert f"{obsolete} is obsolete" in result.stderr
     else:
         assert result.returncode == 0, result.stderr
-        assert f"ETH_10G_G={expected}" in result.stdout
-        for generic in ("EXISTING_G=1", "USE_FLOAT_PID_G=false",
-                        "VARIATION_SEED_G=123", "TES_CURRENT_SCALE_G=1000.0"):
-            assert generic in result.stdout
+        assert "WarmTdmSystemSimConfigPkg.vhd" in result.stdout
+        assert "top WarmTdmSystemSim sim_1" in result.stdout

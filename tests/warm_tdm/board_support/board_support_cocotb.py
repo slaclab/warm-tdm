@@ -221,7 +221,7 @@ async def dac_readiness_faults_and_recovery(dut):
     # A request made before readiness is not queued for automatic activation.
     await write(master, 0x3C, 1)
     assert await read(master, 0x3C) == 0
-    await settle(dut, 1030)
+    await settle(dut, 16400)
     assert await read(master, 0x44) == 1  # missing rails/idle/lock timeout
     assert int(dut.initrequest.value) == 0
     await power_off()
@@ -263,7 +263,7 @@ async def dac_readiness_faults_and_recovery(dut):
     await finish_init()
     await power_off()
     await write(master, 0, 1)
-    await settle(dut, 1100)
+    await settle(dut, 16500)
     assert await read(master, 0x44) == 2  # engine completion timeout
     await power_off()
     await write(master, 0, 1)
@@ -277,6 +277,6 @@ async def dac_readiness_faults_and_recovery(dut):
     dut.locked.value = 0
     await settle(dut)
     await write(master, 0, 1)
-    await settle(dut, 1030)
+    await settle(dut, 16400)
     assert await read(master, 0) == 1  # no initial clock: supply never enabled
     assert await read(master, 0x44) == 1

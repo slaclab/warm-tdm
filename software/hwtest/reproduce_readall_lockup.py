@@ -16,7 +16,7 @@ SRP access too. Root cause on hardware was an undersized PGP ring RX VC FIFO
 receive path and stalls the shared SRP stream. Bench fix = enlarge the RX VC
 FIFO (8 -> 10). This script is the A/B probe:
 
-  * Build a GroupTb ring cosim with FIFO_ADDR_WIDTH_G=8 (regressed) -> expect the
+  * Build a WarmTdmSystemSim ring cosim with FIFO_ADDR_WIDTH_G=8 (regressed) -> expect the
     row ReadAll to stall / time out and a subsequent column read to also hang.
   * Rebuild with FIFO_ADDR_WIDTH_G=10 (fix) -> expect both to complete.
 

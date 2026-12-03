@@ -90,3 +90,27 @@ def test_bicep_row_selection(parser_module):
     for options in [['--rowBoardType', 'Bicep'], ['--rowFrontEnd', 'BicepRowFeb']]:
         with pytest.raises(ValueError, match='Bicep row boards require'):
             parser_module.arg_dict(parser.parse_args(options))
+
+
+def test_manifest_selection(parser_module, tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root/'software/python'))
+    from warm_tdm_sim.config import load_config, generate
+    preset = root/'firmware/simulations/WarmTdmSystemSim/configs/bicep-multiboard.yaml'
+    manifest = generate(load_config(preset), tmp_path, root)
+    parser = parser_module.WarmTdmArgparse()
+    options = ['--simManifest', str(tmp_path/'sim-manifest.json')]
+    args = parser.parse_args(options)
+    selected = parser_module.arg_dict(args)
+    assert args.columnBoards == 2 and args.rowBoards == 1
+    assert args.sim and args.simPgpRing and not args.floatPid
+    assert args.maxRows == 128 and args.rowAddrBits == 7
+    assert selected['colBoardClass'] is parser_module.warm_tdm.BicepColumnBoard
+    assert selected['rowFeClass'] is parser_module.warm_tdm.BicepRowFeb
+    assert selected['simEndpoints'] == manifest['config']['endpoints']
+    assert selected['simulationSession'].root is None
+    assert parser.parse_args(options+['--maxRows', '32']).maxRows == 32
+    for override in (['--sim'], ['--emulate'], ['--floatPid'], ['--rowBoards=1'],
+                     ['--rowAddrBits', '7'], ['--columnFrontEnd', 'BicepColumnFeb']):
+        with pytest.raises(SystemExit):
+            parser.parse_args(options+override)

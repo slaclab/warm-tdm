@@ -368,7 +368,7 @@ is conservative. At eight boards the budget is:
 That leaves 1024 bytes below nominal RX RAM capacity. Queued local packets and
 SRP responses before admission do not add to this bound. This is conditional
 on the 64-clock hop and 128-byte elasticity budgets: **measure them with GTX in
-GroupTb before claiming hardware acceptance**. Do not extrapolate to more
+WarmTdmSystemSim before claiming hardware acceptance**. Do not extrapolate to more
 boards, larger TX queues, larger packets, slower status updates or a faster
 line rate. Full-system mixed-VC throughput, synthesis fit and timing also remain
 vendor/bench checks.
@@ -419,7 +419,7 @@ packetizer tail.
 
 ## Isolated regression
 
-Run locally without connecting to GroupTb or hardware:
+Run locally without connecting to WarmTdmSystemSim or hardware:
 
 ```bash
 .venv/bin/python -m pytest tests/warm_tdm/pgp_ring/test_ring_control.py -q -n 3

@@ -163,7 +163,8 @@ architecture sim of WaferModelTb is
 begin
 
    U_Squid : entity warm_tdm.SquidModel
-      generic map (PARAMS_G => SQ1_CORE_C)
+      generic map (
+         PARAMS_G => SQ1_CORE_C)
       port map (
          biasCurrentAmp      => squidBias,
          inputCurrentAmp     => squidInput,
@@ -176,7 +177,8 @@ begin
          voltageVolt         => squidVoltage);
 
    U_Ssa : entity warm_tdm.SsaModel
-      generic map (PARAMS_G => SSA_PARAMS_C)
+      generic map (
+         PARAMS_G => SSA_PARAMS_C)
       port map (
          biasCurrentAmp     => ssaBias,
          inputCurrentAmp    => ssaInput,
@@ -184,7 +186,7 @@ begin
          phaseCycles        => ssaPhase,
          voltageVolt        => ssaOut);
 
-   -- Exercise the profile used by GroupTb, not only the deliberately distinct
+   -- Exercise the profile used by WarmTdmSystemSim, not only the deliberately distinct
    -- primitive-test parameters above.
    U_SyntheticSsa : entity warm_tdm.SsaModel
       port map (
@@ -195,7 +197,8 @@ begin
          voltageVolt        => syntheticSsaOut);
 
    U_Sq1 : entity warm_tdm.Sq1Model
-      generic map (PARAMS_G => SQ1_PARAMS_C)
+      generic map (
+         PARAMS_G => SQ1_PARAMS_C)
       port map (
          biasCurrentAmp     => sq1Bias,
          tesCurrentAmp      => tesInput,
@@ -204,7 +207,8 @@ begin
          voltageVolt        => sq1Out);
 
    U_RowFas : entity warm_tdm.RowFasModel
-      generic map (PARAMS_G => ROW_FAS_PARAMS_C)
+      generic map (
+         PARAMS_G => ROW_FAS_PARAMS_C)
       port map (
          biasCurrentAmp      => rowFasBias,
          selectCurrentAmp    => rowSelect,
@@ -213,7 +217,8 @@ begin
          voltageVolt         => rowFasOut);
 
    U_ChipFas : entity warm_tdm.ChipFasModel
-      generic map (PARAMS_G => CHIP_FAS_PARAMS_C)
+      generic map (
+         PARAMS_G => CHIP_FAS_PARAMS_C)
       port map (
          biasCurrentAmp      => chipFasBias,
          selectCurrentAmp    => chipSelect,
@@ -274,14 +279,14 @@ begin
          ssaVoltageVolt        => fastSsaVoltage);
 
    test : process is
-      variable muxAllClosed : real;
-      variable muxRowOnly   : real;
-      variable muxSelected  : real;
-      variable muxTesStep   : real;
-      variable idealSourceMux : real;
-      variable idealSourceSsa : real;
-      variable optimumSpan  : real;
-      variable highBiasSpan : real;
+      variable muxAllClosed     : real;
+      variable muxRowOnly       : real;
+      variable muxSelected      : real;
+      variable muxTesStep       : real;
+      variable idealSourceMux   : real;
+      variable idealSourceSsa   : real;
+      variable optimumSpan      : real;
+      variable highBiasSpan     : real;
       variable syntheticSsaLow  : real;
       variable syntheticSsaSpan : real;
    begin

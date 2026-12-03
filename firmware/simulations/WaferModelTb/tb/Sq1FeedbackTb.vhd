@@ -13,7 +13,6 @@
 -- copied, modified, propagated, or distributed except according to the terms
 -- contained in the LICENSE.txt file.
 -------------------------------------------------------------------------------
-
 use std.env.all;
 
 library warm_tdm;
@@ -24,9 +23,10 @@ entity Sq1FeedbackTb is
 end entity Sq1FeedbackTb;
 
 architecture sim of Sq1FeedbackTb is
+
    constant FEEDBACK_PERIOD_C : real := 23.0E-6;
    constant CABLE_RESISTANCE_C : real := 200.0;
-   -- Per-leg impedances from the current GroupTb FEB models. Apply physical
+   -- Per-leg impedances from the current WarmTdmSystemSim FEB models. Apply physical
    -- coil currents here, independently of the software DAC conversion.
    constant SQ1_FB_SOURCE_C   : real := 7680.0 + 2.0*149.7;
    constant SQ1_BIAS_SOURCE_C : real := 15400.0 + 2.0*149.7;
@@ -53,6 +53,7 @@ architecture sim of Sq1FeedbackTb is
    end function sourceForCurrent;
 
 begin
+
    U_Harness : entity warm_tdm.GroupDetectorHarnessSim
       generic map (
          NUM_WARM_COLUMNS_G     => 1,
@@ -68,14 +69,14 @@ begin
          rowSelectDrive => rowDrive);
 
    test : process is
-      variable feedbackCurrent : real;
+      variable feedbackCurrent  : real;
       variable referenceVoltage : real;
-      variable measuredVoltage : real;
-      variable minimumVoltage : real;
-      variable maximumVoltage : real;
-      variable riseSeen : boolean;
-      variable fallSeen : boolean;
-      variable previousVoltage : real;
+      variable measuredVoltage  : real;
+      variable minimumVoltage   : real;
+      variable maximumVoltage   : real;
+      variable riseSeen         : boolean;
+      variable fallSeen         : boolean;
+      variable previousVoltage  : real;
    begin
       assert SQ1_SQUID_SYNTHETIC_C.currentPerPhi0Amp = FEEDBACK_PERIOD_C
          report "Nominal SQ1 feedback period must be 23 uA"
@@ -86,10 +87,10 @@ begin
 
       -- Exercise the ideal select extremum and the SetCosimTunePoints value,
       -- with two physically achievable SQ1 column-bias currents.
-      for selectStep in 0 to 1 loop
+      for selectstep in 0 to 1 loop
          rowDrive(0) <= sourceForCurrent(
             (150.0 + 13.0*real(selectStep))*1.0E-6, 0.0);
-         for biasStep in 0 to 1 loop
+         for biasstep in 0 to 1 loop
             columnDrive(0).sq1Bias <= sourceForCurrent(
                (50.0 + 25.0*real(biasStep))*1.0E-6, SQ1_BIAS_SOURCE_C);
             minimumVoltage := 1.0;
@@ -100,7 +101,7 @@ begin
 
             -- Sweep three periods, including negative feedback. Compare each
             -- point with its opposite polarity and a one-period translation.
-            for feedbackStep in -15 to 15 loop
+            for feedbackstep in -15 to 15 loop
                feedbackCurrent := real(feedbackStep)*FEEDBACK_PERIOD_C/10.0;
                columnDrive(0).sq1Feedback <= sourceForCurrent(
                   feedbackCurrent, SQ1_FB_SOURCE_C);
@@ -155,4 +156,5 @@ begin
       stop;
       wait;
    end process test;
+
 end architecture sim;

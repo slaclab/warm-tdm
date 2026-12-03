@@ -432,18 +432,25 @@ a hardware acceptance concern despite the implemented reference-disable command.
 
 ### 7. Qualify images and perform staged bench acceptance
 
-**Top-level Bicep co-simulation is planned, not implemented.** Existing `GroupTb`
-instantiates `ColumnFpgaBoardSim`/`RowFpgaBoardSim` and their Rev1 models, which
-use the shared applications' default board profile. There is no Bicep carrier
-selection in that hierarchy. Focused Bicep GHDL/cocotb and timing vendor-model
-regressions do not substitute for a complete board model. The remaining work
-includes Bicep wrappers, rail-good/startup and monitoring-device models, physical
-timing-pair inversion, two-chip column slow-DAC/TES wiring, row connector mapping,
-and matching analog conversion models, connected to the existing Rogue/PGP
-co-simulation transport.
+The [system simulation implementation plan](SIMULATION_PLAN.md) specifies the
+`WarmTdmSystemSim` rename, board/model hierarchy, shared YAML configuration,
+generated HDL/software manifest, runtime scenarios and staged implementation.
+
+**Top-level Bicep co-simulation is implemented locally, pending vendor qualification.**
+`WarmTdmSystemSim` replaces `GroupTb` and selects explicit Rev1/Bicep assemblies
+from YAML. Bicep models cover the production wrappers, external timing crossing,
+rail/startup controls, connector mappings, slow/TES DACs and PAC1954/TMP451
+transactions. Generated HDL and the host manifest share a build digest checked
+through an independent simulator endpoint before DUT startup. Runtime scenarios
+exercise faults, connector observations, ADC alignment, readout and masks.
+Focused GHDL model/interface tests and manifest-selected real Rogue tree start/stop
+with memory emulation pass; these do not establish full-system behavior. Both
+remote build hosts timed out, so Rev1 equivalence, Bicep basic/multiboard VCS
+runs, selected detector-response qualification and fresh physical builds remain
+open. See the [operating instructions](../../../firmware/simulations/WarmTdmSystemSim/README_cosim.md).
 
 Use focused GHDL/cocotb tests for digital behavior, vendor simulation for clocking
-and device primitives, and a BICEP-aware GroupTb configuration for coordinator,
+and device primitives, and `WarmTdmSystemSim` for coordinator,
 column follower and row follower operation. Keep models of the physical inversion
 and connector permutation outside the DUT. Exercise register access, timing,
 readout and ring recovery; include legacy regression coverage for modified shared

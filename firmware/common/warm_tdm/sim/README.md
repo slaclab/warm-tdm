@@ -1,3 +1,15 @@
+# Board assemblies and shared detector models
+
+System assembly/configuration lives in
+[WarmTdmSystemSim](../../../simulations/WarmTdmSystemSim/README_cosim.md).
+`Rev1ColumnBoardSim`/`Rev1RowBoardSim` consolidate the former nested board
+assemblies. `BicepColumnBoardSim`/`BicepRowBoardSim` instantiate the production
+physical wrappers and external carrier/FEB hardware. Family-specific
+`*FebModel` entities retain connector wiring independently of DUT lookup tables.
+The system guide describes sensor-model subsets, simulation controls, observed
+connector units and qualification limits. The detector documentation below
+applies to the shared load models.
+
 # Sensor-wafer simulation model
 
 The cold TES/SQUID model provides a deterministic plant for tuning, row
@@ -52,7 +64,7 @@ that TES/MUX and SSA devices share a physical substrate or temperature.
 
 ## Profiles and harness mapping
 
-`GroupTb.LOAD_G` accepts `LOAD_BOARD`, `WAFER`/`WAFER_32`, `WAFER_8X10`, `BICEP3`,
+`WarmTdmSystemSim.LOAD_G` accepts `LOAD_BOARD`, `WAFER`/`WAFER_32`, `WAFER_8X10`, `BICEP3`,
 `NIST_50R`, and `BA4`. `LOAD_BOARD` retains the simple resistive fixture.
 Detector dimensions describe the physical device; a simulation can instantiate
 a smaller column slice without changing its row topology.
@@ -152,7 +164,7 @@ The cosimulation PID profiles program `FluxQuantum=23 uA` and seed SQ1 FB at
 Rebuild the wafer simulation and restart the software server together when
 moving from the 10 uA fixture. Previous closed-loop gain/settling results do
 not validate the new period; the PID profiles retain those gains as starting
-values pending another GroupTb run. See the
+values pending another WarmTdmSystemSim run. See the
 [hardware scale evidence](../../../../docs/reference/sq1-feedback-scale.md).
 
 The foundational ideal law is the symmetric, overdamped, negligible-loop-
@@ -226,9 +238,9 @@ resistances, measured sweeps, and TES electrical parameters.
 Use the focused [WaferModelTb suite](../../../simulations/WaferModelTb/README.md)
 for pure curves, selection/isolation, bias load lines, cable voltage, profiles,
 and harness mappings. The full ADC/DSP/DAC and host path uses
-[`GroupTb`](../../../simulations/GroupTb/tb/GroupTb.vhd) and the
+[`WarmTdmSystemSim`](../../../simulations/WarmTdmSystemSim/tb/WarmTdmSystemSim.vhd) and the
 [cosimulation procedure](../../../../software/cosim/README_cosim.md).
-Keep scalar presets at the GroupTb boundary and resolved record arrays below
+Keep scalar presets at the WarmTdmSystemSim boundary and resolved record arrays below
 it so vendor simulator overrides remain manageable. HDL and server board
 counts, row-address width, and row capacity must agree.
 

@@ -66,6 +66,7 @@ class HardwareGroup(pyrogue.Device):
             rowAddrBits=8,
             maxRows=256,
             simPgpRing=False,
+            simEndpoints=None,
             **kwargs):
 
         super().__init__(**kwargs)
@@ -92,19 +93,25 @@ class HardwareGroup(pyrogue.Device):
             self.addInterface(srpUdp, dataUdp)
 
         # Simulation SRP socket map. Two modes, chosen by simPgpRing, which MUST
-        # match the RTL SIM_PGP_GT_C toggle in GroupTb:
+        # match the configured simulator transport (normally supplied by its manifest):
         #   bypass (simPgpRing=False): every board exposes its own direct SRP
         #     TcpServer at 10000 + boardIndex*1000. The historical default.
         #   ring   (simPgpRing=True): only the coordinator exposes a bridge; each
         #     ring address is reached on the coordinator's socket at
         #     SIM_SRP_PORT + ringAddr*2 (matching the DATA-stream convention and
         #     RogueTcpStreamWrap's PORT_NUM + code*2 port layout).
+        if simEndpoints is not None and (not simulation or len(simEndpoints) != colBoards+rowBoards):
+            raise ValueError('Simulation endpoints must match the simulated board count')
         if simulation and simPgpRing:
             COL_SIM_SRP_PORTS = [SIM_SRP_PORT + (i * 2) for i in range(colBoards)]
             ROW_SIM_SRP_PORTS = [SIM_SRP_PORT + (i * 2) for i in range(colBoards, colBoards+rowBoards)]
         else:
             COL_SIM_SRP_PORTS = [10000 + (i * 1000) for i in range(colBoards)]
             ROW_SIM_SRP_PORTS = [10000 + (i * 1000) for i in range(colBoards, colBoards+rowBoards)]
+        if simEndpoints is not None:
+            COL_SIM_SRP_PORTS = [e['srp'] for e in simEndpoints[:colBoards]]
+            ROW_SIM_SRP_PORTS = [e['srp'] for e in simEndpoints[colBoards:]]
+
 
         pidDebuggers = {}
         # Instantiate and link each board in the Group
@@ -117,7 +124,7 @@ class HardwareGroup(pyrogue.Device):
             elif simulation is True:
                 srpStream = rogue.interfaces.stream.TcpClient('localhost', COL_SIM_SRP_PORTS[index])
 #                srpStream = rogue.interfaces.stream.TcpClient('localhost', SIM_SRP_PORT + (0x00 <<4 | index)*2)
-                dataStream = rogue.interfaces.stream.TcpClient('localhost', SIM_DATA_PORT + (0x00 <<4 | index)*2)
+                dataStream = rogue.interfaces.stream.TcpClient('localhost', simEndpoints[index]['data'] if simEndpoints is not None else SIM_DATA_PORT + index*2)
                 self.addInterface(srpStream, dataStream)
 
                 
@@ -229,7 +236,7 @@ class HardwareGroup(pyrogue.Device):
             elif simulation is True:
                 srpStream = rogue.interfaces.stream.TcpClient('localhost', ROW_SIM_SRP_PORTS[rowIndex])
 #                srpStream = rogue.interfaces.stream.TcpClient('localhost', SIM_SRP_PORT + (0x00 <<4 | boardIndex)*2)
-                dataStream = rogue.interfaces.stream.TcpClient('localhost', SIM_DATA_PORT + (0x00 <<4 | boardIndex)*2)
+                dataStream = rogue.interfaces.stream.TcpClient('localhost', simEndpoints[boardIndex]['data'] if simEndpoints is not None else SIM_DATA_PORT + boardIndex*2)
                 self.addInterface(srpStream, dataStream)
                 srp = rogue.protocols.srp.SrpV3()
                 srp == srpStream

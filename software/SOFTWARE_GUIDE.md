@@ -264,7 +264,12 @@ The coordinator board (RING_ADDR_0) bridges Ethernet to the PGP ring. All boards
 
 Connection modes:
 - **Hardware**: `UdpRssiPack` to real hardware IP
-- **Simulation**: TCP socket connections (`SIM_SRP_PORT=10000`, `SIM_DATA_PORT=20000`)
+- **Simulation**: `--simManifest /path/to/sim-manifest.json` selects the matching
+  board/front-end classes, PID, row depth, transport and TCP endpoints. Structural
+  CLI overrides are rejected; `--maxRows` may reduce the elaborated row depth.
+  The launcher checks the running simulator's build digest before initializing
+  the DUT. See [WarmTdmSystemSim](../firmware/simulations/WarmTdmSystemSim/README_cosim.md).
+  Historical `--sim` clients remain available for separately configured benches.
 - **Emulation**: `MemEmulate` provides register-memory plumbing without analog/RTL behavior
 
 ## GroupLinkVariable Pattern

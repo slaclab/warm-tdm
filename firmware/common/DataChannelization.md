@@ -420,12 +420,12 @@ fit this design.
   burst-mode handshake. So frame-*byte* correctness is **not** verified with
   isolated per-module benches.
 - **Integrated rogue↔firmware cosim already exists** and is the right home for
-  frame verification: `firmware/simulations/GroupTb` instantiates
-  the real boards (`ColumnFpgaBoardSim → ColumnFpgaBoardModel → ColumnFpgaBoard`)
+  frame verification: `firmware/simulations/WarmTdmSystemSim` instantiates
+  the real boards (`Rev1ColumnBoardSim → ColumnFpgaBoardModel → ColumnFpgaBoard`)
   plus device models, and exposes SRP/Eth/PGP over TCP so real PyRogue
   (`_HardwareGroup` with `simulation=True`) drives the simulated firmware. Data
   returns through the actual `DataPath → EventBuilder → PGP` to the host
-  `StreamReader`. Follow the [GroupTb simulator setup](../simulations/GroupTb/README_cosim.md)
+  `StreamReader`. Follow the [WarmTdmSystemSim simulator setup](../simulations/WarmTdmSystemSim/README_cosim.md)
   for the supported full-system flow. The
   end-to-end header check (host register-write → real datapath emits framed data →
   `StreamReader` decodes the 16-byte header + global column) belongs here.

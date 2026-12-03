@@ -1,0 +1,20 @@
+schemaVersion: 1
+boards:
+  - name: Column0
+    boardType: Bicep
+    role: Column
+    frontEnd: BicepColumnFeb
+    coordinator: true
+  - name: Row0
+    boardType: Bicep
+    role: Row
+    frontEnd: BicepRowFeb
+firmware:
+  pid: Int
+  ethernet: 1G
+  rowAddrBits: 7
+transport: PgpRing
+load:
+  profile: WAFER_32
+  detectors: 1
+  variationSeed: 0

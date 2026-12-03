@@ -113,8 +113,15 @@ defaults are checked separately. It does not simulate the analog circuit or
 establish ADC pattern/alignment, physical channel identity or gain/compliance.
 The row tests exercise all 32 physical RS register addresses, logical RowMap
 slot 127, explicit zeroing and the nominal differential/bleeder circuit model.
-These memory-peer tests do not execute RTL. `GroupTb` still models Rev1 boards;
-top-level Bicep co-simulation remains planned in the Bicep support workstream.
+These memory-peer tests do not execute RTL. `WarmTdmSystemSim` now provides
+Rev1 and Bicep board assemblies; full vendor-system qualification remains open.
+
+Run `.venv/bin/pytest -q tests/warm_tdm/system_sim` for strict configuration,
+manifest identity, generated-build selection, real-child interface analysis and
+pin-level I2C/SPI/DAC model regressions. Interface analysis uses real entity
+signatures but does not elaborate vendor primitives. The behavioral bench uses
+real SURF I2C/SPI logic and checks sensor snapshots, widths, alerts/NACKs,
+reference/LDAC/reset behavior, row mapping and output inhibition.
 
 `test_row_dac_mapping.py` separately checks all 32 physical RS outputs for both
 profiles using real SURF AXI crossbar/CDC and inferred RowMap/FasOn/FasOff RAMs.
@@ -266,14 +273,14 @@ behavior, not routed timing closure or physical link margin.
 The [Ethernet bandwidth regression](warm_tdm/ethernet/test_bandwidth.py) checks
 the shared SRP/data payload budget at 1G and 10G, both full-duplex directions,
 partial beats, sidebands, stalls, idle credit and reset using the real SURF
-SimLink pacer. It also checks the GroupTb build selector:
+SimLink pacer. It also checks the WarmTdmSystemSim build selector:
 
 ```bash
 .venv/bin/python -m pytest tests/warm_tdm/ethernet/test_bandwidth.py -q
 ```
 
 This isolated GHDL test excludes sockets, RSSI/UDP/MAC overhead and vendor IP.
-See [Ethernet bandwidth](../firmware/simulations/GroupTb/README_cosim.md#ethernet-bandwidth)
+See [Ethernet bandwidth](../firmware/simulations/WarmTdmSystemSim/README_cosim.md#host-connection)
 for build selection and the payload model's limits.
 
 Run [AdcDspFpTb](../firmware/simulations/AdcDspFpTb/README.md) with generated
@@ -282,9 +289,9 @@ checks the bench, not vendor equivalence. Record source/XCI/submodule revisions
 and actual simulator/tool versions; include both signs around half-integers,
 wrap boundaries, first-visit seeding and clipping paths.
 
-For the full system use [GroupTb build/server instructions](../firmware/simulations/GroupTb/README_cosim.md)
+For the full system use [WarmTdmSystemSim build/server instructions](../firmware/simulations/WarmTdmSystemSim/README_cosim.md)
 and [client/harness instructions](../software/cosim/README_cosim.md).
-The documented tool split is Vivado 2025.1 + VCS X-2025.06 for GroupTb simulation
+The documented tool split is Vivado 2025.1 + VCS X-2025.06 for WarmTdmSystemSim simulation
 and Vivado 2024.1 for bitfiles. The old `_meta` VCS/cocotb recipe is superseded.
 
 Record integer/FP selection, source/submodule revisions, fixture profile,

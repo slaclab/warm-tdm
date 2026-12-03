@@ -1,11 +1,16 @@
 import argparse
+import sys
 
 import warm_tdm_api
 import warm_tdm
 
 class WarmTdmArgparse(argparse.ArgumentParser):
     def __init__(self):
-        super().__init__()
+        super().__init__(allow_abbrev=False)
+
+        self.add_argument(
+            "--simManifest",
+            help = "Generated sim-manifest.json; verifies the live simulator before startup")
 
         self.add_argument(
             "--gui",
@@ -32,7 +37,7 @@ class WarmTdmArgparse(argparse.ArgumentParser):
             default = False,
             help = "In --sim, reach the row board over the fully simulated PGP "
                    "ring through the coordinator (matches real hardware). MUST "
-                   "match the GroupTb SIM_PGP_GT_C toggle the sim was built with. "
+                   "match the simulator transport. Prefer --simManifest for WarmTdmSystemSim. "
                    "Omit for the historical per-board direct-SRP bypass.")
 
         self.add_argument(
@@ -136,6 +141,36 @@ class WarmTdmArgparse(argparse.ArgumentParser):
             default= 'Rev1RowFeb',
             help = "Row analog front-end model (same name as its Python class)")
 
+    def parse_known_args(self, args=None, namespace=None):
+        tokens = list(sys.argv[1:] if args is None else args)
+        parsed, remaining = super().parse_known_args(tokens, namespace)
+        if parsed.simManifest:
+            structural = {'--sim', '--simPgpRing', '--emulate', '--ip', '--rowBoards',
+                          '--columnBoards', '--numRowSelects', '--numChipSelects',
+                          '--rowAddrBits', '--columnBoardType', '--rowBoardType',
+                          '--columnFrontEnd', '--rowFrontEnd', '--floatPid'}
+            conflict = structural.intersection(t.split('=')[0] for t in tokens)
+            if conflict:
+                self.error('--simManifest supplies structural settings; remove ' + ', '.join(sorted(conflict)))
+            from warm_tdm_sim.client import read_manifest
+            parsed.simulationManifest = read_manifest(parsed.simManifest)
+            c = parsed.simulationManifest['config']
+            parsed.sim = True
+            parsed.simPgpRing = c['transport'] == 'PgpRing'
+            parsed.columnBoards = len(c['boards'])-1
+            parsed.rowBoards = 1
+            from warm_tdm_sim.config import LOADS
+            parsed.numRowSelects, parsed.numChipSelects = LOADS[c['load']['profile']]
+            parsed.columnBoardType = c['boards'][0]['boardType']
+            parsed.rowBoardType = c['boards'][-1]['boardType']
+            parsed.columnFrontEnd = c['boards'][0]['frontEnd']
+            parsed.rowFrontEnd = c['boards'][-1]['frontEnd']
+            parsed.floatPid = c['firmware']['pid'] == 'Fp'
+            parsed.rowAddrBits = c['firmware']['rowAddrBits']
+            if not any(t.split('=')[0] == '--maxRows' for t in tokens):
+                parsed.maxRows = 2**parsed.rowAddrBits
+        return parsed, remaining
+
 
 colBoardDict = {
     'Bicep': warm_tdm.BicepColumnBoard,
@@ -164,6 +199,10 @@ def arg_dict(args):
     if (args.rowBoardType == 'Bicep') != (args.rowFrontEnd == 'BicepRowFeb'):
         raise ValueError('Bicep row boards require --rowFrontEnd BicepRowFeb')
     ret = {}
+    if getattr(args, 'simManifest', None):
+        from warm_tdm_sim.client import SimulationSession
+        ret['simEndpoints'] = args.simulationManifest['config']['endpoints']
+        ret['simulationSession'] = SimulationSession(args.simulationManifest)
     ret['pollEn'] = args.pollEn
     ret['simulation'] = args.sim
     ret['simPgpRing'] = args.simPgpRing

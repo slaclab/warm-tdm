@@ -1,20 +1,21 @@
 -------------------------------------------------------------------------------
--- Title      : Column Readout Front End Board Model
--------------------------------------------------------------------------------
 -- Company    : SLAC National Accelerator Laboratory
--- Platform   : 
--- Standard   : VHDL'93/02
 -------------------------------------------------------------------------------
--- Description: 
+-- Description: Rev1 column front-end converter and analog circuit model.
+--
+-- Models the front-end serial DACs and nominal TES, bias and feedback paths
+-- between carrier converters and the detector/load harness. Analog paths
+-- retain their continuous voltage/current and impedance interfaces.
 -------------------------------------------------------------------------------
--- This file is part of Warm TDM. It is subject to
--- the license terms in the LICENSE.txt file found in the top-level directory
--- of this distribution and at:
+-- This file is part of 'warm-tdm'.
+-- It is subject to the license terms in the LICENSE.txt file found in the
+-- top-level directory of this distribution and at:
 --    https://confluence.slac.stanford.edu/display/ppareg/LICENSE.html.
--- No part of Warm TDM, including this file, may be
--- copied, modified, propagated, or distributed except according to the terms
--- contained in the LICENSE.txt file.
+-- No part of 'warm-tdm', including this file, may be copied, modified,
+-- propagated, or distributed except according to the terms contained in the
+-- LICENSE.txt file.
 -------------------------------------------------------------------------------
+
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -24,7 +25,7 @@ use surf.StdRtlPkg.all;
 library warm_tdm;
 use warm_tdm.SimPkg.all;
 
-entity ColumnReadoutFebModel is
+entity Rev1ColumnFebModel is
 
    generic (
       TPD_G   : time    := 1 ns;
@@ -57,24 +58,22 @@ entity ColumnReadoutFebModel is
       saSigOutN    : out   RealArray(7 downto 0);
 
       -- CRYO Connector
-      tesBiasP   : out RealArray(7 downto 0);
-      tesBiasN   : out RealArray(7 downto 0);
-      saBiasOutP : out CurrentArray(7 downto 0);
-      saBiasOutN : out CurrentArray(7 downto 0);
-      saBiasInP  : in  RealArray(7 downto 0);
-      saBiasInN  : in  RealArray(7 downto 0);
-      saFbP      : out CurrentArray(7 downto 0);
-      saFbN      : out CurrentArray(7 downto 0);
-      sq1BiasP   : out CurrentArray(7 downto 0);
-      sq1BiasN   : out CurrentArray(7 downto 0);
-      sq1FbP     : out CurrentArray(7 downto 0);
-      sq1FbN     : out CurrentArray(7 downto 0));
+      tesBiasP   : out   RealArray(7 downto 0);
+      tesBiasN   : out   RealArray(7 downto 0);
+      saBiasOutP : out   CurrentArray(7 downto 0);
+      saBiasOutN : out   CurrentArray(7 downto 0);
+      saBiasInP  : in    RealArray(7 downto 0);
+      saBiasInN  : in    RealArray(7 downto 0);
+      saFbP      : out   CurrentArray(7 downto 0);
+      saFbN      : out   CurrentArray(7 downto 0);
+      sq1BiasP   : out   CurrentArray(7 downto 0);
+      sq1BiasN   : out   CurrentArray(7 downto 0);
+      sq1FbP     : out   CurrentArray(7 downto 0);
+      sq1FbN     : out   CurrentArray(7 downto 0));
 
+end entity Rev1ColumnFebModel;
 
-
-end entity ColumnReadoutFebModel;
-
-architecture sim of ColumnReadoutFebModel is
+architecture rtl of Rev1ColumnFebModel is
 
    signal saOffsetDacP : RealArray(7 downto 0);
    signal saOffsetDacN : RealArray(7 downto 0);
@@ -102,7 +101,7 @@ begin
          vout(4)  => saOffsetDacP(2),   -- [out]
          vout(5)  => saOffsetDacN(2),   -- [out]
          vout(6)  => saOffsetDacP(3),   -- [out]
-         vout(7)  => saOffsetDacN(3),   -- [out]         
+         vout(7)  => saOffsetDacN(3),   -- [out]
          vout(8)  => saOffsetDacP(4),   -- [out]
          vout(9)  => saOffsetDacN(4),   -- [out]
          vout(10) => saOffsetDacP(5),   -- [out]
@@ -110,62 +109,61 @@ begin
          vout(12) => saOffsetDacP(6),   -- [out]
          vout(13) => saOffsetDacN(6),   -- [out]
          vout(14) => saOffsetDacP(7),   -- [out]
-         vout(15) => saOffsetDacN(7));  -- [out]         
+         vout(15) => saOffsetDacN(7));  -- [out]
 
    U_Ad5679R_SA_BIAS : entity warm_tdm.Ad5679R
       generic map (
          TPD_G => TPD_G)
       port map (
-         sclk     => feDacSclk,         -- [in]
-         sdi      => feDacMosi,         -- [in]
-         sdo      => feDacMiso,         -- [out]
-         syncB    => feDacSyncB(1),     -- [in]
-         ldacB    => feDacLdacB(1),     -- [in]
-         resetB   => feDacResetB(1),    -- [in]
-         vout(0)  => saBiasDacP(0),     -- [out]
-         vout(1)  => saBiasDacN(0),     -- [out]
-         vout(2)  => saBiasDacP(1),     -- [out]
-         vout(3)  => saBiasDacN(1),     -- [out]
-         vout(4)  => saBiasDacP(2),     -- [out]
-         vout(5)  => saBiasDacN(2),     -- [out]
-         vout(6)  => saBiasDacP(3),     -- [out]
-         vout(7)  => saBiasDacN(3),     -- [out]         
-         vout(8)  => saBiasDacP(4),     -- [out]
-         vout(9)  => saBiasDacN(4),     -- [out]
-         vout(10) => saBiasDacP(5),     -- [out]
-         vout(11) => saBiasDacN(5),     -- [out]
-         vout(12) => saBiasDacP(6),     -- [out]
-         vout(13) => saBiasDacN(6),     -- [out]
-         vout(14) => saBiasDacP(7),     -- [out]
-         vout(15) => saBiasDacN(7));    -- [out]         
-
+         sclk     => feDacSclk,       -- [in]
+         sdi      => feDacMosi,       -- [in]
+         sdo      => feDacMiso,       -- [out]
+         syncB    => feDacSyncB(1),   -- [in]
+         ldacB    => feDacLdacB(1),   -- [in]
+         resetB   => feDacResetB(1),  -- [in]
+         vout(0)  => saBiasDacP(0),   -- [out]
+         vout(1)  => saBiasDacN(0),   -- [out]
+         vout(2)  => saBiasDacP(1),   -- [out]
+         vout(3)  => saBiasDacN(1),   -- [out]
+         vout(4)  => saBiasDacP(2),   -- [out]
+         vout(5)  => saBiasDacN(2),   -- [out]
+         vout(6)  => saBiasDacP(3),   -- [out]
+         vout(7)  => saBiasDacN(3),   -- [out]
+         vout(8)  => saBiasDacP(4),   -- [out]
+         vout(9)  => saBiasDacN(4),   -- [out]
+         vout(10) => saBiasDacP(5),   -- [out]
+         vout(11) => saBiasDacN(5),   -- [out]
+         vout(12) => saBiasDacP(6),   -- [out]
+         vout(13) => saBiasDacN(6),   -- [out]
+         vout(14) => saBiasDacP(7),   -- [out]
+         vout(15) => saBiasDacN(7));  -- [out]
 
    U_Ad5679R_TES_BIAS : entity warm_tdm.Ad5679R
       generic map (
          TPD_G => TPD_G)
       port map (
-         sclk     => feDacSclk,         -- [in]
-         sdi      => feDacMosi,         -- [in]
-         sdo      => feDacMiso,         -- [out]
-         syncB    => feDacSyncB(0),     -- [in]
-         ldacB    => feDacLdacB(0),     -- [in]
-         resetB   => feDacResetB(0),    -- [in]
-         vout(0)  => tesBiasDacP(0),    -- [out]
-         vout(1)  => tesBiasDacN(0),    -- [out]
-         vout(2)  => tesBiasDacP(1),    -- [out]
-         vout(3)  => tesBiasDacN(1),    -- [out]
-         vout(4)  => tesBiasDacP(2),    -- [out]
-         vout(5)  => tesBiasDacN(2),    -- [out]
-         vout(6)  => tesBiasDacP(3),    -- [out]
-         vout(7)  => tesBiasDacN(3),    -- [out]         
-         vout(8)  => tesBiasDacP(4),    -- [out]
-         vout(9)  => tesBiasDacN(4),    -- [out]
-         vout(10) => tesBiasDacP(5),    -- [out]
-         vout(11) => tesBiasDacN(5),    -- [out]
-         vout(12) => tesBiasDacP(6),    -- [out]
-         vout(13) => tesBiasDacN(6),    -- [out]
-         vout(14) => tesBiasDacP(7),    -- [out]
-         vout(15) => tesBiasDacN(7));   -- [out]         
+         sclk     => feDacSclk,        -- [in]
+         sdi      => feDacMosi,        -- [in]
+         sdo      => feDacMiso,        -- [out]
+         syncB    => feDacSyncB(0),    -- [in]
+         ldacB    => feDacLdacB(0),    -- [in]
+         resetB   => feDacResetB(0),   -- [in]
+         vout(0)  => tesBiasDacP(0),   -- [out]
+         vout(1)  => tesBiasDacN(0),   -- [out]
+         vout(2)  => tesBiasDacP(1),   -- [out]
+         vout(3)  => tesBiasDacN(1),   -- [out]
+         vout(4)  => tesBiasDacP(2),   -- [out]
+         vout(5)  => tesBiasDacN(2),   -- [out]
+         vout(6)  => tesBiasDacP(3),   -- [out]
+         vout(7)  => tesBiasDacN(3),   -- [out]
+         vout(8)  => tesBiasDacP(4),   -- [out]
+         vout(9)  => tesBiasDacN(4),   -- [out]
+         vout(10) => tesBiasDacP(5),   -- [out]
+         vout(11) => tesBiasDacN(5),   -- [out]
+         vout(12) => tesBiasDacP(6),   -- [out]
+         vout(13) => tesBiasDacN(6),   -- [out]
+         vout(14) => tesBiasDacP(7),   -- [out]
+         vout(15) => tesBiasDacN(7));  -- [out]
 
    feI2cSda(0) <= 'H';
    feI2cSda(0) <= 'H';
@@ -186,16 +184,15 @@ begin
             port map (
                sda     => feI2cSda(0),  -- [inout]
                scl     => feI2cScl(0),  -- [inout]
-               saBias  => open,
-               saFb    => open,
-               sq1Bias => open,
-               sq1Fb   => open,
-               tesBias => open,
-               lnaInP  => (0.0, 0.0),
-               lnaInN  => (0.0, 0.0),
-               lnaOutP => open,
-               lnaOutN => open);
-
+               saBias  => open,         -- [out]
+               saFb    => open,         -- [out]
+               sq1Bias => open,         -- [out]
+               sq1Fb   => open,         -- [out]
+               tesBias => open,         -- [out]
+               lnaInP  => (0.0, 0.0),   -- [in]
+               lnaInN  => (0.0, 0.0),   -- [in]
+               lnaOutP => open,         -- [out]
+               lnaOutN => open);        -- [out]
 
       end generate;
 
@@ -221,7 +218,6 @@ begin
                saSigOutP    => saSigOutP(i),     -- [out]
                saSigOutN    => saSigOutN(i));    -- [out]
 
-
          -- TES Bias Amp Model
          -- Output is swapped on schematic
          U_ColumnFebTesBiasAmp_1 : entity warm_tdm.ColumnFebTesBiasAmp
@@ -240,10 +236,10 @@ begin
                GAIN_R_G    => 100.0,
                SHUNT_R_G   => 3480.0 + 149.7)
             port map (
-               dacP => saFbDacP(i),     -- [in]
-               dacN => saFbDacN(i),     -- [in]
-               outP => saFbP(i),        -- [out]
-               outN => saFbN(i));       -- [out]
+               dacP => saFbDacP(i),  -- [in]
+               dacN => saFbDacN(i),  -- [in]
+               outP => saFbP(i),     -- [out]
+               outN => saFbN(i));    -- [out]
 
          -- SQ1 Bias Amp Model
          U_ColumnFebFastDacAmp_SQ1_BIAS : entity warm_tdm.ColumnFebFastDacAmp
@@ -266,13 +262,13 @@ begin
                GAIN_R_G    => 100.0,
                SHUNT_R_G   => 7680.0 + 149.7)
             port map (
-               dacP => sq1FbDacP(i),    -- [in]
-               dacN => sq1FbDacN(i),    -- [in]
-               outP => sq1FbP(i),       -- [out]
-               outN => sq1FbN(i));      -- [out]
+               dacP => sq1FbDacP(i),  -- [in]
+               dacN => sq1FbDacN(i),  -- [in]
+               outP => sq1FbP(i),     -- [out]
+               outN => sq1FbN(i));    -- [out]
 
       end generate GEN_FEB;
 
    end generate GEN_CHANNELS;
 
-end architecture sim;
+end architecture rtl;

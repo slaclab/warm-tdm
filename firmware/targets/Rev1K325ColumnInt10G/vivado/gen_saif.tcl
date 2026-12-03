@@ -13,7 +13,7 @@
 ##   vivado -mode batch -source gen_saif.tcl -tclargs <vcd_file> [dcp_file]
 ##
 ## Arguments:
-##   vcd_file  - Path to VCD file dumped from VCS GroupTb simulation
+##   vcd_file  - Path to VCD file dumped from VCS WarmTdmSystemSim simulation
 ##   dcp_file  - (Optional) Path to routed DCP. Defaults to the standard
 ##               build location.
 ##
@@ -23,7 +23,7 @@
 ##   This file is automatically picked up by post_route_run.tcl on next build.
 ##
 ## The VCD should be scoped to the ColumnBoard instance in the sim hierarchy:
-##   /GroupTb/GEN_COL_BOARDS[0]/U_ColumnFpgaBoardSim/U_ColumnFpgaBoard/U_ColumnFpgaBoard_1
+##   /WarmTdmSystemSim/GEN_COL_BOARDS[0]/GEN_REV1/U_Rev1ColumnBoardSim/U_Dut
 ##############################################################################
 
 if {$argc < 1} {
@@ -45,7 +45,7 @@ set target_dir [file dirname $script_dir]
 set target_name [file tail $target_dir]
 set build_dir [file normalize "${target_dir}/../../build/${target_name}"]
 set impl_dir "${build_dir}/${target_name}_project.runs/impl_1"
-set default_dcp "${impl_dir}/ColumnFpgaBoard_routed.dcp"
+set default_dcp "${impl_dir}/ColumnBoard_routed.dcp"
 
 if {$argc >= 2} {
     set dcp_file [lindex $argv 1]
@@ -59,7 +59,7 @@ if {![file exists $dcp_file]} {
     exit 1
 }
 
-set saif_file "${impl_dir}/ColumnFpgaBoard325Coordinator_power.saif"
+set saif_file "${impl_dir}/${target_name}_power.saif"
 
 puts "==============================================="
 puts "VCD to SAIF Conversion"
@@ -75,9 +75,9 @@ open_checkpoint $dcp_file
 # Read VCD and convert to SAIF
 # -scope maps the VCD hierarchy to the design top
 # The VCD was dumped from:
-#   /GroupTb/GEN_COL_BOARDS[0]/U_ColumnFpgaBoardSim/U_ColumnFpgaBoard/U_ColumnFpgaBoard_1
+#   /WarmTdmSystemSim/GEN_COL_BOARDS[0]/GEN_REV1/U_Rev1ColumnBoardSim/U_Dut
 # which corresponds to the synthesized top "ColumnBoard"
-read_vcd -strip_path {GROUPTB/GEN_COL_BOARDS(0)/U_COLUMNFPGABOARDSIM/U_COLUMNFPGABOARD/U_COLUMNFPGABOARD_1} $vcd_file
+read_vcd -strip_path {WARMTDMSYSTEMSIM/GEN_COL_BOARDS(0)/GEN_REV1/U_REV1COLUMNBOARDSIM/U_DUT} $vcd_file
 
 # Write SAIF
 write_saif -force $saif_file
