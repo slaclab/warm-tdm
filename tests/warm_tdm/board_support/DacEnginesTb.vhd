@@ -166,6 +166,7 @@ begin
          axilReadSlave   => open);                         -- [out]
    U_Row : entity warm_tdm.RowDacDriver
       generic map (
+         ROW_DAC_MAP_G  => rowDacChannels(BOARD_TYPE_G),
          SEPARATE_SEL_G => BOARD_TYPE_G = BICEP_C)
       port map (
          timingRxClk125  => timingClk,                     -- [in]

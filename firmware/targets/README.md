@@ -161,8 +161,10 @@ DAC programming; the column slow-DAC resets are released for that sequence.
 See the [startup/register contract](../FIRMWARE_GUIDE.md#bicep-dac-startup).
 Row ADC power-down remains HIGH and unused LEMO outputs LOW. Native timing RX
 pins AA4/AB4 carry reversed schematic N/P nets; both BICEP tops select 180-degree
-receiver PLL outputs. The row permutation is still legacy. Monitor drivers,
-front-end mapping, the full Python board tree and fresh Vivado/bench qualification
+receiver PLL outputs. The row target selects the schematic-derived Bicep
+[output permutation](../../docs/design/row-mapping.md#board-wiring-physical-rs-to-carrier-dac),
+with local coverage of all 32 outputs. Remaining column front-end conversions,
+the full Python board tree and fresh Vivado/bench qualification
 remain in the [implementation plan](../../docs/plans/bicep-support/README.md).
 `AnaPwrStatus` retains its enable-output meaning and does not indicate DAC readiness.
 

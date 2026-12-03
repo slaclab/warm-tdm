@@ -402,6 +402,15 @@ SQ1BIAS0-7=16-23 and AUX0-7=24-31, the candidate physical permutation is
 `[7..0,15..8,23..16,31..24]`. This remains conditional until all carrier control
 and DAC channel wiring is traced; it is not an approved RTL constant.
 
+**2026-12-02 follow-up:** the carrier bank/control wiring, AD9767 port-select
+polarity, mating connector pins and row output hierarchy have now been traced
+against these same PDFs. The candidate above is implemented as
+`BICEP_ROW_DAC_MAP_C`, selected by the board profile; the Rev1 default is
+preserved. The [trace and mapping contract](../design/row-mapping.md#bicep-schematic-trace-2026-12-02)
+record the source pages and independent all-32-output regression. This resolves
+the firmware permutation work, with Vivado and physical output validation still
+pending. The preceding paragraphs retain the original intake assessment.
+
 Representative ROW p9 has gain `1+402/100=5.02`, three 49.9-ohm filter resistors
 and a final 1k series resistor per leg. Existing row amplifier parameters are a
 useful baseline. The 49.9k output-to-ground loads are absent from the current

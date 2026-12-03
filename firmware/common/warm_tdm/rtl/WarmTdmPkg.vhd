@@ -34,6 +34,30 @@ package WarmTdmPkg is
    -- Add a new literal only alongside its hardware support (including Rev2).
    type WarmTdmBoardType is (REV1_C, BICEP_C);
 
+   -- Physical RS connector number -> carrier DAC channel. Carrier banks are
+   -- SAFB=0..7, SQ1FB=8..15, SQ1BIAS=16..23, AUX=24..31.
+   -- Keep this distinct from the detector's logical RowMap RAM.
+   constant REV1_ROW_DAC_MAP_C : IntegerArray(0 to 31) := (
+      0  => 31, 1  => 15, 2  => 23, 3  => 7,
+      4  => 30, 5  => 14, 6  => 22, 7  => 6,
+      8  => 29, 9  => 13, 10 => 21, 11 => 5,
+      12 => 28, 13 => 12, 14 => 20, 15 => 4,
+      16 => 27, 17 => 11, 18 => 19, 19 => 3,
+      20 => 26, 21 => 10, 22 => 18, 23 => 2,
+      24 => 25, 25 => 9, 26 => 17, 27 => 1,
+      28 => 24, 29 => 8, 30 => 16, 31 => 0);
+   constant BICEP_ROW_DAC_MAP_C : IntegerArray(0 to 31) := (
+      0  => 7, 1  => 6, 2  => 5, 3  => 4,
+      4  => 3, 5  => 2, 6  => 1, 7  => 0,
+      8  => 15, 9  => 14, 10 => 13, 11 => 12,
+      12 => 11, 13 => 10, 14 => 9, 15 => 8,
+      16 => 23, 17 => 22, 18 => 21, 19 => 20,
+      20 => 19, 21 => 18, 22 => 17, 23 => 16,
+      24 => 31, 25 => 30, 26 => 29, 27 => 28,
+      28 => 27, 29 => 26, 30 => 25, 31 => 24);
+
+   function rowDacChannels(boardType : WarmTdmBoardType) return IntegerArray;
+
    -- Physical thermistor port index -> XADC VAUX channel. Named associations
    -- avoid reversing the physical order in descending VHDL arrays.
    constant REV1_LOC_XADC_C : IntegerArray(5 downto 0) := (
@@ -186,6 +210,16 @@ package WarmTdmPkg is
 end package;
 
 package body WarmTdmPkg is
+   function rowDacChannels(boardType : WarmTdmBoardType) return IntegerArray is
+   begin
+      case boardType is
+         when REV1_C =>
+            return REV1_ROW_DAC_MAP_C;
+         when BICEP_C =>
+            return BICEP_ROW_DAC_MAP_C;
+      end case;
+   end function;
+
    function localXadcChannels(boardType : WarmTdmBoardType) return IntegerArray is
    begin
       case boardType is

@@ -26,11 +26,13 @@ use surf.AxiLitePkg.all;
 
 library warm_tdm;
 use warm_tdm.TimingPkg.all;
+use warm_tdm.WarmTdmPkg.all;
 
 entity RowDacDriver is
 
    generic (
       TPD_G            : time                  := 1 ns;
+      ROW_DAC_MAP_G    : IntegerArray(0 to 31) := REV1_ROW_DAC_MAP_C;
       -- Keep IQSEL transitions separate from strobe edges when selected.
       SEPARATE_SEL_G   : boolean               := false;
       ROW_ADDR_BITS_G  : integer range 3 to 8  := 7;
@@ -184,25 +186,11 @@ architecture rtl of RowDacDriver is
    signal mapRamOut : slv(15 downto 0);
 
 
-   -- Map of logic to physical channel
-   -- Needed because row board reorders the DAC channels
-   -- into the row select signals
-   constant REMAP_C : IntegerArray(0 to 31) := (
-      --aux     sq1fb     sq1bias   safb
-      0  => 31, 1 => 15, 2 => 23, 3 => 7,     -- aux[7], sq1fb[7], sq1bias[7], safb[7]
-      4  => 30, 5 => 14, 6 => 22, 7 => 6,     -- aux[6], sq1fb[6], sq1bias[6], safb[6]
-      8  => 29, 9 => 13, 10 => 21, 11 => 5,   -- aux[5], sq1fb[5], sq1bias[5], safb[5]
-      12 => 28, 13 => 12, 14 => 20, 15 => 4,  -- aux[4], sq1fb[4], sq1bias[4], safb[4]
-      16 => 27, 17 => 11, 18 => 19, 19 => 3,  -- aux[3], sq1fb[3], sq1bias[3], safb[3]
-      20 => 26, 21 => 10, 22 => 18, 23 => 2,  -- aux[2], sq1fb[2], sq1bias[2], safb[2]
-      24 => 25, 25 => 9, 26 => 17, 27 => 1,   -- aux[1], sq1fb[1], sq1bias[1], safb[1]
-      28 => 24, 29 => 8, 30 => 16, 31 => 0);  -- aux[0], sq1fb[0], sq1bias[0], safb[0]
-
    function getRsDac (
       chanSlv : slv)
       return integer is
    begin
-      return REMAP_C(conv_integer(resize(chanSlv, 5)));
+      return ROW_DAC_MAP_G(conv_integer(resize(chanSlv, 5)));
    end function;
 
    -- Get the dacSel value to drive for a given physical dac channel

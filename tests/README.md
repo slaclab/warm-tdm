@@ -95,6 +95,20 @@ nonzero fixture values to verify that initialization ignores stale tables; AXI
 CDC transport is substituted in that fixture. Tests also cover faults, rearming,
 stopped timing clocks, stale acknowledgements and power loss during a host SPI
 transaction. These are functional tests, not routed timing or analog acceptance.
+
+`test_row_dac_mapping.py` separately checks all 32 physical RS outputs for both
+profiles using real SURF AXI crossbar/CDC and inferred RowMap/FasOn/FasOff RAMs.
+Its pin decoder derives bank/channel names independently of the RTL map. It
+covers ManualSet, manual table writes, ManualRowOn/Off, timed slots 96..127,
+disabled/foreign-board entries, output inhibition and reinitialization.
+The unused vendor block-RAM branch
+has a guard that fails if selected. The output model checks staging and strobe
+behavior, not full DAC device timing or analog settling. Run it alone with:
+
+```bash
+.venv/bin/python -m pytest tests/warm_tdm/board_support/test_row_dac_mapping.py -q
+```
+
 The frequency-monitor CDC regression elaborates the actual `TimingTx`
 instantiations with real SURF `SyncClockFreq`/FIFO logic and distinct clocks.
 It checks that both results progress and change only on the destination clock.

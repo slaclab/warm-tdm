@@ -40,19 +40,73 @@ The convenience commands `RowMap1x32`, `RowMap6x10`, `RowMap8x10`, etc. on
 
 In `firmware/common/warm_tdm/rtl/RowDacDriver.vhd`:
 
-- A `MAP_RAM` (AxiDualPortRam, `ADDR_WIDTH_G => 8` ⇒ 256 deep) holds the
+- A `MAP_RAM` (AxiDualPortRam, depth `2**ROW_ADDR_BITS_G`) holds the
   logical→physical table written above.
-- The timing system emits a `rowStrobe` each time slot. On each strobe the state
-  machine advances `mapRamAddr` (the **logical** index), reads `mapRamOut`, and
-  drives `rowAddr` = the **physical** row-select from that entry
-  (RowDacDriver.vhd ~lines 492–503).
+- `stageNextRow` starts staging the current row's off value and next row's on
+  value. The state machine uses `logicalRow` / `nextLogicalRow` as RAM indices,
+  reads `mapRamOut`, and selects the physical row addresses in that entry.
+  `rowStrobe` then clocks the staged DAC values onto the outputs.
 
 So the MAP_RAM is *indexed by logical row* and *outputs physical address* — the
 hardware embodiment of the same table `_setRowMap` builds.
 
-> Note: a separate fixed `REMAP_C` array (RowDacDriver.vhd:170) maps logical→
-> physical *channel within a board* — a static board-routing detail, distinct
-> from RowMap. Don't confuse the two.
+After RowMap selects a physical RS number, `RowDacDriver.ROW_DAC_MAP_G`
+translates that number to a carrier DAC channel. This is a board wiring detail,
+independent of the detector's logical RowMap. `RowBoard` selects the table with
+`rowDacChannels(BOARD_TYPE_G)` from `WarmTdmPkg`; direct driver instances default
+to the original Rev1 table.
+
+## Board wiring: physical RS to carrier DAC
+
+Carrier channel numbers are SAFB0..7 = 0..7, SQ1FB0..7 = 8..15,
+SQ1BIAS0..7 = 16..23 and AUX0..7 = 24..31.
+
+| Physical RS | Rev1 | Bicep |
+|---|---|---|
+| 0..7 | AUX7, SQ1FB7, SQ1BIAS7, SAFB7, AUX6, SQ1FB6, SQ1BIAS6, SAFB6 | SAFB7..0 |
+| 8..15 | Same bank order, channels 5 then 4 | SQ1FB7..0 |
+| 16..23 | Same bank order, channels 3 then 2 | SQ1BIAS7..0 |
+| 24..31 | Same bank order, channels 1 then 0 | AUX7..0 |
+
+The constants `REV1_ROW_DAC_MAP_C` and `BICEP_ROW_DAC_MAP_C` encode these
+permutations explicitly. The driver applies the selected table to ManualSet,
+FasOn/FasOff writes in manual mode, ManualRowOn/Off and timed RowMap operations.
+FasOn/FasOff remain indexed by physical RS number; RowMap remains indexed by
+logical slot. Register addresses and Python interfaces are unchanged.
+Initialization already visits all 32 carrier channels directly and writes
+midscale, so it does not need a connector permutation.
+
+### Bicep schematic trace (2026-12-02)
+
+This mapping was checked against the FPGA carrier and new row front-end PDFs
+identified by hash in the [schematic intake](../reference/bicep-schematic-intake.md).
+Page numbers below are PDF page numbers:
+
+- **Carrier p42, pp45–48:** four DAC banks, each containing four AD9767s.
+  WRT/SEL index 0 controls bank channels 0/1, index 1 controls 2/3,
+  index 2 controls 4/5 and index 3 controls 6/7. `RowBicepBoard` connects
+  driver control slices 3:0, 7:4, 11:8 and 15:12 to SAFB, SQ1FB, SQ1BIAS
+  and AUX respectively, with matching data buses.
+- **Carrier p49, repeated DAC leaf sheets:** MODE is grounded; WRT drives
+  WRT1 and SEL drives WRT2/IQSEL. Output 0 uses DAC port 1 (IOUT pins 46/45)
+  and output 1 uses port 2 (pins 39/40). In interleaved mode IQSEL HIGH
+  selects port 1 and LOW selects port 2, matching the driver's even/odd
+  select polarity. See [AD9767 datasheet Rev. G, p25](https://www.analog.com/media/en/technical-documentation/data-sheets/ad9763_9765_9767.pdf).
+- **Carrier p41 ↔ row p77:** matching connector pins preserve bank/channel
+  numbering: SAFB uses B/C pins `9+4*n`, SQ1FB B/C `11+4*n`, SQ1BIAS
+  F/G `9+4*n`, AUX F/G `11+4*n`, for channel `n=0..7`.
+- **Row p81:** RS0..7 selects SAFB7..0, RS8..15 selects SQ1FB7..0,
+  RS16..23 selects SQ1BIAS7..0, and RS24..31 selects AUX7..0.
+  Pages 73/75 carry these indices through the board interconnect and output
+  groups to the RS_P/N nets on the output connector (p80).
+
+The [mapping regression](../../tests/warm_tdm/board_support/test_row_dac_mapping.py)
+decodes WRT/SEL pins into bank/channel names independently of the RTL constants.
+It covers all 32 outputs for both profiles, real AXI/CDC and RowMap/Fas RAMs,
+logical slots 96..127, disabled/foreign-board entries, output inhibition and
+reinitialization. The pin model checks staged writes and row-strobe updates;
+it is not a complete AD9767 timing/analog model. Fresh Vivado 2024.1 builds and
+connector-level hardware measurements remain required.
 
 ## What `maxRows` / `rows` / `numRows` count: LOGICAL rows
 

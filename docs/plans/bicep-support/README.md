@@ -51,7 +51,8 @@ Inspect detailed CDC/reset/RAM paths and Gray-transfer bounds with
 [`audit_bicep_cdc.tcl`](../../../tests/warm_tdm/board_support/audit_bicep_cdc.tcl).
 Clock groups do not establish CDC safety; review crossings structurally and fix
 missing synchronization in RTL with SURF blocks.
-Then complete row permutation, column functional conversions and the
+The row permutation is now implemented and locally tested (phase 5 below).
+Complete column functional conversions and the
 full BICEP Python board tree before hardware loading. Physical timing inversion
 still uses the accepted native pins and 180-degree PLL outputs.
 
@@ -361,15 +362,25 @@ this monitoring increment. Calibration/population confirmation remains open.
 
 ### 5. Integrate the BICEP row front end
 
-Make `RowDacDriver`'s fixed physical permutation selectable, preserving its
-legacy default. Trace all 32 outputs before using the candidate grouped/reversed
-mapping. Apply it consistently to manual writes, FasOn/FasOff, zeroing and timed
-RowMap operation; detector mapping remains a separate layer.
+**Implemented locally (2026-12-02):** `RowDacDriver.ROW_DAC_MAP_G` defaults to
+the unchanged Rev1 permutation. `RowBoard` selects the Bicep grouped/reversed
+table through `BOARD_TYPE_G`. The carrier and row schematic trace now confirms
+all 32 outputs, including AD9767 select polarity and the mating connector pins;
+see the [mapping contract](../../design/row-mapping.md#board-wiring-physical-rs-to-carrier-dac).
+ManualSet, manual FasOn/FasOff writes, ManualRowOn/Off and timed RowMap operations
+share the translation. Initialization already covers every carrier channel.
+Detector RowMap and register/Python interfaces remain unchanged.
 
-**Exit:** an independently derived connector/DAC scoreboard checks all 32
-physical outputs, output-off transitions and power-cycle initialization. Exercise
-logical rows above 63 and the highest supported slot for the selected depth.
-No output is duplicated or omitted by the physical permutation.
+**Local validation:** two focused GHDL/cocotb cases pass, one for each profile.
+An independent bank/channel pin decoder
+checks all 32 outputs, real AXI/CDC/RowMap/Fas memories, output-off transitions,
+logical slots 96..127 (the highest slot at the selected 7-bit depth), disabled
+and foreign-board entries, output inhibition and reinitialization. The existing
+board support, DAC startup and Bicep target suites also pass (21 cases).
+
+**Remaining acceptance:** fresh Vivado 2024.1 build/timing checks and physical
+connector measurements, including power cycling. Simulation initialization is
+not evidence of analog settling or board power behavior.
 
 ### 6. Integrate the BICEP column front end
 
