@@ -22,6 +22,6 @@ loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/Rev1ColumnBoard.xdc
 
 set_property top {ColumnBoard} [get_filesets {sources_1}]
 
-set_property generic "BOARD_TYPE_G=REV1_C [get_property generic [current_fileset]] RING_ADDR_0_G=false ETH_10G_G=false GEN_ADC_FILTER_G=false GEN_PID_DEBUG_G=false RSSI_WINDOW_ADDR_SIZE_G=2 ROW_ADDR_BITS_G=6 USE_FLOAT_PID_G=false" [current_fileset]
+set_property generic "[get_property generic [current_fileset]] RING_ADDR_0_G=false ETH_10G_G=false GEN_ADC_FILTER_G=false GEN_PID_DEBUG_G=false RSSI_WINDOW_ADDR_SIZE_G=2 ROW_ADDR_BITS_G=6 USE_FLOAT_PID_G=false" [current_fileset]
 
 set_property strategy Power_DefaultOpt [get_runs impl_1]

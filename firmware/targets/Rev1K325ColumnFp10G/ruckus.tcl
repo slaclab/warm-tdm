@@ -24,6 +24,6 @@ loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/WarmTdmCoreSfp.xdc
 
 set_property top {ColumnBoard} [get_filesets {sources_1}]
 
-set_property generic "BOARD_TYPE_G=REV1_C [get_property generic [current_fileset]] RING_ADDR_0_G=true ETH_10G_G=true USE_FLOAT_PID_G=true" [current_fileset]
+set_property generic "[get_property generic [current_fileset]] RING_ADDR_0_G=true ETH_10G_G=true USE_FLOAT_PID_G=true" [current_fileset]
 
 set_property strategy Performance_ExplorePostRoutePhysOpt [get_runs impl_1]

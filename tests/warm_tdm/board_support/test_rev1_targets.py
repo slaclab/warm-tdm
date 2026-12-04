@@ -62,8 +62,6 @@ originalSource "$::DIR_PATH/ruckus.tcl"
     pinout = 'Rev1RowBoard' if role == 'Row' else 'Rev1ColumnBoard'
     if 'AwaXe' in target:
         top = pinout = 'Rev1ColumnAwaXeBoard'
-    else:
-        assert 'BOARD_TYPE_G=REV1_C' in result.stdout
     assert f'PROPERTY top {top}\n' in result.stdout
     assert f'XDC {pinout}.xdc\n' in result.stdout
     assert (ROOT/f'firmware/common/warm_tdm/rtl/{top}.vhd').is_file()
@@ -71,6 +69,11 @@ originalSource "$::DIR_PATH/ruckus.tcl"
 
     # Resolve inherited defaults too: the suffix must describe the compiled role.
     rtl = (ROOT/f'firmware/common/warm_tdm/rtl/{top}.vhd').read_text()
+    if 'AwaXe' not in target:
+        # Vivado treats the Tcl enum literal as a string (48 bits), not the
+        # one-bit VHDL enum. Rev1 tops must inherit their typed RTL default.
+        assert 'BOARD_TYPE_G=' not in result.stdout
+        assert re.search(r'BOARD_TYPE_G\s*:\s*WarmTdmBoardType\s*:=\s*REV1_C', rtl)
     generics = dict(re.findall(r'(\w+_G)\s*:\s*boolean\s*:=\s*(true|false)', rtl))
     generics.update(re.findall(r'(\w+_G)=(true|false)', result.stdout))
     coordinator = target.endswith(('1G', '10G'))

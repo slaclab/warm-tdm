@@ -69,7 +69,10 @@ targets are `BicepK*Column*` and `BicepK*Row*`. Build commands and release image
 use these new names. The 160T column follower is `Rev1K160ColumnFp`, while its
 coordinator is `Rev1K160ColumnInt1G`, preserving their existing PID selections.
 The shared applications are `ColumnBoard` and `RowBoard`;
-Rev1 targets select `BOARD_TYPE_G=REV1_C`, and Bicep wrappers select `BICEP_C`.
+Rev1 targets inherit the typed `BOARD_TYPE_G := REV1_C` RTL default, and Bicep
+wrappers select `BICEP_C` in VHDL. Do not override this enum through Vivado's Tcl
+`generic` property: Vivado 2024.1 interprets `REV1_C` as a 48-bit string and fails
+top-level elaboration with a width mismatch.
 This changes neither the internal instance hierarchy nor register offsets.
 
 ## Constraint selection

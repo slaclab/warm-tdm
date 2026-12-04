@@ -16,5 +16,3 @@ loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/WarmTdmCore.xdc
 loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/Rev1RowBoard.xdc
 
 set_property top {RowBoard} [get_filesets {sources_1}]
-
-set_property generic "[get_property generic [current_fileset]] BOARD_TYPE_G=REV1_C" [current_fileset]
