@@ -330,8 +330,9 @@ FPGA-JUN p43 also shows the same AB4/AA4 inversion.
 the existing-board settings. The buffer inputs
 retain native P/N pin assignments. Validate the resulting receive sampling phase
 with vendor-model simulation, Vivado pin/clock DRC and routed timing analysis;
-the implementation and qualification status are recorded in the
-[BICEP workstream](../plans/bicep-support/README.md#3-compensate-timing-rx-polarity-and-validate-clocks).
+the [firmware guide](../../firmware/FIRMWARE_GUIDE.md#bicep-timing-rx-clock-polarity)
+describes the implementation. Remaining qualification belongs to
+[#111](https://github.com/slaclab/warm-tdm/issues/111).
 
 ## BCP-06 Board pinout and XADC mapping
 

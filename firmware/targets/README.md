@@ -207,8 +207,8 @@ receiver PLL outputs. The row target selects the schematic-derived Bicep
 with local coverage of all 32 outputs. The column now has a Bicep Python profile
 with slow-DAC/TES mapping and nominal analog conversions. `BicepRowBoard` and
 `BicepRowFeb` provide the row Python tree and nominal conversions. Fresh Vivado,
-top-level Bicep co-simulation and bench qualification remain in the
-[implementation plan](../../docs/plans/bicep-support/README.md).
+top-level Bicep co-simulation and bench qualification belong to
+[#111](https://github.com/slaclab/warm-tdm/issues/111).
 `AnaPwrStatus` retains its enable-output meaning and does not indicate DAC readiness.
 
 ## Retired targets

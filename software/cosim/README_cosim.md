@@ -13,9 +13,9 @@ owns its Rogue tree directly: do not also run a hardware server on those endpoin
 It covers one/two/three columns plus one row for the 32-row load, including Bicep
 power/timeouts, telemetry errors, all connector outputs, relock, ring recovery,
 selected SSA response/channel isolation, ADC alignment, finite readout and exact masks. It retains actions with simulation
-ticks, the scenario script's SHA-256 and acquisition artifacts. Remote VCS runs
-have exercised the Rev1 basic, Bicep basic and Bicep multiboard presets;
-see the [current qualification state](../../docs/plans/bicep-support/SIMULATION_PLAN.md).
+ticks, the scenario script's SHA-256 and acquisition artifacts. Bicep acceptance
+and candidate-specific vendor results belong to
+[#111](https://github.com/slaclab/warm-tdm/issues/111).
 Readout checks enable the DSP with zero feedback gains. Each capture stops timing
 and waits for the final Ethernet batch to drain before closing the file, so a
 subsequent mask check cannot consume the preceding acquisition's buffered data.

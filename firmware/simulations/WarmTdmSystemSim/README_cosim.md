@@ -208,7 +208,17 @@ Local checks:
 
 These exercise real reusable digital models and analyze board/top integrations
 against actual child interfaces. They do not replace vendor primitives or prove
-PGP/PLL/ADC system operation. Remote Vivado/VCS runs now exercise all three
-presets; the [qualification state](../../../docs/plans/bicep-support/SIMULATION_PLAN.md)
-records completed checks, fixes, evidence and remaining coverage. Pre-rename
-Rev1 equivalence and physical hardware acceptance remain open.
+PGP/PLL/ADC system operation. Run full vendor scenarios against a fixed source
+and submodule candidate, retaining the manifest, tool/executable provenance,
+scenario hash, seeds, logs and captures together. Keep complete, split and
+interrupted runs distinct: a set of passing peripheral and acquisition reruns
+does not establish one uninterrupted pass after all injected faults. Record
+observed drops separately from functional readout/mask correctness.
+
+Expected connector mappings must remain independent of DUT lookup tables and
+Python conversion functions. Validate normal analog-model initialization as
+well as settled values; temporary initialized copies do not qualify startup.
+Keep direct-access, PGP-ring, integer/FP and pre-rename Rev1 comparison evidence
+identifiable by configuration. Bicep acceptance and candidate-specific results
+belong to [#111](https://github.com/slaclab/warm-tdm/issues/111); successful
+co-simulation does not complete physical hardware acceptance.

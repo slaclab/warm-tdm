@@ -132,9 +132,12 @@ propagated through common configuration and timing. `REV1_C` (the default) and
 `BICEP_C` are defined in `WarmTdmPkg`; role, FPGA size and front end remain
 separate selections. Rev2 has no supported profile yet. Three BICEP development targets now connect
 physical wrappers to the shared row/column applications; see the
-[target catalog](targets/README.md#bicep-development-targets). Front-end mapping, the full Python board tree and
-hardware qualification remain tracked in the
-[BICEP workstream](../docs/plans/bicep-support/README.md).
+[target catalog](targets/README.md#bicep-development-targets). Front-end mapping
+and Python board/FEB profiles are implemented; see the
+[software guide](../software/SOFTWARE_GUIDE.md#bicep-monitoring). Remaining
+simulation, build and hardware acceptance belongs to
+[#111](https://github.com/slaclab/warm-tdm/issues/111), with a concise
+[workstream handoff](../docs/plans/bicep-support/README.md).
 
 `TimingTx` delegates its physical regulator outputs to `WarmTdmPowerSync`.
 BICEP supports HIGH and OSC, with HIGH initial/reset values on all three pins.
@@ -418,6 +421,31 @@ bus-skew and methodology reports remain required for all three targets. Review
 reset/handshake/RAM structures and repair any raw crossings in RTL using SURF
 blocks. Clock groups remove inter-domain timing analysis; they do not establish
 CDC correctness. Earlier routed results do **not** qualify this revision.
+
+### BICEP qualification procedure
+
+Use a fixed firmware/software candidate and record the source/submodule
+revisions, target generics, fitted board revision and image hashes. Build physical
+targets with Vivado 2024.1. Preserve setup/hold, utilization, pin/bank DRC,
+unconstrained-path/port and CDC reports with the candidate; run the
+[CDC audit](../tests/README.md#deterministic-rtl-checks) against its implemented design.
+Review the interface budgets above independently of internal timing slack.
+Use the [system simulation guide](simulations/WarmTdmSystemSim/README_cosim.md)
+for the separate vendor simulation toolchain and modeled checks.
+
+Before loading hardware, reconcile the
+[schematic findings](../docs/reference/bicep-schematic-intake.md) with the fitted
+carrier/FEB population, regulator ECO state, reference configuration and flash
+geometry. Then proceed in stages: digital rails/reset and register access;
+monitoring and timing lock; controlled analog enable and initialization; explicit
+output arming and connector measurements; multi-board acquisition and recovery.
+Exercise power cycles as well as steady-state behavior. Calibrate telemetry and
+front-end conversions against independent measurements. Test flash programming
+and cold boot only after RAM-loaded operation succeeds.
+
+Record candidate-specific results and outstanding acceptance on
+[#111](https://github.com/slaclab/warm-tdm/issues/111). Earlier development images
+and nominal circuit models do not establish acceptance of the fitted hardware.
 
 ### DAC startup architecture
 
