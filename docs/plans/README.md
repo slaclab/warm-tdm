@@ -46,6 +46,7 @@ Operations, mask graduation and tuning follow-up remain on
 
 | Proposal | Record | Owning issue |
 |---|---|---|
+| Test coverage, selectable cosim scenarios, CI and source organization | [Test infrastructure](test-infrastructure/README.md) | [#112](https://github.com/slaclab/warm-tdm/issues/112); related framework/CI: [#90](https://github.com/slaclab/warm-tdm/issues/90) |
 | Offline PID metrics, diagnosis and integer/FP comparison | [PID analyzer](pid-debug-analysis/PLAN.md) | [#108](https://github.com/slaclab/warm-tdm/issues/108) |
 | RSSI segment sizing and throughput | [RSSI tuning](rssi-tuning/PLAN.md) | [#109](https://github.com/slaclab/warm-tdm/issues/109) |
 
