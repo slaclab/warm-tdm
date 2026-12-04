@@ -7,7 +7,7 @@ class RowDacDriver(pr.Device):
     def __init__(
             self,
             frontEnd,
-            rows=256,
+            rows=128,
             **kwargs):
         super().__init__(**kwargs)
 

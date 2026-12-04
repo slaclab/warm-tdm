@@ -19,6 +19,7 @@ import subprocess
 import pytest
 
 from test_board_support import ROOT
+from target_settings import check_row_depth, row_depth_catalog
 
 RTL = ROOT / 'firmware/common/warm_tdm/rtl'
 XDC = ROOT / 'firmware/common/warm_tdm/xdc'
@@ -133,6 +134,7 @@ originalSource "$::DIR_PATH/ruckus.tcl"
     assert f'PROPERTY top {top}' in output
     assert 'PROPERTY generic BUILD_INFO_G=ruckus_build_info ' in output
     assert f'ROW_ADDR_BITS_G={row_bits}' in output
+    assert check_row_depth(target, top, output) == row_bits
     if role != 'row':
         assert f'RING_ADDR_0_G={str(role == "coordinator").lower()}' in output
         assert 'ETH_10G_G=false' in output
@@ -141,6 +143,11 @@ originalSource "$::DIR_PATH/ruckus.tcl"
     assert 'XC7K325TFFG676-2' in makefile and 'target: prom' in makefile
     prom = (ROOT / f'firmware/targets/{target}/vivado/promgen.tcl').read_text()
     assert '"spix1"' in prom and '"256"' in prom
+
+
+def test_bicep_row_depth_catalog_coverage():
+    assert {name for name in row_depth_catalog() if name.startswith('Bicep')} == {
+        target for target, _, _, _ in TARGETS}
 
 
 @pytest.mark.parametrize('vector', [False, True])

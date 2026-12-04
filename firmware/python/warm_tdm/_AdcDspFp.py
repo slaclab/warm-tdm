@@ -54,7 +54,7 @@ class RowPidStatusFpArray(pr.Device):
 
 class AdcDspFp(pr.Device):
 
-    def __init__(self, frontEnd, column, rows=256, **kwargs):
+    def __init__(self, frontEnd, column, rows=128, **kwargs):
         super().__init__(**kwargs)
 
         self.amp = frontEnd.Channel[column].SQ1FbAmp

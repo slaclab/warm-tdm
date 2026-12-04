@@ -6,8 +6,10 @@
 # or distributed except according to the terms contained in LICENSE.txt.
 #-----------------------------------------------------------------------------
 """CLI carrier selection without loading GUI or hardware dependencies."""
+import ast
 import importlib.util
 from pathlib import Path
+import re
 import sys
 from types import SimpleNamespace
 
@@ -50,6 +52,66 @@ def test_cli_board_names_and_defaults(parser_module):
                           ('--rowFrontEnd', 'FpgaRowFeb')]:
         with pytest.raises(SystemExit):
             parser.parse_args([option, value])
+
+
+def test_row_depth_defaults_and_guidance(parser_module):
+    root = Path(__file__).resolve().parents[2]
+    path = root/'software/python/warm_tdm_api/_GroupConfig.py'
+    spec = importlib.util.spec_from_file_location('group_config_test', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    config = module.GroupConfig(columnBoards=1, rowBoards=1)
+    parser = parser_module.WarmTdmArgparse()
+    args = parser.parse_args([])
+    assert (args.rowAddrBits, args.maxRows) == (config.rowAddrBits, config.maxRows)
+    help_text = ' '.join(parser.format_help().split())
+    config_doc = ' '.join(module.GroupConfig.__doc__.split())
+    default_claim = f'Software default {args.rowAddrBits} (depth {config.rowAddrDepth})'
+    assert default_claim in help_text
+    assert default_claim in config_doc
+    assert f'Default {args.maxRows} (full depth of a {args.rowAddrBits}-bit build)' in help_text
+
+    # Advertised board-top defaults must agree with the actual entity defaults,
+    # even when a target overrides them and would hide a changed RTL default.
+    for top in ('ColumnBoard', 'RowBoard', 'Rev1ColumnAwaXeBoard',
+                'BicepColumnBoard', 'BicepRowBoard'):
+        rtl = (root/f'firmware/common/warm_tdm/rtl/{top}.vhd').read_text()
+        bits = int(re.search(r'ROW_ADDR_BITS_G\s*:[^;]+:=\s*(\d+)', rtl)[1])
+        assert args.rowAddrBits == bits
+        assert args.maxRows == 2**bits
+
+    # Direct construction must use the same depth as the CLI/GroupConfig path.
+    # Read signatures without importing the hardware/GUI dependency stack.
+    for path in (root/'firmware/python/warm_tdm').glob('*.py'):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == '__init__':
+                defaults = dict(zip([arg.arg for arg in node.args.args][-len(node.args.defaults):],
+                                    node.args.defaults))
+                for name, expected in (('rows', args.maxRows), ('maxRows', args.maxRows),
+                                       ('rowAddrBits', args.rowAddrBits)):
+                    if name in defaults:
+                        assert ast.literal_eval(defaults[name]) == expected, (path.name, name)
+
+    # Target-loader tests reconcile this catalog with executed Tcl settings.
+    catalog = (root/'firmware/targets/README.md').read_text()
+    target = 'Rev1K160ColumnInt1G'
+    row = re.search(rf'^\| `{target}` \| `\w+` \| (\d+) \| (\d+) \|$', catalog, re.M)
+    assert row
+    bits, depth = map(int, row.groups())
+    assert f'{target}: {bits} (depth {depth})' in help_text
+    assert f'{target}: {bits} (depth {depth})' in config_doc
+    for line in catalog.splitlines():
+        if line.startswith('| `BicepK'):
+            cells = [cell.strip() for cell in line.strip('|').split('|')]
+            bits, depth = map(int, cells[-2:])
+            assert f'Current Bicep targets: {bits} (depth {depth})' in help_text
+
+    # The documented command selects a valid software extent for the bitfile.
+    args = parser.parse_args(['--rowAddrBits', row[1], '--maxRows', row[2]])
+    config = module.GroupConfig(columnBoards=1, rowBoards=1,
+                               rowAddrBits=args.rowAddrBits, maxRows=args.maxRows)
+    assert config.maxRows == config.rowAddrDepth
 
 
 @pytest.mark.parametrize('board,front_end', [

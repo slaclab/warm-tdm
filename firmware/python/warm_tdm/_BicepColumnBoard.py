@@ -17,7 +17,7 @@ import warm_tdm
 class BicepColumnBoard(pr.Device):
     def __init__(self,
                  frontEndClass=None,
-                 rows=256,
+                 rows=128,
                  useFloatPid=False,
                  ethPresent=True,
                  pacShunts=None,

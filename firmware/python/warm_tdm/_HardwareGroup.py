@@ -63,8 +63,8 @@ class HardwareGroup(pyrogue.Device):
             num_row_selects=32,
             num_chip_selects=0,
             useFloatPid=False,
-            rowAddrBits=8,
-            maxRows=256,
+            rowAddrBits=7,
+            maxRows=128,
             simPgpRing=False,
             simEndpoints=None,
             **kwargs):

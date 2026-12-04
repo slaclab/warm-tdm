@@ -551,6 +551,13 @@ FPGA image. `--floatPid` corresponds to an `Fp` target; omit it for `Int`.
 FPGA part and Ethernet speed remain properties of the loaded image, and
 `--ip` addresses the coordinator. `--rowAddrBits` must match the image's RAM
 depth; `--maxRows` selects how many logical slots the software uses.
+The software defaults are `--rowAddrBits 7 --maxRows 128`, matching the board-top
+defaults. Hardware device constructors also default to 128 rows. Targets with
+6 address bits need explicit settings; consult the
+[target row-depth table](../firmware/targets/README.md#row-depth-and-software-settings).
+For example, `Rev1K160ColumnInt1G` uses `--rowAddrBits 6 --maxRows 64`.
+Choose a smaller `--maxRows` when only part of that depth is needed. A simulation
+manifest supplies the configured width and defaults `maxRows` to its full depth.
 
 The original FPGA carrier is **Rev1**. Use `Rev1ColumnBoard`, `Rev1RowBoard`,
 or `Rev1ColumnAwaXeBoard` for its Python devices. These replace the removed

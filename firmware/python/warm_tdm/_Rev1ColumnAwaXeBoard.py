@@ -20,7 +20,7 @@ class Rev1ColumnAwaXeBoard(pr.Device):
     def __init__(self,
                  frontEndClass,
 #                 loading={},
-                 rows=256,
+                 rows=128,
                  ethPresent=True,
                  **kwargs):
         super().__init__(**kwargs)

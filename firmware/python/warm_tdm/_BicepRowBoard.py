@@ -14,7 +14,7 @@ import warm_tdm
 
 class BicepRowBoard(pr.Device):
     def __init__(self, frontEndClass=None, num_wafers=1, num_row_selects=32,
-                 num_chip_selects=0, rows=256, ethPresent=False, pacShunts=None,
+                 num_chip_selects=0, rows=128, ethPresent=False, pacShunts=None,
                  localThermistorCalibration=None, feThermistorCalibration=None,
                  **kwargs):
         super().__init__(**kwargs)

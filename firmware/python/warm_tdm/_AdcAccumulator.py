@@ -2,7 +2,7 @@ import pyrogue as pr
 
 
 class AdcAccumulator(pr.Device):
-    def __init__(self, rows=256, **kwargs):
+    def __init__(self, rows=128, **kwargs):
         super().__init__(**kwargs)
 
         self.add(pr.RemoteVariable(

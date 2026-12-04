@@ -19,7 +19,7 @@ class Rev1ColumnBoard(pr.Device):
     def __init__(self,
                  frontEndClass,
 #                 loading={},
-                 rows=256,
+                 rows=128,
                  useFloatPid=False,
                  ethPresent=True,
                  **kwargs):

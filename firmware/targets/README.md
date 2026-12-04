@@ -37,24 +37,48 @@ and add the FPGA and firmware options. Shared application entities remain
 
 Each split `Rev1K325Column` target's `ruckus.tcl` is self-contained: it sets its own
 generics (including `USE_FLOAT_PID_G`) and loads its own constraints directly. The
-`Fp`/`Int` siblings differ only in `USE_FLOAT_PID_G`, and the `1G`/`10G`/bare
-variants only in `RING_ADDR_0_G`/`ETH_10G_G` and the Ethernet XDC; keep the
-matching families in sync by hand when editing shared generics.
+`Fp`/`Int` siblings differ only in `USE_FLOAT_PID_G`. The `1G`/`10G`/bare
+variants also differ in row depth, RSSI window and optional DSP features; do not
+infer those settings from the Ethernet suffix. Keep matching PID siblings in
+sync when editing shared generics.
 
-| Target | RTL top |
-|---|---|
-| `Rev1K160ColumnFp` | `ColumnBoard` |
-| `Rev1K160ColumnInt1G` | `ColumnBoard` |
-| `Rev1K325ColumnFp` | `ColumnBoard` |
-| `Rev1K325ColumnInt` | `ColumnBoard` |
-| `Rev1K325ColumnFp1G` | `ColumnBoard` |
-| `Rev1K325ColumnInt1G` | `ColumnBoard` |
-| `Rev1K325ColumnFp10G` | `ColumnBoard` |
-| `Rev1K325ColumnInt10G` | `ColumnBoard` |
-| `Rev1K325ColumnAwaXeInt10G` | `Rev1ColumnAwaXeBoard` |
-| `Rev1K160Row` | `RowBoard` |
-| `Rev1K160Row1G` | `RowBoard` |
-| `Rev1K325Row` | `RowBoard` |
+## Row depth and software settings
+
+Row depth is the effective `ROW_ADDR_BITS_G`: the top entity's default unless
+its target Tcl overrides it. The catalog below is checked against the executed
+loaders and RTL defaults. All shared board tops currently default to 7 bits;
+several Rev1 targets override that with 6. FPGA size alone does not determine
+row depth.
+
+The CLI, `GroupConfig` and hardware device constructors default to 7 bits and
+128 slots, matching the board-top defaults. For a 64-slot target, supply both
+`--rowAddrBits 6` and `--maxRows 64` (or a smaller extent). For example:
+
+```bash
+python software/scripts/warmTdmServer.py --ip <board-ip> --rowAddrBits 6 --maxRows 64
+```
+
+That row-depth setting matches `Rev1K160ColumnInt1G`; board/front-end and PID
+selection are separate. `--maxRows` may be smaller than the hardware capacity.
+For a group of images with different depths, use no more slots than the smallest
+capacity. `--simManifest` instead supplies the simulation's configured row width
+and defaults `maxRows` to that width's full depth. Custom simulation settings
+are independent of hardware target defaults.
+
+| Target | RTL top | Row-address bits | Logical row slots |
+|---|---|---|---|
+| `Rev1K160ColumnFp` | `ColumnBoard` | 7 | 128 |
+| `Rev1K160ColumnInt1G` | `ColumnBoard` | 6 | 64 |
+| `Rev1K325ColumnFp` | `ColumnBoard` | 6 | 64 |
+| `Rev1K325ColumnInt` | `ColumnBoard` | 6 | 64 |
+| `Rev1K325ColumnFp1G` | `ColumnBoard` | 6 | 64 |
+| `Rev1K325ColumnInt1G` | `ColumnBoard` | 6 | 64 |
+| `Rev1K325ColumnFp10G` | `ColumnBoard` | 7 | 128 |
+| `Rev1K325ColumnInt10G` | `ColumnBoard` | 7 | 128 |
+| `Rev1K325ColumnAwaXeInt10G` | `Rev1ColumnAwaXeBoard` | 7 | 128 |
+| `Rev1K160Row` | `RowBoard` | 7 | 128 |
+| `Rev1K160Row1G` | `RowBoard` | 7 | 128 |
+| `Rev1K325Row` | `RowBoard` | 7 | 128 |
 
 The board tops live in `../common/warm_tdm/rtl/`, board simulation sources in
 `../common/warm_tdm/sim/`, and pinouts in `../common/warm_tdm/xdc/`. Targets
@@ -139,11 +163,11 @@ These opt-in targets use `XC7K325TFFG676-2`, 128 logical row slots and SPI-x1
 release membership until qualification. List them with `make list-development`;
 build one explicitly with `make BicepK325ColumnInt1G` (Vivado 2024.1).
 
-| Target | RTL top | Role |
-| --- | --- | --- |
-| `BicepK325ColumnInt1G` | `BicepColumnBoard` | Integer PID, 1G coordinator |
-| `BicepK325ColumnInt` | `BicepColumnBoard` | Integer PID, column follower |
-| `BicepK325Row` | `BicepRowBoard` | Row follower |
+| Target | RTL top | Role | Row-address bits | Logical row slots |
+| --- | --- | --- | --- | --- |
+| `BicepK325ColumnInt1G` | `BicepColumnBoard` | Integer PID, 1G coordinator | 7 | 128 |
+| `BicepK325ColumnInt` | `BicepColumnBoard` | Integer PID, column follower | 7 | 128 |
+| `BicepK325Row` | `BicepRowBoard` | Row follower | 7 | 128 |
 
 Each top is a physical-interface wrapper around the shared board application,
 with `BOARD_TYPE_G=BICEP_C` and all 11 rail-good inputs connected. Both column variants

@@ -308,7 +308,7 @@ These are used in `AdcDsp` for PID arithmetic. The FIR filter IP (`FirFilter`) e
 | `GEN_ADC_FILTER_G` | boolean | false | Generate hardware ADC filter |
 | `DHCP_G` | boolean | false | Use DHCP for IP assignment |
 | `IP_ADDR_G` | slv(31:0) | 192.168.3.11 | Static IP address (little-endian) |
-| `ROW_ADDR_BITS_G` | integer | 5 | Number of row address bits |
+| `ROW_ADDR_BITS_G` | integer | 7 at board tops | Logical row-address bits; target Tcl can override this (see the [target row-depth table](targets/README.md#row-depth-and-software-settings)) |
 
 ### BICEP timing RX clock polarity
 

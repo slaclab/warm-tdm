@@ -98,7 +98,7 @@ class AdcDsp(pr.Device):
     RESULT_BASE = pr.Fixed(48, 23)
     SQ1FB_FULL_BASE = pr.Fixed(38, 23)
 
-    def __init__(self, frontEnd, column, rows=256, **kwargs):
+    def __init__(self, frontEnd, column, rows=128, **kwargs):
         super().__init__(**kwargs)
 
         self.amp = frontEnd.Channel[column].SQ1FbAmp

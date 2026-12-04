@@ -13,6 +13,7 @@ import subprocess
 import pytest
 
 from test_board_support import ROOT
+from target_settings import SIMULATION_TARGETS, check_row_depth, row_depth_catalog
 
 TARGETS = [
     'Rev1K160ColumnFp', 'Rev1K160ColumnInt1G',
@@ -85,6 +86,7 @@ if {[file exists "$::DIR_PATH/vivado/sources.tcl"]} {
 
     # Resolve inherited defaults too: the suffix must describe the compiled role.
     rtl = (ROOT/f'firmware/common/warm_tdm/rtl/{top}.vhd').read_text()
+    check_row_depth(target, top, result.stdout)
     if 'AwaXe' not in target:
         # Vivado treats the Tcl enum literal as a string (48 bits), not the
         # one-bit VHDL enum. Rev1 tops must inherit their typed RTL default.
@@ -156,3 +158,14 @@ def test_release_catalog_and_aggregate_targets():
         assert name in TARGETS
         assert f'ImageDir: targets/{name}/images' in catalog
         assert (targets/name/'Makefile').is_file()
+
+
+def test_row_depth_catalog_covers_targets_and_presets():
+    catalog = row_depth_catalog()
+    targets = ROOT/'firmware/targets'
+    assert set(catalog) == {p.parent.name for p in targets.glob('*/Makefile')}
+    assert {name for name in catalog if name.startswith('Rev1')} == set(TARGETS)
+    presets = ROOT/'firmware/simulations/WarmTdmSystemSim/configs'
+    assert set(SIMULATION_TARGETS) == {p.stem for p in presets.glob('*.yaml')}
+    for names in SIMULATION_TARGETS.values():
+        assert set(names) <= set(catalog)

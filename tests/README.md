@@ -63,7 +63,10 @@ The carrier/startup regression checks both Rev1 and Bicep profiles:
 ```
 
 The same suite executes the Rev1 and Bicep target loaders and checks the renamed
-release catalog against the aggregate Makefile. CLI defaults and compatibility
+release catalog against the aggregate Makefile. It resolves row-address widths
+from RTL defaults and executed Tcl overrides, checks the target catalog's
+advertised depths, and reconciles checked-in simulation presets with their
+corresponding hardware targets. CLI defaults, row-depth guidance and compatibility
 names can be checked with `python -m pytest software/tests/test_board_selection.py -q`.
 
 The monitoring trees have an additional actual-Rogue check:

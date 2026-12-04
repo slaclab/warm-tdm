@@ -10,7 +10,7 @@ import warm_tdm
 
 
 class DataPath(pr.Device):
-    def __init__(self, timingTx, frontEnd, rows=256, useFloatPid=False, **kwargs):
+    def __init__(self, timingTx, frontEnd, rows=128, useFloatPid=False, **kwargs):
         super().__init__(**kwargs)
 
         for i in range(8):

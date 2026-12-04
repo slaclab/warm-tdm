@@ -86,21 +86,23 @@ class WarmTdmArgparse(argparse.ArgumentParser):
         self.add_argument(
             "--rowAddrBits",
             type = int,
-            default = 8,
+            default = 7,
             help = "Hardware row-address width: the deployed RTL generic "
                    "ROW_ADDR_BITS_G (3..8). The firmware row RAMs are "
-                   "2**rowAddrBits deep. Default 8 (depth 256), the RTL default; "
-                   "use 5 (depth 32) for the Rev1K160ColumnInt1G target. "
-                   "Current Bicep targets use 7 (depth 128). "
-                   "This must match the loaded bitfile.")
+                   "2**rowAddrBits deep. Software default %(default)s (depth 128), "
+                   "matching the board-top defaults. "
+                   "Rev1K160ColumnInt1G: 6 (depth 64). Current Bicep targets: "
+                   "7 (depth 128). Check firmware/targets/README.md for each image; "
+                   "set --maxRows at or below its depth. This must match the loaded bitfile.")
 
         self.add_argument(
             "--maxRows",
             type = int,
-            default = 256,
+            default = 128,
             help = "Number of row indices the software maps/uses. A software "
                    "choice bounded by the hardware depth: 1 <= maxRows <= "
-                   "2**rowAddrBits. Default 256 (full depth of an 8-bit build).")
+                   "2**rowAddrBits. Default %(default)s (full depth of a 7-bit build); "
+                   "set this explicitly when selecting a smaller --rowAddrBits.")
 
         self.add_argument(
             "--columnBoards",
