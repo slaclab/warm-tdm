@@ -155,6 +155,10 @@ vivado -mode batch -source tests/warm_tdm/board_support/audit_bicep_cdc.tcl \
 Review detailed crossings, clock interactions, ignored exceptions, bus skew and
 remaining setup/hold failures. The known XPM Gray max-delay overrides require
 physical qualification; the audit produces evidence, not an automatic CDC waiver.
+The audit also requires 11 rail-good and one temperature-alert stage-zero input
+pins and records their names in `status-input-endpoints.txt`; a missing endpoint
+stops the audit. Local target tests check these selectors against RTL-derived
+instance paths and modeled register names, not a synthesized netlist.
 
 
 It covers reset/analog requests, independent carrier and ring identity, raw

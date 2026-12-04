@@ -13,7 +13,7 @@
 ##   vivado -mode batch -source run_power_analysis.tcl
 ##
 ## Runs against the existing routed DCP without rebuilding.
-## Output: ColumnFpgaBoard325Coordinator_power_annotated.rpt in impl_1/
+## Output: <target>_power_annotated.rpt in impl_1/
 ##############################################################################
 
 set script_dir [file dirname [file normalize [info script]]]
@@ -21,7 +21,7 @@ set target_dir [file dirname $script_dir]
 set target_name [file tail $target_dir]
 set build_dir [file normalize "${target_dir}/../../build/${target_name}"]
 set impl_dir "${build_dir}/${target_name}_project.runs/impl_1"
-set dcp_file "${impl_dir}/ColumnFpgaBoard_routed.dcp"
+set dcp_file "${impl_dir}/ColumnBoard_routed.dcp"
 
 if {![file exists $dcp_file]} {
     puts "ERROR: Routed DCP not found: $dcp_file"

@@ -390,7 +390,7 @@ zero-delay constraints or blanket I/O false paths are added to hide these gaps.
 | Parallel fast-DAC data, write/select and forwarded clocks | Source-synchronous outputs. Add generated output-clock relationships and device setup/hold plus board-skew budgets after confirming the FEB mapping. These paths must not be blanket false-pathed. |
 | ADC sample clock output | A forwarded sampling clock, requiring jitter/skew and ADC acceptance checks rather than an arbitrary output data delay. |
 | Slow-DAC, TES-DAC, ADC configuration and PROM serial buses | Internally divided serial clocks with peripheral timing requirements. Audit clock/data/select timing and readback paths against the actual device configuration; slow operation alone is not a timing exception. |
-| Rail-good inputs | Asynchronous status, captured by `U_RailGoodSync`. Any future input timing exception must stop at the first synchronizer stage. |
+| Rail-good inputs | Asynchronous status, captured by `U_BoardStartup/U_RailSync`. The input timing exception stops at stage zero of each rail synchronizer. |
 | I2C buses | Asynchronous sampled/filtered serial inputs and open-drain outputs; review the controller input filtering and SCL/SDA timing separately from system-clock I/O setup/hold. |
 | Thermal alert | Captured by `U_TempAlertSync` for both profiles. The BICEP physical-input exception ends at the first synchronizer D pin. |
 | LEDs, static inhibits, amplifier enables and unused LEMO | No external synchronous capture relationship. Sequencing/pulse behavior and electrical state remain functional requirements; LEMO inputs are currently unused. |

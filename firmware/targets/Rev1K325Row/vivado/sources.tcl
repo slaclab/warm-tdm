@@ -7,6 +7,5 @@
 ## may be copied, modified, propagated, or distributed except according to 
 ## the terms contained in the LICENSE.txt file.
 ##############################################################################
-# Set top level sim
-#set_property top "HeadUnitTb"     [get_filesets sim_1]
-set_property top "RowFpgaBoardTb"     [get_filesets sim_1]
+# Row simulations use firmware/simulations/WarmTdmSystemSim.
+# There is no standalone row testbench to select here.

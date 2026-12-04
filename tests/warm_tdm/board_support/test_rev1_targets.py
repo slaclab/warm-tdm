@@ -40,15 +40,21 @@ proc loadConstraints args {
     if {![file exists $opts(-path)]} {error "Missing XDC: $opts(-path)"}
     puts "XDC [file tail $opts(-path)]"
 }
-proc get_filesets args {return sources_1}
+proc get_filesets args {return [lindex $args 0]}
 proc current_fileset args {return sources_1}
 proc get_runs args {return impl_1}
 proc get_property args {return {BUILD_INFO_G=ruckus_build_info}}
-proc set_property {name value object} {puts "PROPERTY $name $value"}
+proc set_property {name value object} {
+    puts "PROPERTY $name $value"
+    if {$name eq "top" && $object eq "sim_1"} {puts "SIMTOP $value"}
+}
 set ::env(TOP_DIR) [lindex $argv 0]
 set ::env(RUCKUS_DIR) "$::env(TOP_DIR)/submodules/ruckus"
 set ::DIR_PATH "$::env(TOP_DIR)/targets/[lindex $argv 1]"
 originalSource "$::DIR_PATH/ruckus.tcl"
+if {[file exists "$::DIR_PATH/vivado/sources.tcl"]} {
+    originalSource "$::DIR_PATH/vivado/sources.tcl"
+}
 ''')
     result = subprocess.run(['tclsh', str(fixture), str(ROOT/'firmware'), target],
                             text=True, capture_output=True, timeout=30)
@@ -66,6 +72,16 @@ originalSource "$::DIR_PATH/ruckus.tcl"
     assert f'XDC {pinout}.xdc\n' in result.stdout
     assert (ROOT/f'firmware/common/warm_tdm/rtl/{top}.vhd').is_file()
     assert 'Bicep' not in result.stdout
+
+    # Ruckus runs this hook after the target loader. A stale simulation top can
+    # otherwise survive every synthesis-top/catalog check above.
+    sim_tops = re.findall(r'^SIMTOP (\w+)$', result.stdout, re.M)
+    if role == 'Row':
+        assert sim_tops == [], 'Row simulation belongs to WarmTdmSystemSim'
+    for sim_top in sim_tops:
+        source = ROOT/f'firmware/common/warm_tdm/sim/{sim_top}.vhd'
+        assert source.is_file(), f'Missing simulation top: {sim_top}'
+        assert re.search(rf'entity\s+{sim_top}\s+is\b', source.read_text(), re.I)
 
     # Resolve inherited defaults too: the suffix must describe the compiled role.
     rtl = (ROOT/f'firmware/common/warm_tdm/rtl/{top}.vhd').read_text()
@@ -93,6 +109,38 @@ originalSource "$::DIR_PATH/ruckus.tcl"
             assert 'AwaXeInt' in target
         else:
             assert (generics['USE_FLOAT_PID_G'] == 'true') == ('Fp' in target)
+
+
+@pytest.mark.parametrize('target', ['Rev1K325ColumnFp10G', 'Rev1K325ColumnInt10G'])
+@pytest.mark.parametrize('script', ['run_power_analysis.tcl', 'gen_saif.tcl'])
+def test_power_hook_default_checkpoint(tmp_path, target, script):
+    """Run the actual path-selection code against a fresh-build directory shape."""
+    if not shutil.which('tclsh'):
+        pytest.skip('Tcl is required')
+    hook = tmp_path/f'firmware/targets/{target}/vivado/{script}'
+    hook.parent.mkdir(parents=True)
+    hook.write_text((ROOT/f'firmware/targets/{target}/vivado/{script}').read_text())
+    checkpoint = tmp_path/f'firmware/build/{target}/{target}_project.runs/impl_1/ColumnBoard_routed.dcp'
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.touch()
+    activity = tmp_path/'activity.vcd'
+    activity.touch()
+    fixture = tmp_path/'power.tcl'
+    fixture.write_text('''
+proc open_checkpoint path {
+    if {![file exists $path]} {error "Missing checkpoint: $path"}
+    puts "CHECKPOINT $path"
+    exit 0
+}
+set script [lindex $argv 0]
+set argv [lrange $argv 1 end]
+set argc [llength $argv]
+source $script
+''')
+    result = subprocess.run(['tclsh', str(fixture), str(hook), str(activity)],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f'CHECKPOINT {checkpoint}\n' in result.stdout
 
 
 def test_release_catalog_and_aggregate_targets():

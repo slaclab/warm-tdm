@@ -17,7 +17,7 @@ or gain signs as the current handoff.
 
 ## Reproduction and operating point
 
-Use [GroupTb setup](../../../firmware/simulations/GroupTb/README_cosim.md)
+Use [WarmTdmSystemSim setup](../../../firmware/simulations/WarmTdmSystemSim/README_cosim.md)
 and [the client harness](../../../software/cosim/README_cosim.md).
 The recorded session used the integer path, 23 uA nominal quantum, coherent
 per-row Sq1Bias=50 uA / Sq1Fb=2 uA / SaFb=9 uA before the SA null, raw

@@ -84,7 +84,7 @@ A dedicated serialized link distributes synchronization across all boards:
 
 | Platform | Part | Transceiver | Targets |
 |----------|------|-------------|---------|
-| Kintex-7 | XC7K160T | GTX/GTP | ColumnFpgaBoard, RowFpgaBoard, *Module variants |
+| Kintex-7 | XC7K160T / XC7K325T | GTX/GTP | Rev1K160*, Rev1K325*, BicepK325* |
 | Artix UltraScale+ | xcau25p | GTY | ColumnAu25p |
 
 Platform-specific files use suffixes: `*7s.vhd` (7-Series), `*Usp.vhd` (UltraScale+)
@@ -207,7 +207,7 @@ set_property generic "RING_ADDR_0_G=true ETH_10G_G=true" [current_fileset]
 ### Build Commands
 ```bash
 # Single target
-cd firmware/targets/ColumnFpgaBoard && make prom
+cd firmware/targets/Rev1K325ColumnInt1G && make prom
 
 # All targets
 cd firmware/targets && make
@@ -216,7 +216,7 @@ cd firmware/targets && make
 cd firmware/targets && make ColumnAu25p
 
 # Open Vivado GUI for a target
-cd firmware/targets/ColumnFpgaBoard && make gui
+cd firmware/targets/Rev1K325ColumnInt1G && make gui
 ```
 
 ### Build Output Location

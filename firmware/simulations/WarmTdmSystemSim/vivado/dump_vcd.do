@@ -3,7 +3,7 @@
 # Usage (requires simv linked with Verdi, which this build already is):
 #   ./simv_debug -ucli -do dump_vcd.do
 #
-# This dumps switching activity for the ColumnFpgaBoard instance only.
+# This dumps switching activity for the ColumnBoard instance only.
 #
 # After running, convert FSDB to VCD:
 #   fsdb2vcd WarmTdmSystemSim_column.fsdb -o WarmTdmSystemSim_column.vcd

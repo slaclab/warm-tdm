@@ -10,6 +10,16 @@ if {[llength $argv] != 2} {error "Usage: checkpoint.dcp output-dir"}
 open_checkpoint [lindex $argv 0]
 set auditDir [lindex $argv 1]
 file mkdir $auditDir
+# Fail on stale hierarchy or register-index selectors before collecting reports.
+# Match the stage-zero selectors in BicepCore.xdc; later stages must stay timed.
+set railPins [get_pins -hier -regexp {^.*/U_BoardStartup/U_RailSync/.*crossDomainSyncReg_reg\[[0-9]+\]\[0\]/D$}]
+set alertPins [get_pins -hier -regexp {^.*/U_WarmTdmConfig_1/U_TempAlertSync/.*crossDomainSyncReg_reg\[0\]/D$}]
+if {[llength $railPins] != 11 || [llength $alertPins] != 1} {
+   error "Expected 11 rail and 1 temperature-alert stage-zero pins; found [llength $railPins] and [llength $alertPins]"
+}
+set endpoints [open $auditDir/status-input-endpoints.txt w]
+puts $endpoints [join [concat $railPins $alertPins] \n]
+close $endpoints
 report_cdc -details -file $auditDir/cdc-details.rpt
 report_exceptions -ignored -file $auditDir/ignored-exceptions.rpt
 report_timing_summary -report_unconstrained -file $auditDir/timing.rpt

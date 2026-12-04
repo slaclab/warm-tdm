@@ -46,7 +46,9 @@ set_clock_groups -asynchronous \
 
 # Asynchronous physical status inputs have no launch clock. End their
 # exceptions at the first SURF synchronizer stage; later stages remain timed.
+# SynchronizerVector registers are indexed [rail][stage]; select stage zero
+# for every rail. The scalar temperature synchronizer has only [stage].
 set_false_path -from [get_ports {railGood*}] \
-    -to [get_pins -hier -regexp {^.*/U_WarmTdmConfig_1/U_RailGoodSync/.*crossDomainSyncReg_reg\[0\]/D$}]
+    -to [get_pins -hier -regexp {^.*/U_BoardStartup/U_RailSync/.*crossDomainSyncReg_reg\[[0-9]+\]\[0\]/D$}]
 set_false_path -from [get_ports tempAlertL] \
     -to [get_pins -hier -regexp {^.*/U_WarmTdmConfig_1/U_TempAlertSync/.*crossDomainSyncReg_reg\[0\]/D$}]

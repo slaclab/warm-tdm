@@ -7,6 +7,5 @@
 ## may be copied, modified, propagated, or distributed except according to 
 ## the terms contained in the LICENSE.txt file.
 ##############################################################################
-# Set top level sim
-#set_property top "HeadUnitTb"     [get_filesets sim_1]
-set_property top "ColumnFpgaBoardTb"     [get_filesets sim_1]
+# Standalone column fixture; configured groups use WarmTdmSystemSim.
+set_property top "Rev1ColumnBoardTb"     [get_filesets sim_1]

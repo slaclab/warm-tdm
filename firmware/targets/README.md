@@ -93,6 +93,12 @@ When moving sources, also check `firmware/simulations/*/ruckus.tcl`, release
 image paths, and build hooks. Simulation targets were consumers of the old
 target-local source paths too.
 
+Column target simulation hooks select `Rev1ColumnBoardTb`, the standalone
+Rev1 column assembly with a resistive load. Its fixture defaults are independent
+of the synthesis target's generics. For configured row/column groups, use
+[`WarmTdmSystemSim`](../simulations/WarmTdmSystemSim/README_cosim.md).
+There is no standalone row testbench; row targets do not select a simulation top.
+
 ## Building and release coverage
 
 Use **Vivado 2024.1**. Later versions have caused hold-time closure problems in

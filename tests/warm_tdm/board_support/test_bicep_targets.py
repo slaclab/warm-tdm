@@ -214,19 +214,48 @@ foreach check {NSTD-1 UCIO-1 CFGBVS-1} {
 def test_cdc_clock_groups(tmp_path, target, top, role, row_bits):
     """Execute XDC against a clock tree; check separation without self-cuts.
 
-    This validates group policy and XDC Tcl syntax, not Vivado clock discovery
-    or the synchronization structures in the implemented netlist.
+    Also check status exceptions against RTL-derived hierarchy and modeled
+    scalar/vector register names. Vivado netlist discovery remains separate.
     """
     if not shutil.which('tclsh'):
         pytest.skip('Tcl is required')
+
+    def instance_path(*entities):
+        labels = []
+        for parent, child in zip(entities, entities[1:]):
+            source = (RTL/f'{parent}.vhd').read_text()
+            match = re.search(rf'(\w+)\s*:\s*entity\s+(?:warm_tdm|surf)\.{child}\b', source)
+            assert match, f'{parent} must instantiate {child}'
+            labels.append(match[1])
+        return '/'.join(labels)
+
+    # Follow actual instance labels, so an RTL move/rename invalidates stale XDC.
+    application = 'RowBoard' if role == 'row' else 'ColumnBoard'
+    common = (top, application, 'WarmTdmCore', 'WarmTdmCommon')
+    rail_path = instance_path(*common, 'WarmTdmBoardStartup', 'SynchronizerVector')
+    alert_path = instance_path(*common, 'WarmTdmConfig', 'Synchronizer')
     fixture = tmp_path / 'clocks.tcl'
     fixture.write_text(r'''
 proc get_ports args {return [lindex $args end]}
-proc get_pins args {return [lindex $args end]}
+proc get_pins args {
+    if {"-regexp" ni $args} {return [lindex $args end]}
+    set result {}
+    foreach pin $::statusPins {
+        if {[regexp [lindex $args end] $pin]} {lappend result $pin}
+    }
+    return $result
+}
 proc create_clock args {}
 proc create_generated_clock args {}
 proc set_input_jitter args {}
-proc set_false_path args {}
+proc set_false_path args {
+    array set opts $args
+    set expected $::alertFirst
+    if {$opts(-from) eq "railGood*"} {set expected $::railFirst}
+    if {[lsort $opts(-to)] ne [lsort $expected]} {
+        error "Status exception must select every first-stage D pin only: $args"
+    }
+}
 proc get_clocks args {
     set result {}
     foreach clock [lindex $args end] {
@@ -268,13 +297,47 @@ proc set_clock_groups args {
 }
 set xdc [lindex $argv 0]
 set role [lindex $argv 1]
+set railPrefix [lindex $argv 2]
+set alertPrefix [lindex $argv 3]
+set statusPins {}
+set railFirst {}
+set alertFirst {}
+for {set stage 0} {$stage < 3} {incr stage} {
+    for {set rail 0} {$rail < 11} {incr rail} {
+        set pin [format {%s/GEN.SYNC_RST.crossDomainSyncReg_reg[%d][%d]/D} $railPrefix $rail $stage]
+        lappend statusPins $pin
+        if {$stage == 0} {lappend railFirst $pin}
+    }
+    set pin [format {%s/GEN.SYNC_RST.crossDomainSyncReg_reg[%d]/D} $alertPrefix $stage]
+    lappend statusPins $pin
+    if {$stage == 0} {lappend alertFirst $pin}
+}
 source "$xdc/BicepCore.xdc"
 if {$role ne "row"} {source "$xdc/BicepAdc.xdc"}
 if {$role eq "coordinator"} {source "$xdc/BicepCore_1g.xdc"}
+
+# Exercise the checkpoint audit's endpoint guard with a complete pin set,
+# then remove one rail endpoint and require a failure before report generation.
+set audit [lindex $argv 4]
+set argv [list fixture.dcp [lindex $argv 5]]
+foreach command {open_checkpoint close_design report_cdc report_exceptions
+                 report_timing_summary report_methodology write_xdc
+                 report_clock_interaction report_bus_skew} {
+    proc $command args {}
+}
+source $audit
+set statusPins [lrange $statusPins 1 end]
+if {![catch {source $audit} message] || ![string match {Expected 11 rail*} $message]} {
+    error "Audit did not reject a missing rail endpoint: $message"
+}
 ''')
-    result = subprocess.run(['tclsh', str(fixture), str(XDC), role],
+    audit = ROOT/'tests/warm_tdm/board_support/audit_bicep_cdc.tcl'
+    result = subprocess.run(['tclsh', str(fixture), str(XDC), role, rail_path, alert_path,
+                             str(audit), str(tmp_path/'audit')],
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
+    endpoints = (tmp_path/'audit/status-input-endpoints.txt').read_text().splitlines()
+    assert len(endpoints) == len(set(endpoints)) == 12
     cuts = {frozenset(line.split()[1:]) for line in result.stdout.splitlines()
             if line.startswith('CUT ')}
     domains = ['axilClk', 'pgpClk', 'timingTxWordClk', 'timingRxWordClk',
