@@ -43,14 +43,8 @@ class BoardTemp(pr.Device):
             raise ValueError('BoardTemp requires six local and two front-end thermistor channels')
 
         # Keep physical connector indices separate from XADC channel numbers.
-        local0 = xadc.Aux[local_therm_channels[0]]
-        local1 = xadc.Aux[local_therm_channels[1]]
-        local2 = xadc.Aux[local_therm_channels[2]]
-        local3 = xadc.Aux[local_therm_channels[3]]
-        local4 = xadc.Aux[local_therm_channels[4]]
-        local5 = xadc.Aux[local_therm_channels[5]]
-        fe0    = xadc.Aux[fe_therm_channels[0]]
-        fe1    = xadc.Aux[fe_therm_channels[1]]
+        local = [xadc.Aux[channel] for channel in local_therm_channels]
+        fe = [xadc.Aux[channel] for channel in fe_therm_channels]
 
         self.add(pr.LinkVariable(
             name         = 'FpgaTempXadc',
@@ -71,129 +65,30 @@ class BoardTemp(pr.Device):
                 variable     = tmp451.LocalTemperature,
             ))
 
+            # Keep all voltage links before the optional temperature links.
             # Voltages remain available without thermistor calibration.
+            for prefix, nodes in (('Local', local), ('Fe', fe)):
+                for index, node in enumerate(nodes):
+                    self.add(pr.LinkVariable(
+                        name     = f'{prefix}ThermistorVoltage{index}',
+                        mode     = 'RO',
+                        units    = 'V',
+                        variable = node,
+                    ))
 
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistorVoltage0',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = local0,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistorVoltage1',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = local1,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistorVoltage2',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = local2,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistorVoltage3',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = local3,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistorVoltage4',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = local4,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistorVoltage5',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = local5,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'FeThermistorVoltage0',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = fe0,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'FeThermistorVoltage1',
-                mode         = 'RO',
-                units        = 'V',
-                variable     = fe1,
-            ))
-
-            if localThermistorCalibration is not None:
-                self.add(pr.LinkVariable(
-                    name         = 'LocalThermistor0',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [local0],
-                    linkedGet    = self._thermistor_getter(local0, localThermistorCalibration),
-                ))
-
-                self.add(pr.LinkVariable(
-                    name         = 'LocalThermistor1',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [local1],
-                    linkedGet    = self._thermistor_getter(local1, localThermistorCalibration),
-                ))
-
-                self.add(pr.LinkVariable(
-                    name         = 'LocalThermistor2',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [local2],
-                    linkedGet    = self._thermistor_getter(local2, localThermistorCalibration),
-                ))
-
-                self.add(pr.LinkVariable(
-                    name         = 'LocalThermistor3',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [local3],
-                    linkedGet    = self._thermistor_getter(local3, localThermistorCalibration),
-                ))
-
-                self.add(pr.LinkVariable(
-                    name         = 'LocalThermistor4',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [local4],
-                    linkedGet    = self._thermistor_getter(local4, localThermistorCalibration),
-                ))
-
-                self.add(pr.LinkVariable(
-                    name         = 'LocalThermistor5',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [local5],
-                    linkedGet    = self._thermistor_getter(local5, localThermistorCalibration),
-                ))
-
-            if feThermistorCalibration is not None:
-                self.add(pr.LinkVariable(
-                    name         = 'FeThermistor0',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [fe0],
-                    linkedGet    = self._thermistor_getter(fe0, feThermistorCalibration),
-                ))
-
-                self.add(pr.LinkVariable(
-                    name         = 'FeThermistor1',
-                    mode         = 'RO',
-                    units        = 'degC',
-                    dependencies = [fe1],
-                    linkedGet    = self._thermistor_getter(fe1, feThermistorCalibration),
-                ))
+            for prefix, nodes, calibration in (
+                ('Local', local, localThermistorCalibration),
+                ('Fe', fe, feThermistorCalibration),
+            ):
+                if calibration is not None:
+                    for index, node in enumerate(nodes):
+                        self.add(pr.LinkVariable(
+                            name         = f'{prefix}Thermistor{index}',
+                            mode         = 'RO',
+                            units        = 'degC',
+                            dependencies = [node],
+                            linkedGet    = self._thermistor_getter(node, calibration),
+                        ))
 
         elif boardType == 'Rev1':
             self.add(pr.LinkVariable(
@@ -209,70 +104,18 @@ class BoardTemp(pr.Device):
             ))
 
             # Preserve the existing board-specific conversion constants.
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistor0',
-                dependencies = [local0],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_local_thermistor,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistor1',
-                dependencies = [local1],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_local_thermistor,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistor2',
-                dependencies = [local2],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_local_thermistor,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistor3',
-                dependencies = [local3],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_local_thermistor,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistor4',
-                dependencies = [local4],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_local_thermistor,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'LocalThermistor5',
-                dependencies = [local5],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_local_thermistor,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'FeThermistor0',
-                dependencies = [fe0],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_fe_thermistor,
-            ))
-
-            self.add(pr.LinkVariable(
-                name         = 'FeThermistor1',
-                dependencies = [fe1],
-                units        = 'degC',
-                disp         = '{:0.3f}',
-                linkedGet    = self._get_legacy_fe_thermistor,
-            ))
+            for prefix, nodes, getter in (
+                ('Local', local, self._get_legacy_local_thermistor),
+                ('Fe', fe, self._get_legacy_fe_thermistor),
+            ):
+                for index, node in enumerate(nodes):
+                    self.add(pr.LinkVariable(
+                        name         = f'{prefix}Thermistor{index}',
+                        dependencies = [node],
+                        units        = 'degC',
+                        disp         = '{:0.3f}',
+                        linkedGet    = getter,
+                    ))
 
     @staticmethod
     def _validate_thermistor_calibration(calibration):
