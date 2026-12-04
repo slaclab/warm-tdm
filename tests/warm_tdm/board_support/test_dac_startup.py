@@ -60,7 +60,7 @@ def engines_compiled(tmp_path_factory):
         path.write_text(entity + f'architecture fixture of {name} is\nbegin\n{body}end architecture;\n')
         command('-i', *FLAGS, '--work=surf', str(path))
     command('-i', *FLAGS, '--work=warm_tdm', *[str(rtl/f'{n}.vhd') for n in
-            ['WarmTdmPkg', 'TimingPkg', 'FastDacDriver', 'RowDacDriver', 'SerialDacDriver', 'FeSpi']])
+            ['WarmTdmPkg', 'TimingPkg', 'WarmTdmDacHandshake', 'FastDacDriver', 'RowDacDriver', 'SerialDacDriver', 'FeSpi']])
     command('-i', *FLAGS, str(HERE/'DacEnginesTb.vhd'))
     command('-m', *FLAGS, 'DacEnginesTb')
     return build
@@ -69,3 +69,38 @@ def engines_compiled(tmp_path_factory):
 @pytest.mark.parametrize("bicep", [False, True], ids=["Rev1", "Bicep"])
 def test_dac_engines(engines_compiled, bicep):
     run_cocotb(engines_compiled, bicep, 'DacEnginesTb', 'dac_engines_cocotb', 1)
+
+
+@pytest.fixture(scope='module')
+def handshake_compiled(tmp_path_factory):
+    if not shutil.which('ghdl'):
+        pytest.skip('GHDL is required')
+    build = tmp_path_factory.mktemp('dac_handshake')
+    rtl = ROOT / 'firmware/common/warm_tdm/rtl'
+    commands = [
+        ['-i', *FLAGS, '--work=surf', *[str(SURF/f) for f in SOURCES],
+         str(SURF/'base/general/rtl/PwrUpRst.vhd'),
+         str(SURF/'base/sync/rtl/RstSync.vhd')],
+        ['-i', *FLAGS, '--work=warm_tdm', str(rtl/'WarmTdmPkg.vhd'),
+         str(rtl/'WarmTdmDacHandshake.vhd')],
+        ['-i', *FLAGS, str(HERE/'DacHandshakeTb.vhd')],
+        ['-m', *FLAGS, 'DacHandshakeTb'],
+    ]
+    for command in commands:
+        result = subprocess.run(['ghdl', *command], cwd=build, text=True,
+                                capture_output=True, timeout=120)
+        assert result.returncode == 0, result.stdout + result.stderr
+    return build
+
+
+@pytest.mark.parametrize('board_type', ['REV1_C', 'BICEP_C'])
+@pytest.mark.parametrize('engines', [1, 4], ids=['row', 'column'])
+def test_dac_handshake(handshake_compiled, board_type, engines):
+    result = subprocess.run([
+        'ghdl', '-r', *FLAGS, 'DacHandshakeTb',
+        f'-gBOARD_TYPE_G={board_type}', f'-gNUM_TIMING_DACS_G={engines}',
+        '--assert-level=error', '--stop-time=20us',
+    ], cwd=handshake_compiled, text=True, capture_output=True, timeout=30)
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert 'DacHandshakeTb PASSED' in output, output

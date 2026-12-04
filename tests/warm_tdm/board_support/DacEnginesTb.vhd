@@ -111,35 +111,27 @@ begin
    s_axi_rvalid            <= rs.rvalid;
    rm.rready               <= s_axi_rready;
 
-   -- Board-equivalent CDC and legacy delay drive the parallel DAC engines.
-   GEN_BICEP_DAC_CONTROLS : if BOARD_TYPE_G = BICEP_C generate
-      U_DacControlSync : entity surf.SynchronizerVector
-         generic map (
-            TPD_G   => 1 ns,
-            WIDTH_G => 2)
-         port map (
-            clk        => timingClk,         -- [in]
-            rst        => rst,               -- [in]
-            dataIn(0)  => initRequest,       -- [in]
-            dataIn(1)  => outputEnable,      -- [in]
-            dataOut(0) => dacInitRequest,    -- [out]
-            dataOut(1) => dacOutputEnable);  -- [out]
-   end generate GEN_BICEP_DAC_CONTROLS;
-
-   -- Legacy initialization repeats after timing reset; normal outputs stay enabled.
-   GEN_REV1_DAC_CONTROLS : if BOARD_TYPE_G = REV1_C generate
-      U_DacInitDelay : entity surf.PwrUpRst
-         generic map (
-            TPD_G          => 1 ns,
-            SIM_SPEEDUP_G  => true,
-            DURATION_G     => 250000000,  -- 2 seconds at 125 MHz
-            OUT_POLARITY_G => '0')
-         port map (
-            clk    => timingClk,        -- [in]
-            arst   => rst,              -- [in]
-            rstOut => dacInitRequest);  -- [out]
-      dacOutputEnable <= '1';
-   end generate GEN_REV1_DAC_CONTROLS;
+   -- Use the production board bridge for the two timing-domain engines.
+   U_DacHandshake : entity warm_tdm.WarmTdmDacHandshake
+      generic map (
+         BOARD_TYPE_G      => BOARD_TYPE_G,
+         SIMULATION_G      => true,
+         NUM_TIMING_DACS_G => 2)
+      port map (
+         axilClk            => clk,                -- [in]
+         axilRst            => rst,                -- [in]
+         axilInitRequest    => initRequest,        -- [in]
+         axilOutputEnable   => outputEnable,       -- [in]
+         axilEngineIdle     => idle,               -- [in]
+         axilEngineDone     => done(2),            -- [in]
+         axilInitIdle       => open,               -- [out]
+         axilInitDone       => open,               -- [out]
+         timingClk          => timingClk,          -- [in]
+         timingRst          => rst,                -- [in]
+         timingInitRequest  => dacInitRequest,     -- [out]
+         timingOutputEnable => dacOutputEnable,    -- [out]
+         timingInitIdle     => parallelIdle,       -- [in]
+         timingInitDone     => done(1 downto 0));  -- [in]
 
    U_Fast : entity warm_tdm.FastDacDriver
       generic map (

@@ -83,8 +83,11 @@ Those check wire transactions and modeled register access, not physical sensor
 accuracy or a Vivado build.
 
 The DAC startup cases exercise the separate production `WarmTdmConfig` and
-`WarmTdmBoardStartup` modules, `WarmTdmDacStartup`, the board-level SURF
-synchronizers and startup delay, row/fast DAC sequencers, `FeSpi` (including `SerialDacDriver`) and SURF SPI/shadow RAM.
+`WarmTdmBoardStartup` modules, `WarmTdmDacStartup`, the production
+`WarmTdmDacHandshake` bridge, row/fast DAC sequencers, `FeSpi` (including
+`SerialDacDriver`) and SURF SPI/shadow RAM. Focused bridge cases check one/four
+engines, independent clocks/resets, two-stage control CDC, three-cycle status
+CDC/reduction, AXI-local status, stopped timing clocks and Rev1 restart delay.
 They check the legacy delay and reset/reinitialization, initialized versus
 normal RAM codes, and inhibition/release of normal timed updates. The serial
 subsystem checks cover legacy three-chip and BICEP two-chip FE SPI, all eight

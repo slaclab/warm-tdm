@@ -501,6 +501,17 @@ after it is computed. FE status reduction and the board's all-engine reduction
 each add one AXI cycle; the return-to-zero handshake tolerates these delays.
 Already accepted serial transfers still drain before reporting idle.
 
+`WarmTdmDacHandshake` implements the shared board-level bridge: BICEP request
+and enable levels pass through two timing-domain synchronizer stages; idle/done
+levels return through two AXI-domain stages and a registered all-engine
+reduction. `NUM_TIMING_DACS_G` is one for `RowBoard` and four for `ColumnBoard`.
+Column SPI idle/done already use AXI and join only the reduction register; the
+row board leaves those optional inputs at their all-ready defaults. The bridge
+also owns Rev1's two-second timing-domain startup delay, repeated after timing
+reset, and its always-enabled normal outputs. Sequencing, error handling and
+physical output gating remain in the board startup controller and DAC engines.
+Neither synchronizer advances when its destination clock is stopped.
+
 FE relay/LDAC selection samples controls on each AXI rising edge. A host control
 register update therefore reaches the pins on the following edge. Those pin
 registers keep sampling through AXI reset: resetting them to their configuration

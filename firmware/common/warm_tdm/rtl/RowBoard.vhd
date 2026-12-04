@@ -283,19 +283,8 @@ architecture rtl of RowBoard is
    signal config : WarmTdmConfigType;
    signal dacInitRequest  : sl;
    signal dacOutputEnable : sl;
-   signal dacDone         : slv(3 downto 0);
-   signal dacDoneSync     : slv(3 downto 0);
-   signal dacIdle         : slv(3 downto 0);
-   signal dacIdleSync     : slv(3 downto 0);
-   type RegType is record
-      dacInitIdle : sl;
-      dacInitDone : sl;
-   end record;
-   constant REG_INIT_C : RegType := (
-      dacInitIdle => '0',
-      dacInitDone => '0');
-   signal r               : RegType := REG_INIT_C;
-   signal rin             : RegType;
+   signal dacDone         : slv(0 downto 0);
+   signal dacIdle         : slv(0 downto 0);
    signal dacInitIdle     : sl;
    signal dacInitDone     : sl;
    signal dacInitError    : sl := '0';
@@ -303,73 +292,25 @@ architecture rtl of RowBoard is
 
 begin
 
-   dacDone(3 downto 1) <= (others => dacDone(0));
-   dacIdle(3 downto 1) <= (others => dacIdle(0));
-
-   -- Register the all-engine reduction after the CDC. The board sequencer
-   -- consumes these acknowledgements on the following axilClk edge.
-   comb : process (all) is
-      variable v : RegType;
-   begin
-      v := r;
-      v.dacInitIdle := uAnd(dacIdleSync);
-      v.dacInitDone := uAnd(dacDoneSync);
-      if axilRst = '1' then
-         v := REG_INIT_C;
-      end if;
-      rin <= v;
-      dacInitIdle <= r.dacInitIdle;
-      dacInitDone <= r.dacInitDone;
-   end process comb;
-
-   seq : process (axilClk) is
-   begin
-      if rising_edge(axilClk) then
-         r <= rin after TPD_G;
-      end if;
-   end process seq;
-
-   -- Board startup policy runs on axilClk; parallel DACs use the timing clock.
-   GEN_BICEP_DAC_CONTROLS : if BOARD_TYPE_G = BICEP_C generate
-      U_DacControlSync : entity surf.SynchronizerVector
-         generic map (
-            TPD_G   => TPD_G,
-            WIDTH_G => 2)
-         port map (
-            clk        => timingRxClk125,    -- [in]
-            rst        => timingRxRst125,    -- [in]
-            dataIn(0)  => config.dacInit,    -- [in]
-            dataIn(1)  => config.dacEnable,  -- [in]
-            dataOut(0) => dacInitRequest,    -- [out]
-            dataOut(1) => dacOutputEnable);  -- [out]
-   end generate GEN_BICEP_DAC_CONTROLS;
-
-   -- Legacy initialization repeats after timing reset; normal outputs stay enabled.
-   GEN_REV1_DAC_CONTROLS : if BOARD_TYPE_G = REV1_C generate
-      U_DacInitDelay : entity surf.PwrUpRst
-         generic map (
-            TPD_G          => TPD_G,
-            SIM_SPEEDUP_G  => SIMULATION_G,
-            DURATION_G     => 250000000,  -- 2 seconds at 125 MHz
-            OUT_POLARITY_G => '0')
-         port map (
-            clk    => timingRxClk125,   -- [in]
-            arst   => timingRxRst125,   -- [in]
-            rstOut => dacInitRequest);  -- [out]
-      dacOutputEnable <= '1';
-   end generate GEN_REV1_DAC_CONTROLS;
-
-   U_DacDoneSync : entity surf.SynchronizerVector
+   U_DacHandshake : entity warm_tdm.WarmTdmDacHandshake
       generic map (
-         TPD_G   => TPD_G,
-         WIDTH_G => 8)
+         TPD_G             => TPD_G,
+         BOARD_TYPE_G      => BOARD_TYPE_G,
+         SIMULATION_G      => SIMULATION_G,
+         NUM_TIMING_DACS_G => 1)
       port map (
-         clk                => axilClk,       -- [in]
-         rst                => axilRst,       -- [in]
-         dataIn(3 downto 0)  => dacDone,       -- [in]
-         dataIn(7 downto 4)  => dacIdle,       -- [in]
-         dataOut(3 downto 0) => dacDoneSync,   -- [out]
-         dataOut(7 downto 4) => dacIdleSync);  -- [out]
+         axilClk            => axilClk,           -- [in]
+         axilRst            => axilRst,           -- [in]
+         axilInitRequest    => config.dacInit,    -- [in]
+         axilOutputEnable   => config.dacEnable,  -- [in]
+         axilInitIdle       => dacInitIdle,       -- [out]
+         axilInitDone       => dacInitDone,       -- [out]
+         timingClk          => timingRxClk125,    -- [in]
+         timingRst          => timingRxRst125,    -- [in]
+         timingInitRequest  => dacInitRequest,    -- [out]
+         timingOutputEnable => dacOutputEnable,   -- [out]
+         timingInitIdle     => dacIdle,           -- [in]
+         timingInitDone     => dacDone);          -- [in]
 
    GEN_BICEP_RAILS : if BOARD_TYPE_G = BICEP_C generate
       -- Physical active-high sleep is the polarity inverse of registered enable.
