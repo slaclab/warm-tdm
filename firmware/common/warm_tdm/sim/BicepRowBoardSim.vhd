@@ -341,7 +341,7 @@ begin
          i2cSda => locSda,   -- [inout]
          i2cScl => locScl);  -- [inout]
 
-   U_Temperature : entity warm_tdm.Tmp451Model
+   U_Temperature : entity surf.Tmp451Model
       port map (
          clk         => clk,          -- [in]
          rst         => rst,          -- [in]
@@ -351,7 +351,7 @@ begin
          sda         => locSda,       -- [inout]
          alertL      => tempAlertL);  -- [out]
 
-   U_U26 : entity warm_tdm.Pac1954Model
+   U_U26 : entity surf.Pac1954Model
       generic map (
          ADDRESS_G => 16#10#)
       port map (
@@ -362,7 +362,7 @@ begin
          scl         => pwrScl,       -- [inout]
          sda         => pwrSda);      -- [inout]
 
-   U_U28 : entity warm_tdm.Pac1954Model
+   U_U28 : entity surf.Pac1954Model
       generic map (
          ADDRESS_G => 16#11#)
       port map (

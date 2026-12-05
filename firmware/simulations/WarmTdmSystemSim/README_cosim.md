@@ -187,6 +187,14 @@ Digital carrier rails settle independently of analog enable; analog rails follow
 it. The simulation-only startup timeout allows the real SPI initialization to
 complete; hardware timing constants are unchanged.
 
+The PAC1954/TMP451 models now live in SURF and use `surf.I2cRegSlave` directly.
+The models (`surf.Pac1954Model`, `surf.Tmp451Model`) are introduced
+with [SURF PR #1553](https://github.com/slaclab/surf/pull/1553). This simulation
+requires the matching model additions in SURF; the previous SURF revision
+alone does not contain these entities. Model scope and standalone tests are
+documented in SURF's [PAC1954 guide](../../submodules/surf/devices/Microchip/pac1954/README.md)
+and [TMP451 guide](../../submodules/surf/devices/Ti/tmp451/README.md).
+
 PAC1954 models implement the used 1/2/3/4-byte transactions, refresh-dependent
 snapshots, active/latched configuration, readable sample count, identification,
 unsigned overvoltage alert/read-clear and injected NACKs. Raw stimulus is a test

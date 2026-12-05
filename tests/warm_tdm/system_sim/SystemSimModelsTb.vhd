@@ -73,7 +73,7 @@ begin
           'H';
    sda <= '0' when sdaDrive = '0' else
           'H';
-   U_Pac : entity warm_tdm.Pac1954Model
+   U_Pac : entity surf.Pac1954Model
       port map (
          clk         => clk,          -- [in]
          rst         => rst,          -- [in]
@@ -82,7 +82,7 @@ begin
          scl         => scl,          -- [inout]
          sda         => sda);         -- [inout]
 
-   U_Tmp : entity warm_tdm.Tmp451Model
+   U_Tmp : entity surf.Tmp451Model
       port map (
          clk         => clk,          -- [in]
          rst         => rst,          -- [in]

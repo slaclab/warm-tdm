@@ -132,8 +132,9 @@ def compiler(build):
 
 def test_interfaces(tmp_path):
     load, _ = compiler(tmp_path)
-    for name in ['Ad9767','Ad5679R','Ad5542Model','I2cRegisterModel','Pac1954Model',
-                 'Tmp451Model','BicepRowFebModel','BicepColumnFebModel',
+    for name in ['I2cRegSlave','Pac1954Model','Tmp451Model']:
+        load('surf', name, True)
+    for name in ['Ad9767','Ad5679R','Ad5542Model','BicepRowFebModel','BicepColumnFebModel',
                  'Rev1RowBoardSim','Rev1ColumnBoardSim','BicepRowBoardSim',
                  'BicepColumnBoardSim','Rev1ColumnBoardTb','SystemSimControl','WarmTdmSystemSim']:
         load('warm_tdm', name, True)
@@ -141,9 +142,10 @@ def test_interfaces(tmp_path):
 
 def test_behavior(tmp_path):
     load, analyze = compiler(tmp_path)
-    for name in ['Synchronizer','ClkRst','SpiSlave','I2cSlave']:
+    for name in ['Synchronizer','ClkRst','SpiSlave','I2cSlave','I2cRegSlave',
+                 'Pac1954Model','Tmp451Model']:
         load('surf',name,True)
-    for name in ['Ad9767','Ad5679R','Ad5542Model','I2cRegisterModel','Pac1954Model','Tmp451Model','BicepRowFebModel']:
+    for name in ['Ad9767','Ad5679R','Ad5542Model','BicepRowFebModel']:
         load('warm_tdm',name,True)
     analyze((HERE/'SystemSimModelsTb.vhd').read_text(),'SystemSimModelsTb','work')
     elaborated = subprocess.run(['ghdl','-e','--std=08','-fsynopsys','-frelaxed-rules','SystemSimModelsTb'], cwd=tmp_path, text=True, capture_output=True, timeout=120)
