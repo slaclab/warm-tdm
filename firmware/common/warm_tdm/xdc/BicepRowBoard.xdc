@@ -304,5 +304,8 @@ set_property -dict { PACKAGE_PIN F25  IOSTANDARD LVCMOS33 } [get_ports { lemoOut
 set_property -dict { PACKAGE_PIN E26  IOSTANDARD LVCMOS33 } [get_ports { lemoOut[1] }];
 
 # Configuration bank (FPGA schematic p8): VCCO_0 and CFGBVS_0 use P3.3VD.
+# Match Rev1's 33 MHz SPI-x1 boot rate; the 3 MHz default takes about 30 s.
+set_property BITSTREAM.CONFIG.CONFIGRATE 33 [current_design]
+set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 1 [current_design]
 set_property CFGBVS VCCO [current_design]
 set_property CONFIG_VOLTAGE 3.3 [current_design]

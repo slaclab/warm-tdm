@@ -139,6 +139,22 @@ simulation, build and hardware acceptance belongs to
 [#111](https://github.com/slaclab/warm-tdm/issues/111), with a concise
 [workstream handoff](../docs/plans/bicep-support/README.md).
 
+The BICEP row/column pinout constraints set `BITSTREAM.CONFIG.CONFIGRATE=33`
+and `BITSTREAM.CONFIG.SPI_BUSWIDTH=1`, matching Rev1's nominal 33 MHz SPI-x1
+flash boot. The default 3 MHz rate takes approximately 30 seconds to transfer
+an uncompressed XC7K325T image; 33 MHz reduces nominal transfer time to about
+2.8 seconds, excluding startup overhead and oscillator tolerance. Regenerate
+both the bitstream and MCS after changing these settings; repackaging an old
+bitstream does not change its configuration clock. Verify cold boot on hardware.
+
+Keep SPI x1 for current bring-up. A future bench experiment can evaluate SPI x4:
+the October BICEP schematic (PDF page 8) connects all four U4 flash data pins
+to FPGA D00-D03. Set `BITSTREAM.CONFIG.SPI_BUSWIDTH=4` in both BICEP pinout
+constraints and `spix4` in all BICEP `vivado/promgen.tcl` files, retaining
+`CONFIGRATE=33`. Regenerate the bitstream and MCS, then check repeated cold boots
+and measure configuration time before adopting x4. Quad-SPI boot is not yet
+validated on BICEP.
+
 `TimingTx` delegates its physical regulator outputs to `WarmTdmPowerSync`.
 `PWR_SYNC_INIT_G : slv(2 downto 0)` selects static/reset pin levels in **C/B/A**
 order. It propagates from `BicepColumnBoard` / `BicepRowBoard` through the shared
