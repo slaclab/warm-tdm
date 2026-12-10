@@ -182,8 +182,10 @@ all configured static modes and `PwrSyncIdle=1`. The
 internal sequence-boundary synchronization retains its half-period rollover
 semantics, including when the physical outputs are static.
 
-BICEP resets the analog-power *request* to zero and initially holds all `ampPdB` outputs low.
-An explicit analog request still uses the existing timing-lock enable condition.
+BICEP resets the analog-power *request* (`AnaPwrEn`) to one, matching Rev1.
+The analog enable stays low during reset and asserts once timing-clock lock is
+present, without a software power request. BICEP initially holds all `ampPdB`
+outputs low; DAC output enable still requires an explicit write after readiness.
 `AnaPwrStatus` continues to report the enable state, not measured power or DAC
 readiness. Enable remains latched through timing-lock loss until software clears
 it or AXI reset occurs. DAC initialization and output release now use the
@@ -593,7 +595,9 @@ new controls. All following offsets are relative to `WarmTdmConfig`:
 | `0x40[10:8]` | RO | State: 0 off, 1 qualify, 2 initialize, 3 settle, 4 ready, 5 fault |
 | `0x44[5:0]` | RO | Sticky faults: qualification timeout, initialization timeout, rail loss, timing loss, serial error, completion lost |
 
-`WarmTdmDacStartup` runs on the live AXI clock. After an analog-power request,
+`WarmTdmDacStartup` runs on the live AXI clock. The analog-power request defaults
+on at configuration and AXI reset; software can turn it off with `AnaPwrEn=0`.
+After an analog-power request,
 all 11 synchronized rail-good bits, actual analog enable, timing lock and **every
 engine's idle acknowledgement** must remain good for 2 seconds. Qualification
 and initialization each have a 5-second timeout. Timings are compile-time policy

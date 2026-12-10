@@ -55,7 +55,7 @@ async def write(master, addr, value, response=AxiResp.OKAY):
 @cocotb.test()
 async def config_reset_status_and_compatibility(dut):
     master = await setup(dut)
-    assert await read(master, 0x00) == (0 if BICEP else 1)
+    assert await read(master, 0x00) == 1
     assert int(dut.anapwren.value) == 0
     assert int(dut.amppdb.value) == (0 if BICEP else 255)
     assert await read(master, 0x30) == int(BICEP)
@@ -82,10 +82,12 @@ async def config_reset_status_and_compatibility(dut):
         assert await read(master, 0x38) == (raw if BICEP else 0)
         assert int(dut.anapwren.value) == 0
 
-    # Legacy auto-enable after lock; BICEP still requires an explicit request.
+    # Both profiles request power at reset and enable it once timing locks.
     dut.locked.value = 1
     await settle(dut)
-    assert await read(master, 0) == (0 if BICEP else 3)
+    assert await read(master, 0) == 3
+    assert int(dut.anapwren.value) == 1
+    assert int(dut.amppdb.value) == (0 if BICEP else 255)
     await write(master, 0, 0)
     await settle(dut)
     assert await read(master, 0) == 0
@@ -107,7 +109,7 @@ async def config_reset_status_and_compatibility(dut):
     assert await read(master, 0) == 0
     assert int(dut.amppdb.value) == (0 if BICEP else 255)
 
-    # Warm reset with lock and all raw PG inputs high must clear BICEP request.
+    # Warm reset restores the power request, but keeps DAC outputs disabled.
     dut.locked.value = 1
     dut.railgood.value = 0x7FF
     dut.rst.value = 1
@@ -115,9 +117,21 @@ async def config_reset_status_and_compatibility(dut):
     assert int(dut.anapwren.value) == 0
     dut.rst.value = 0
     await settle(dut)
-    assert await read(master, 0) == (0 if BICEP else 3)
+    assert await read(master, 0) == 3
     assert await read(master, 0x28) == 0
     assert await read(master, 0x24) == 0
+    if BICEP:
+        assert await read(master, 0x3C) == 0
+        assert int(dut.amppdb.value) == 0
+        # Qualification and initialization proceed without a host power write.
+        await settle(dut, 30)
+        assert int(dut.initrequest.value) == 1
+        dut.initidle.value = 0
+        dut.initdone.value = 1
+        await settle(dut, 24)
+        assert await read(master, 0x40) & 3 == 1  # ready, outputs still disabled
+        assert int(dut.dacenable.value) == 0
+        assert int(dut.amppdb.value) == 0
 
 
 @cocotb.test()

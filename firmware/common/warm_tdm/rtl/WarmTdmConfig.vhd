@@ -71,7 +71,7 @@ architecture rtl of WarmTdmConfig is
    end record;
 
    constant REG_INIT_C : RegType := (
-      anaPwrEnAxi    => ite(BOARD_TYPE_G = BICEP_C, '0', '1'),
+      anaPwrEnAxi    => '1',
       asicReset      => '1',
       adcFilterEn    => (others => '0'),
       groupId        => (others => '0'),

@@ -121,9 +121,11 @@ targets use `--rowAddrBits 7 --maxRows 128`. A standalone column setup can use
 The Bicep selection starts without bulk `initRead`: serial-DAC accesses are
 rejected by RTL until rail-qualified initialization completes. For direct Rogue
 use, construct the root with `initRead=False, initWrite=False, pollEn=False`.
-Tree initialization does not power the analog rails or run legacy DAC commands.
+Firmware defaults `AnaPwrEn` on and enables the analog rails once timing-clock
+lock is present. Tree initialization does not issue power or legacy DAC commands.
 Follow the [DAC startup contract](../firmware/FIRMWARE_GUIDE.md#bicep-dac-startup):
-request analog power, check readiness/faults, then explicitly enable outputs.
+check power status and readiness/faults, then explicitly enable outputs. If power
+was disabled in software, set `AnaPwrEn=True` to request it again.
 `InitDacAdc` performs ADC setup/alignment only; DAC reset, reference setup and
 zeroing are owned by RTL. The ADC alignment result still needs inspection before
 acquisition. These remain development profiles pending hardware acceptance.
