@@ -11,6 +11,10 @@ explicit user clarifications take precedence where stated. Remaining evidence
 limits are identified below. Per-board rework completion is tracked in
 Confluence and is not duplicated here.
 
+The [December 10 bench follow-up](#december-10-bench-follow-up) adds two circuit
+corrections and reiterates the required R251 output link. It records the reported
+observations without claiming completion across all boards.
+
 ## Source and revision boundary
 
 - Source: [Board PC_261-704-03-C00 loading update](https://confluence.slac.stanford.edu/pages/viewpage.action?pageId=747619080),
@@ -136,6 +140,8 @@ clamp currents, or the symptoms of every BOM correction.
 | BCL-06 | An unpowered FPGA pulls power-good low, affecting the enable chain. | Modification 6a reroutes digital-regulator enable pullups to AUX_3.3V using 10k resistors and isolates the power-good branches. | Circuit startup fix; electrical rewire confirmed by the user. |
 | BCL-07 | SYNC must remain reliably low before VCCO rises. | Modification 6b adds a 499-ohm 0805 resistor between the illustrated R170 and R126A pads. | Circuit startup fix; purpose confirmed by the user, pad identification traced from the image. |
 | BCL-08 | As drawn, U33A's P1.8VD input is below the TPS7A96 specified 1.9 V minimum. | No input-supply correction is identified in the supplied rework. | Schematic/datasheet mismatch; actual input voltage and any unrecorded supply change remain to be established. Separate from R232A output programming. |
+| BCL-09 | R229B/C load the upstream converter PG pullups through the downstream LDO enable branches. | Remove R229B and R229C; retain R228B/C for PG-controlled enable. | December 10 addition; removal and post-change rail/PG results not yet reported. |
+| BCL-10 | U36 pin 10 (VE2) is tied to board ground although side 2 floats at the negative rail. | Lift U36 pin 10 clear of its board-ground pad for the specified ADuM142E. | December 10 bench correction; N3V returned to -2.0 V and negative-converter PG recovered. Not a qualification of all startup modes. |
 
 ## Modification 1: removals due to the wrong BOM
 
@@ -383,6 +389,49 @@ CLKIN. Thus the indicated pulldown is on the fanout-input side of R170, using
 the nearby R126A ground pad as a physical attachment point. This combines
 schematic and layout-image evidence; the pad numbers are read from the source
 image rather than independently inspected on a board.
+
+## December 10 bench follow-up
+
+The user requested the following rework list on 2026-12-10. The connected board's
+serial number was not supplied; per-board coverage remains in the tracking system.
+
+| Item | Required action | Relationship to prior rework |
+| --- | --- | --- |
+| R251 | Install the 0-ohm, 0805 output link (CRCW08050000Z0EA). Check the negative converter voltage before fitting, as required by modification 3. | Already specified in modification 3; installation remains needed on the board under test. |
+| R229B, R229C | Remove both 2.2k pulldowns. | Adds the B/C LDO-enable corrections to the earlier R229A removal. Removal has not yet been reported complete. |
+| U36 pin 10 | Lift the ADuM142E VE2 pin and leave it clear of the original board-ground pad. | New correction; the user reports this lift completed and retested. Applies to the E variant, whose disconnected VE2 enables its outputs; the D variant has different pin semantics. |
+
+**R229B/C load the PG sequencing signals.** October FPGA pp10,21-22 connect
+P3.5VA_GOOD and P2.0VA_GOOD through R228B/C (100 ohms) to the +3.3 V and +1.8 V
+LDO enables. R229B/C pull those enables to ground. With R227B/C absent per
+modification 1, the released converter PG outputs see their R196D/E 10k pullups
+loaded by 100 ohms plus 2.2k to ground. Nominally this gives only 0.62 V at PG
+and 0.59 V at the LDO enable, before other loading. Removing R229B/C allows the
+PG pullups to establish valid highs while retaining PG-controlled sequencing.
+The user reported nominal 3.5 V and 2.0 V at TP10D/E and 0 V at R196D/E, without
+identifying both resistor-pad voltages. The divider alone does not predict an
+exact zero; post-removal PG and delivered-rail measurements remain needed.
+
+**U36 VE2 was referenced to the wrong ground.** October FPGA p23 ties VE2 to
+board ground; p26 maps it to U36 pin 10. Side-2 ground is VOUT_RAW, approximately
+-5.3 V, and its intended supply N3V is -2.0 V relative to board ground. Thus
+board ground overdrives VE2 above VDD2. The
+[ADuM142E datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/adum140d_140e_141d_141e_142d_142e.pdf),
+pp18,22, specifies the input-voltage limit and enables side-2 outputs with VE2
+high or disconnected. A corrected schematic should reference VE2 to its own
+VDD2 domain, rather than board ground.
+
+Before the lift, the user measured U38 IN at 0 V, GND/tab at -5.3 V and OUT at
+-0.86 V, all relative to board ground. After lifting U36 pin 10, OUT/N3V measured
+-2.0 V and RailGood changed from 0x5AF to 0x70F: the -5.3 V indication recovered,
+while the +3.5, +3.3, +2.0 and +1.8 V analog indications were low. This strongly
+supports backfeeding through VE2; it does not independently establish the
+internal conduction path or complete board acceptance.
+
+**Retain R214.** Its negative-LDO enable branch is driven by U36's active
+logic output, unlike the open-drain converter PG signals loaded by R229B/C.
+The user measured 3.0 V across R214 after the pin-10 lift, consistent with the
+enabled state. R214 removal is not part of this follow-up.
 
 ## Tracking and remaining evidence
 
