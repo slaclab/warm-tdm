@@ -81,7 +81,9 @@ def main():
             for name, value in [('FluxQuantumRaw' if board == 0 else 'FluxQuantumFpRaw', 2000),
                                 ('PidEnableRaw', True), ('RowEnableMask', 0xffff),
                                 ('PidDebugEnable', False)]:
-                dsp.add(pr.LocalVariable(name=name, value=value))
+                dsp.add(pr.LocalVariable(
+                    name = name,
+                    value = value))
             dp.add(dsp)
             dsps[board * 8 + column] = dsp
             debug_class = PidDebugger if board == 0 else PidDebuggerFp

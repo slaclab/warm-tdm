@@ -38,16 +38,33 @@ class SmokeRoot(pr.Root):
     def __init__(self):
         super().__init__(name='GroupRoot', pollEn=False)
         group = pr.Device(name='Group')
-        group.add(pr.LocalVariable(name='NumColumns', value=8))
-        group.add(pr.LocalVariable(name='NumColumnBoards', value=1))
+
+        group.add(pr.LocalVariable(
+            name = 'NumColumns',
+            value = 8))
+
+        group.add(pr.LocalVariable(
+            name = 'NumColumnBoards',
+            value = 1))
+
         hwg = pr.Device(name='HardwareGroup')
         cb = pr.Device(name='ColumnBoard[0]')
         core = pr.Device(name='WarmTdmCore')
         timing = pr.Device(name='Timing')
         tx = pr.Device(name='TimingTx')
-        tx.add(pr.LocalVariable(name='Running', value=False))
-        tx.add(pr.LocalVariable(name='StopCalls', value=0))
-        tx.add(pr.LocalVariable(name='Mode', value=0))
+
+        tx.add(pr.LocalVariable(
+            name = 'Running',
+            value = False))
+
+        tx.add(pr.LocalVariable(
+            name = 'StopCalls',
+            value = 0))
+
+        tx.add(pr.LocalVariable(
+            name = 'Mode',
+            value = 0))
+
         def start():
             tx.Running.set(True)
         def stop():
@@ -61,25 +78,41 @@ class SmokeRoot(pr.Root):
         for setter, name in [('Sq1FbForceCurrent', 'SQ1Fb'),
                              ('SaFbForceCurrent', 'SAFb'), ('Sq1BiasForceCurrent', 'SQ1Bias')]:
             driver = pr.Device(name=name)
-            driver.add(pr.LocalVariable(name='FailRead', value=False))
+
+            driver.add(pr.LocalVariable(
+                name = 'FailRead',
+                value = False))
+
             values = np.zeros(8)
             def raw(driver_node=driver, values=values, ch=0):
                 if driver_node.FailRead.get():
                     raise OSError('injected raw read failure')
                 return float(values[ch])
             for ch in range(8):
-                driver.add(pr.LocalVariable(name=f'DacRawNow[{ch}]', value=0.0,
-                    localGet=lambda raw=raw, ch=ch: raw(ch=ch)))
+                driver.add(pr.LocalVariable(
+                    name = f'DacRawNow[{ch}]',
+                    value = 0.0,
+                    localGet = lambda raw=raw, ch=ch: raw(ch=ch)))
+
                 dependency = driver.DacRawNow[ch]
-                driver.add(pr.LinkVariable(name=f'DacCurrentNow[{ch}]',
-                    dependencies=[dependency],
-                    linkedGet=lambda read, dependency=dependency: dependency.get(read=read)))
+
+                driver.add(pr.LinkVariable(
+                    name = f'DacCurrentNow[{ch}]',
+                    dependencies = [dependency],
+                    linkedGet = lambda read, dependency=dependency: dependency.get(read=read)))
             def apply(value, values=values):
                 values[:] = value
-            group.add(pr.LinkVariable(name=setter, linkedGet=lambda values=values: values.copy(),
-                                      linkedSet=apply))
-            cb.add(pr.LinkVariable(name=setter, linkedGet=lambda values=values: values.copy(),
-                                   linkedSet=apply))
+
+            group.add(pr.LinkVariable(
+                name = setter,
+                linkedGet = lambda values=values: values.copy(),
+                linkedSet = apply))
+
+            cb.add(pr.LinkVariable(
+                name = setter,
+                linkedGet = lambda values=values: values.copy(),
+                linkedSet = apply))
+
             cb.add(driver)
         hwg.add(cb)
         group.add(hwg)
@@ -92,9 +125,19 @@ class SmokeRoot(pr.Root):
             finally:
                 dev.CleanupCount.set(dev.CleanupCount.get() + 1)
         proc = pr.Process(name='SaTuneProcess', function=work)
-        proc.add(pr.LocalVariable(name='Fail', value=False))
-        proc.add(pr.LocalVariable(name='CleanupCount', value=0))
-        proc.add(pr.LocalVariable(name='SaTuneOutput', value='result'))
+
+        proc.add(pr.LocalVariable(
+            name = 'Fail',
+            value = False))
+
+        proc.add(pr.LocalVariable(
+            name = 'CleanupCount',
+            value = 0))
+
+        proc.add(pr.LocalVariable(
+            name = 'SaTuneOutput',
+            value = 'result'))
+
         group.add(proc)
         self.add(group)
         self.add(pyrogue.utilities.fileio.StreamWriter(name='DataWriter'))
@@ -120,8 +163,11 @@ class FastDacReadbackTests(unittest.TestCase):
         root.add(driver)
         writer = pr.Device(name='MemoryWriter', memBase=memory)
         for ch in range(8):
-            writer.add(pr.RemoteVariable(name=f'Raw[{ch}]', offset=0x9000 + 4*ch,
-                                         bitSize=14, base=pr.UInt))
+            writer.add(pr.RemoteVariable(
+                name = f'Raw[{ch}]',
+                offset = 0x9000 + 4*ch,
+                bitSize = 14,
+                base = pr.UInt))
         writer_root = pr.Root(name='WriterRoot', pollEn=False, initRead=False)
         self.addCleanup(writer_root.stop)
         writer_root.add(writer)

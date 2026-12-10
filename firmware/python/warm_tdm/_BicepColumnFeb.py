@@ -36,6 +36,7 @@ class BicepTesBiasAmp(pr.Device):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+
         self.add(pr.LocalVariable(
             name = 'Type',
             value = self.__class__.__name__,
@@ -133,6 +134,7 @@ class BicepColumnFebChannel(FrontEndDevice):
 class BicepColumnFeb(FrontEndDevice):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+
         self.add(pr.LocalVariable(
             name = 'Sq1BiasSource',
             value = 'Fast',

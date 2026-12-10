@@ -37,6 +37,7 @@ class GroupRoot(pyrogue.Root):
                 value = simulationSession.manifest['buildDigest'],
                 mode = 'RO',
                 groups = ['NoConfig']))
+
             self.add(pyrogue.LocalVariable(
                 name = 'SimulationManifest',
                 value = json.dumps(simulationSession.manifest, sort_keys=True),
@@ -55,7 +56,8 @@ class GroupRoot(pyrogue.Root):
         self.CountReset.addToGroup('DocApi')
         self.Initialize.addToGroup('DocApi')
 
-        configStream = pyrogue.interfaces.stream.Variable(root=self)
+        configStream = pyrogue.interfaces.stream.Variable(
+            root = self)
 
         # Add the data writer. warm_tdm.DataWriter is a StreamWriter that knows
         # the warm-tdm file-channel layout (readoutChannel/pidDebugChannel/

@@ -230,8 +230,13 @@ class AdcDspFp(pr.Device):
 
         for name, bit in (('ControlBusy', 0), ('DacWriteBusy', 1)):
             self.add(pr.RemoteVariable(
-                name=name, offset=0x34, bitOffset=bit, bitSize=1,
-                mode='RO', base=pr.Bool, groups=['NoConfig']))
+                name = name,
+                offset = 0x34,
+                bitOffset = bit,
+                bitSize = 1,
+                mode = 'RO',
+                base = pr.Bool,
+                groups = ['NoConfig']))
         self.add(pr.RemoteCommand(
             name='ResetCounters', offset=0x38, bitSize=1,
             function=pr.RemoteCommand.touchOne))
@@ -241,8 +246,13 @@ class AdcDspFp(pr.Device):
                 ('DacOverflowCount', 0x88, 'Feedback writes lost because the DAC FIFO was full.'),
                 ('DacErrorCount', 0x8C, 'DAC AXI writes completed with an error response.')):
             self.add(pr.RemoteVariable(
-                name=name, offset=offset, bitSize=32, mode='RO', base=pr.UInt,
-                description=description, groups=['NoConfig']))
+                name = name,
+                offset = offset,
+                bitSize = 32,
+                mode = 'RO',
+                base = pr.UInt,
+                description = description,
+                groups = ['NoConfig']))
 
         # Debug readbacks (all float except accumError which is integer)
         self.add(pr.RemoteVariable(

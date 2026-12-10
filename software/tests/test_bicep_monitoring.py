@@ -109,10 +109,17 @@ def test_thermistor_calibration(drivers, calibrate_local, calibrate_fe):
             assert (temperature_name in common.BoardTemp.nodes) == calibrated
             if calibrated:
                 assert common.BoardTemp.nodes[temperature_name].dependencies == [common.Xadc.Aux[channel]]
-    voltage = pr.LocalVariable(name='Voltage', value=0.5)
+
+    voltage = pr.LocalVariable(
+        name = 'Voltage',
+        value = 0.5)
+
     convert = drivers.BoardTemp._thermistor_getter(voltage, calibration)
     assert convert(False) == pytest.approx(25)
     for value in (0.0, 1.0):
-        voltage = pr.LocalVariable(name='Voltage', value=value)
+        voltage = pr.LocalVariable(
+            name = 'Voltage',
+            value = value)
+
         convert = drivers.BoardTemp._thermistor_getter(voltage, calibration)
         assert math.isnan(convert(False))

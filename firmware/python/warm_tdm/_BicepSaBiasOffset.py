@@ -19,6 +19,7 @@ class BicepSaBiasOffset(pr.Device):
             amp = frontEnd.Channel[i].SAAmp
             bias = dac.DacVoltage[i]
             offset = dac.DacVoltage[i+8]
+
             self.add(pr.LinkVariable(
                 name = f'BiasVoltage[{i}]',
                 variable = bias,

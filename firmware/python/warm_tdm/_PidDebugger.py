@@ -23,12 +23,15 @@ class PidRowDebuggerBase(pr.Device):
         self.row = row
         self._nextSampleAt = 0.0
         self._sampleConfig = None
+
         self.add(pr.LocalVariable(
-            name='Sample', mode='RO', typeStr='Float64[np]',
-            value=np.full(warm_tdm.SAMPLE_SIZE, np.nan),
-            description='One PID visit: FPGA time (s), global column, row, signed DAC, '
-                        'full feedback, net wraps, mean error, drops, format, wrap period, flags.',
-            groups=['NoConfig', 'NoStream', 'NoState']))
+            name = 'Sample',
+            mode = 'RO',
+            typeStr = 'Float64[np]',
+            value = np.full(warm_tdm.SAMPLE_SIZE, np.nan),
+            description = 'One PID visit: FPGA time (s), global column, row, signed DAC, '
+                          'full feedback, net wraps, mean error, drops, format, wrap period, flags.',
+            groups = ['NoConfig', 'NoStream', 'NoState']))
 
     @staticmethod
     def _configFor(dsp, row, msg):

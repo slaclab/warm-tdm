@@ -46,8 +46,13 @@ class RuntimeTests(unittest.TestCase):
         self.fail_writes = set()
         self.root = pr.Root(name='Smoke', pollEn=False)
         self.group = pr.Device(name='Group')
-        self.group.add(pr.LinkVariable(name='TesBias', mode='RW',
-            linkedGet=lambda: self.bias.copy(), linkedSet=self.write_bias))
+
+        self.group.add(pr.LinkVariable(
+            name = 'TesBias',
+            mode = 'RW',
+            linkedGet = lambda: self.bias.copy(),
+            linkedSet = self.write_bias))
+
         self.proc = waveform.TesBiasWaveformProcess(name='TesBiasWaveformProcess',
             config=SimpleNamespace(numColumns=16))
         self.group.add(self.proc)

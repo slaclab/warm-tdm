@@ -95,54 +95,62 @@ class SaOffsetSweepProcess(warm_tdm_api.PausableProcess):
         self._ax = self._fig.add_subplot()        
 
         # Low offset for SA Bias Tuning
-        self.add(pr.LocalVariable(name='SaBiasLow',
-                                  value=1.0,
-                                  mode='RW',
-                                  units=group.SaBiasCurrent.units,
-                                  description="Starting point offset for SA Bias Sweep"))
+        self.add(pr.LocalVariable(
+            name = 'SaBiasLow',
+            value = 1.0,
+            mode = 'RW',
+            units = group.SaBiasCurrent.units,
+            description = "Starting point offset for SA Bias Sweep"))
 
         # High offset for SA Bias Tuning
-        self.add(pr.LocalVariable(name='SaBiasHigh',
-                                  value=100.0,
-                                  mode='RW',
-                                  units=group.SaBiasCurrent.units,                                  
-                                  description="Ending point offset for SA Bias Sweep"))
+        self.add(pr.LocalVariable(
+            name = 'SaBiasHigh',
+            value = 100.0,
+            mode = 'RW',
+            units = group.SaBiasCurrent.units,
+            description = "Ending point offset for SA Bias Sweep"))
 
         # Step size for SA Bias Tuning
-        self.add(pr.LocalVariable(name='SaBiasNumSteps',
-                                  minimum=1,
-                                  value=100,
-                                  mode='RW',
-                                  description="Number of steps for SA Bias Sweep"))
+        self.add(pr.LocalVariable(
+            name = 'SaBiasNumSteps',
+            minimum = 1,
+            value = 100,
+            mode = 'RW',
+            description = "Number of steps for SA Bias Sweep"))
 
-        self.add(pr.LocalVariable(name='SaFbPoints',
-                                  value = [0.0, 60.0, 120.0],
-                                  units=group.SaFbForceCurrent.units,
-                                  mode = 'RW'))
+        self.add(pr.LocalVariable(
+            name = 'SaFbPoints',
+            value = [0.0, 60.0, 120.0],
+            units = group.SaFbForceCurrent.units,
+            mode = 'RW'))
 
-        self.add(pr.LocalVariable(name='PlotXData',
-                                  description='X axis data',
-                                  mode='RO',
-                                  hidden=True,
-                                  value = np.zeros(10)))
+        self.add(pr.LocalVariable(
+            name = 'PlotXData',
+            description = 'X axis data',
+            mode = 'RO',
+            hidden = True,
+            value = np.zeros(10)))
 
-        self.add(pr.LocalVariable(name=f'PlotYData',
-                                  description=f'Y axis data',
-                                  mode='RO',
-                                  hidden=True,
-                                  value = np.zeros([10, 3, self.columns])))
+        self.add(pr.LocalVariable(
+            name = f'PlotYData',
+            description = f'Y axis data',
+            mode = 'RO',
+            hidden = True,
+            value = np.zeros([10, 3, self.columns])))
 
-        self.add(pr.LocalVariable(name='PlotChannel',
-                                  value = 0,
-                                  minimum = 0,
-                                  maximum = self.columns-1,
-                                  mode = 'RW'))
+        self.add(pr.LocalVariable(
+            name = 'PlotChannel',
+            value = 0,
+            minimum = 0,
+            maximum = self.columns-1,
+            mode = 'RW'))
 
-        self.add(pr.LinkVariable(name='Plot',
-                                 mode='RO',
-                                 hidden=True,
-                                 linkedGet = self._plot,
-                                 dependencies = [self.PlotYData, self.PlotChannel]))
+        self.add(pr.LinkVariable(
+            name = 'Plot',
+            mode = 'RO',
+            hidden = True,
+            linkedGet = self._plot,
+            dependencies = [self.PlotYData, self.PlotChannel]))
 
         self.ReadDevice.addToGroup('NoDoc')
         self.WriteDevice.addToGroup('NoDoc')

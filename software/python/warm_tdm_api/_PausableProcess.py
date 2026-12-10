@@ -25,6 +25,7 @@ class PausableProcess(pr.Process):
             function=self._pauseProcess,
             hidden=True,
             description='Pause at the next safe checkpoint. Start resumes.'))
+
         self.add(pr.LocalVariable(
             name='Paused',
             mode='RO',

@@ -89,38 +89,83 @@ class WarmTdmConfig(pr.Device):
         # as part of the default legacy tree's ReadAll.
         if boardType == 'Bicep':
             self.add(pr.RemoteVariable(
-                name='CarrierType', mode='RO', offset=0x30, bitSize=8,
-                enum={0: 'Rev1', 1: 'Bicep'}, groups=['NoConfig'],
-                description='Compiled carrier profile; independent of PGP BoardId.'))
-            self.add(pr.RemoteVariable(
-                name='CarrierCapabilities', mode='RO', offset=0x34, bitSize=32,
-                base=pr.UInt, disp='0x{:08x}', groups=['NoConfig'],
-                description='Bit 0: rail-good inputs. Bit 1: guarded static/OSC regulator SYNC. '
-                            'Bit 2: rail-qualified DAC startup.'))
-            self.add(pr.RemoteVariable(
-                name='RailGood', mode='RO', offset=0x38, bitSize=11,
-                base=pr.UInt, disp='0x{:03x}', groups=['NoConfig'],
-                description='Synchronized raw rail-good levels; not DAC initialization readiness. '
-                            'Bits 0..10: 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA, '
-                            '3.3VA, 2.0VA, 1.8VA, 5.3VA, -5.3VA, -3.3VA.'))
+                name = 'CarrierType',
+                mode = 'RO',
+                offset = 0x30,
+                bitSize = 8,
+                enum = {
+                    0: 'Rev1',
+                    1: 'Bicep'},
+                groups = ['NoConfig'],
+                description = 'Compiled carrier profile; independent of PGP BoardId.'))
 
             self.add(pr.RemoteVariable(
-                name='DacOutputEnable', mode='RW', offset=0x3C, bitSize=1,
-                base=pr.Bool, groups=['NoConfig'],
-                description='Explicit enable after DacReady. Cleared on loss of readiness; '
-                            'early requests are discarded. Never restore from a saved configuration.'))
+                name = 'CarrierCapabilities',
+                mode = 'RO',
+                offset = 0x34,
+                bitSize = 32,
+                base = pr.UInt,
+                disp = '0x{:08x}',
+                groups = ['NoConfig'],
+                description = 'Bit 0: rail-good inputs. Bit 1: guarded static/OSC regulator SYNC. '
+                              'Bit 2: rail-qualified DAC startup.'))
+
+            self.add(pr.RemoteVariable(
+                name = 'RailGood',
+                mode = 'RO',
+                offset = 0x38,
+                bitSize = 11,
+                base = pr.UInt,
+                disp = '0x{:03x}',
+                groups = ['NoConfig'],
+                description = 'Synchronized raw rail-good levels; not DAC initialization readiness. '
+                              'Bits 0..10: 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA, '
+                              '3.3VA, 2.0VA, 1.8VA, 5.3VA, -5.3VA, -3.3VA.'))
+
+            self.add(pr.RemoteVariable(
+                name = 'DacOutputEnable',
+                mode = 'RW',
+                offset = 0x3C,
+                bitSize = 1,
+                base = pr.Bool,
+                groups = ['NoConfig'],
+                description = 'Explicit enable after DacReady. Cleared on loss of readiness; '
+                              'early requests are discarded. Never restore from a saved configuration.'))
+
             for name, bit in (('DacReady', 0), ('DacOutputsEnabled', 1), ('DacInitRequest', 2)):
                 self.add(pr.RemoteVariable(
-                    name=name, mode='RO', offset=0x40, bitOffset=bit, bitSize=1,
-                    base=pr.Bool, groups=['NoConfig']))
+                    name = name,
+                    mode = 'RO',
+                    offset = 0x40,
+                    bitOffset = bit,
+                    bitSize = 1,
+                    base = pr.Bool,
+                    groups = ['NoConfig']))
+
             self.add(pr.RemoteVariable(
-                name='DacStartupState', mode='RO', offset=0x40, bitOffset=8, bitSize=3,
-                enum={0: 'Off', 1: 'Qualify', 2: 'Initialize', 3: 'Settle',
-                      4: 'Ready', 5: 'Fault'}, groups=['NoConfig']))
+                name = 'DacStartupState',
+                mode = 'RO',
+                offset = 0x40,
+                bitOffset = 8,
+                bitSize = 3,
+                enum = {
+                    0: 'Off',
+                    1: 'Qualify',
+                    2: 'Initialize',
+                    3: 'Settle',
+                    4: 'Ready',
+                    5: 'Fault'},
+                groups = ['NoConfig']))
+
             self.add(pr.RemoteVariable(
-                name='DacStartupFault', mode='RO', offset=0x44, bitSize=6,
-                base=pr.UInt, disp='0x{:02x}', groups=['NoConfig'],
-                description='Sticky bits: 0 qualification/idle timeout, 1 initialization timeout, '
-                            '2 rail loss, 3 timing loss, 4 SPI initialization error, 5 completion lost. '
-                            'Clear by disabling analog power. Loss faults reinitialize automatically; '
-                            'timeout/error requires power off/on. Outputs always need explicit enable.'))
+                name = 'DacStartupFault',
+                mode = 'RO',
+                offset = 0x44,
+                bitSize = 6,
+                base = pr.UInt,
+                disp = '0x{:02x}',
+                groups = ['NoConfig'],
+                description = 'Sticky bits: 0 qualification/idle timeout, 1 initialization timeout, '
+                              '2 rail loss, 3 timing loss, 4 SPI initialization error, 5 completion lost. '
+                              'Clear by disabling analog power. Loss faults reinitialize automatically; '
+                              'timeout/error requires power off/on. Outputs always need explicit enable.'))

@@ -15,6 +15,7 @@ class BicepTesBias(pr.Device):
 
     def __init__(self, frontEnd, **kwargs):
         super().__init__(**kwargs)
+
         self.add(pr.RemoteVariable(
             name = 'LDAC_L',
             offset = 0x104,
@@ -27,6 +28,7 @@ class BicepTesBias(pr.Device):
 
         for i in range(8):
             amp = frontEnd.Channel[i].TesBiasAmp
+
             self.add(pr.RemoteVariable(
                 name = f'Dac[{i}]',
                 offset = 0x1000+4*i,

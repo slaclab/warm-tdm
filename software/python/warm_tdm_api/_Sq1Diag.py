@@ -10,11 +10,12 @@ class Sq1DiagProcess(pr.Process):
         pr.Process.__init__(self, function=self._sq1DiagWrap, **kwargs)
 
         # SQ1 Diagnostic Results
-        self.add(pr.LocalVariable(name='Sq1DiagOutput',
-                                  hidden=True,
-                                  value={},
-                                  mode='RO',
-                                  description="Results Data From SQ1 Diagnostic"))
+        self.add(pr.LocalVariable(
+            name = 'Sq1DiagOutput',
+            hidden = True,
+            value = {},
+            mode = 'RO',
+            description = "Results Data From SQ1 Diagnostic"))
 
     def _sq1DiagWrap(self):
         #ret = warm_tdm_api.saTune(self.parent,row=0,pctVar=self.Progress)

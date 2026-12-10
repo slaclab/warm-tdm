@@ -162,46 +162,74 @@ class FasTuneProcess(warm_tdm_api.PausableProcess):
             **kwargs)
 
         self.add(pr.LocalVariable(
-            name='DiscoveryNumSteps', value=9, minimum=3, mode='RW',
-            description='Coarse grid points per axis and active logical row. '
-                        'Discovery uses the RS and CS sweep bounds below.'))
+            name = 'DiscoveryNumSteps',
+            value = 9,
+            minimum = 3,
+            mode = 'RW',
+            description = 'Coarse grid points per axis and active logical row. '
+                          'Discovery uses the RS and CS sweep bounds below.'))
+
         self.add(pr.LocalVariable(
-            name='CsFluxLowOffset', value=0.0, mode='RW', units='uA',
-            description='First chip-select current in two-level sweeps.'))
+            name = 'CsFluxLowOffset',
+            value = 0.0,
+            mode = 'RW',
+            units = 'uA',
+            description = 'First chip-select current in two-level sweeps.'))
+
         self.add(pr.LocalVariable(
-            name='CsFluxHighOffset', value=310.0, mode='RW', units='uA',
-            description='Last chip-select current in two-level sweeps.'))
+            name = 'CsFluxHighOffset',
+            value = 310.0,
+            mode = 'RW',
+            units = 'uA',
+            description = 'Last chip-select current in two-level sweeps.'))
+
         self.add(pr.LocalVariable(
-            name='CsFluxNumSteps', value=21, minimum=3, mode='RW',
-            description='Number of chip-select refinement sweep points.'))
+            name = 'CsFluxNumSteps',
+            value = 21,
+            minimum = 3,
+            mode = 'RW',
+            description = 'Number of chip-select refinement sweep points.'))
+
         self.add(pr.LocalVariable(
-            name='FasMinimumResponse', value=0.1, minimum=0.0, mode='RW', units='uA',
-            description='Two-level tuning requires each enabled column to '
-                        'exceed this SA-feedback response on each swept axis '
-                        'and between off states and the final on/on state.'))
+            name = 'FasMinimumResponse',
+            value = 0.1,
+            minimum = 0.0,
+            mode = 'RW',
+            units = 'uA',
+            description = 'Two-level tuning requires each enabled column to '
+                          'exceed this SA-feedback response on each swept axis '
+                          'and between off states and the final on/on state.'))
+
         self.add(pr.LocalVariable(
-            name='FasIsolationTolerance', value=0.1, minimum=0.0,
-            mode='RW', units='uA',
-            description='Maximum SA-feedback spread between off/off, on/off, '
-                        'and off/on states in two-level verification.'))
+            name = 'FasIsolationTolerance',
+            value = 0.1,
+            minimum = 0.0,
+            mode = 'RW',
+            units = 'uA',
+            description = 'Maximum SA-feedback spread between off/off, on/off, '
+                          'and off/on states in two-level verification.'))
+
         self.add(pr.LocalVariable(
             name='FasFluxLowOffset',
             value=0.0,
             mode='RW',
             units='uA',
             description='First FAS current in the sweep.'))
+
         self.add(pr.LocalVariable(
             name='FasFluxHighOffset',
             value=310.0,
             mode='RW',
             units='uA',
             description='Last FAS current in the sweep.'))
+
         self.add(pr.LocalVariable(
             name='FasFluxNumSteps',
             value=21,
             minimum=2,
             mode='RW',
             description='Number of FAS sweep points.'))
+
         self.add(pr.LocalVariable(
             name='FasMinimumTolerance',
             value=0.1,
@@ -211,12 +239,14 @@ class FasTuneProcess(warm_tdm_api.PausableProcess):
             description='SA-feedback tolerance above the sampled minimum '
                         'used to identify a contiguous flat-bottom region. '
                         'FasOn is selected at the region midpoint.'))
+
         self.add(pr.LocalVariable(
             name='FasFluxSampleDelay',
             value=0.001,
             mode='RW',
             units='s',
             description='Wall-clock delay after each ManualSet write.'))
+
         self.add(pr.LocalVariable(
             name='Sq1BiasCurrent',
             value=40.0,
@@ -225,6 +255,7 @@ class FasTuneProcess(warm_tdm_api.PausableProcess):
             description='Temporary SQ1 bias applied to enabled columns while '
                         'measuring the FAS response. The original force-current '
                         'values are restored when the process exits.'))
+
         self.add(pr.LocalVariable(
             name='SetAfterFinish',
             value=False,
@@ -237,23 +268,28 @@ class FasTuneProcess(warm_tdm_api.PausableProcess):
             name='ServoKp',
             value=0.8,
             mode='RW'))
+
         self.add(pr.LocalVariable(
             name='ServoKi',
             value=0.0,
             mode='RW'))
+
         self.add(pr.LocalVariable(
             name='ServoKd',
             value=0.0,
             mode='RW'))
+
         self.add(pr.LocalVariable(
             name='ServoPrecision',
             value=0.01,
             mode='RW'))
+
         self.add(pr.LocalVariable(
             name='ServoMaxLoops',
             value=500,
             minimum=1,
             mode='RW'))
+
         self.add(pr.LocalVariable(
             name='FasTuneOutput',
             hidden=True,
@@ -261,14 +297,23 @@ class FasTuneProcess(warm_tdm_api.PausableProcess):
             mode='RO',
             description='FAS sweep results in active row order; two-level '
                         'discovery produces an RS result then a CS result per row.'))
+
         self.add(pr.LocalVariable(
-            name='FasDiscoveryOutput', hidden=True, value=[], mode='RO',
-            description='RS x CS grids, enabled-column samples, and bootstrap '
-                        'pairs, in active row order. Missing samples are NaN.'))
+            name = 'FasDiscoveryOutput',
+            hidden = True,
+            value = [],
+            mode = 'RO',
+            description = 'RS x CS grids, enabled-column samples, and bootstrap '
+                          'pairs, in active row order. Missing samples are NaN.'))
+
         self.add(pr.LocalVariable(
-            name='FasValidationOutput', hidden=True, value=[], mode='RO',
-            description='Four-state responses and pass/error results for each '
-                        'logical row using the final shared physical currents.'))
+            name = 'FasValidationOutput',
+            hidden = True,
+            value = [],
+            mode = 'RO',
+            description = 'Four-state responses and pass/error results for each '
+                          'logical row using the final shared physical currents.'))
+
         self.add(pr.LocalVariable(
             name='PlotRow',
             value=0,
@@ -277,10 +322,14 @@ class FasTuneProcess(warm_tdm_api.PausableProcess):
             mode='RW',
             description='Index into the active-row sweep results. The sweep '
                         'plot shows every tuned column for the selected row.'))
+
         self.add(pr.LocalVariable(
-            name='PlotDiscoveryRow', value=0, minimum=0,
-            maximum=max(config.maxRows-1, 0), mode='RW',
-            description='Index into active-row discovery grids.'))
+            name = 'PlotDiscoveryRow',
+            value = 0,
+            minimum = 0,
+            maximum = max(config.maxRows-1, 0),
+            mode = 'RW',
+            description = 'Index into active-row discovery grids.'))
 
         self.add(RowFasSweepPlot(
             name='SweepPlot',

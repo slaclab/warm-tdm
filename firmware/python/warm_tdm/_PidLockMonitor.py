@@ -23,21 +23,44 @@ class PidLockMonitor(pr.Device):
         super().__init__(**kwargs)
         self._selection = (min(debuggers), 0)
         dsps = {col: debugger._dsp for col, debugger in debuggers.items()}
-        self.add(pr.LocalVariable(name='ColumnSelect', value=min(debuggers), minimum=min(debuggers),
-                                  maximum=max(dsps), groups=['NoConfig']))
-        self.add(pr.LocalVariable(name='RowSelect', value=0, minimum=0,
-                                  maximum=rows - 1, groups=['NoConfig']))
+
+        self.add(pr.LocalVariable(
+            name = 'ColumnSelect',
+            value = min(debuggers),
+            minimum = min(debuggers),
+            maximum = max(dsps),
+            groups = ['NoConfig']))
+
+        self.add(pr.LocalVariable(
+            name = 'RowSelect',
+            value = 0,
+            minimum = 0,
+            maximum = rows - 1,
+            groups = ['NoConfig']))
+
         self.add(pr.LinkVariable(
-            name='PidDebugEnable', mode='RW', base=pr.Bool, groups=['NoConfig'],
-            description='Debug-stream enable for the selected column; selection does not change enables.',
-            dependencies=[self.ColumnSelect] + [dsp.PidDebugEnable for dsp in dsps.values()],
-            linkedGet=lambda read: dsps[self.ColumnSelect.value()].PidDebugEnable.get(read=read),
-            linkedSet=lambda value, write: dsps[self.ColumnSelect.value()].PidDebugEnable.set(bool(value), write=write)))
-        self.add(pr.LocalVariable(name='Sample', value=np.full(warm_tdm.SAMPLE_SIZE, np.nan),
-                                  typeStr='Float64[np]', mode='RO',
-                                  groups=['NoConfig', 'NoStream', 'NoState']))
-        self.add(pr.LocalVariable(name='Status', value='Waiting for PID-debug frames',
-                                  mode='RO', groups=['NoConfig']))
+            name = 'PidDebugEnable',
+            mode = 'RW',
+            base = pr.Bool,
+            groups = ['NoConfig'],
+            description = 'Debug-stream enable for the selected column; selection does not change enables.',
+            dependencies = [self.ColumnSelect] + [dsp.PidDebugEnable for dsp in dsps.values()],
+            linkedGet = lambda read: dsps[self.ColumnSelect.value()].PidDebugEnable.get(read=read),
+            linkedSet = lambda value, write: dsps[self.ColumnSelect.value()].PidDebugEnable.set(bool(value), write=write)))
+
+        self.add(pr.LocalVariable(
+            name = 'Sample',
+            value = np.full(warm_tdm.SAMPLE_SIZE, np.nan),
+            typeStr = 'Float64[np]',
+            mode = 'RO',
+            groups = ['NoConfig', 'NoStream', 'NoState']))
+
+        self.add(pr.LocalVariable(
+            name = 'Status',
+            value = 'Waiting for PID-debug frames',
+            mode = 'RO',
+            groups = ['NoConfig']))
+
         self.ColumnSelect.addListener(self._selectionChanged)
         self.RowSelect.addListener(self._selectionChanged)
         for debugger in debuggers.values():

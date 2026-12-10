@@ -99,58 +99,65 @@ class SaTuneProcess(warm_tdm_api.PausableProcess):
                             **kwargs)
 
         # Low offset for SA FB Tuning
-        self.add(pr.LocalVariable(name='SaFbLowOffset',
-                                  value=0.0,
-                                  mode='RW',
-                                  units = 'uA',
-                                  description='Starting point offset for SA FB Tuning. This value is an offset from the currently configured '
-                                              'SaFb value. (well not in the current code, but it should be). '))
+        self.add(pr.LocalVariable(
+            name = 'SaFbLowOffset',
+            value = 0.0,
+            mode = 'RW',
+            units = 'uA',
+            description = 'Starting point offset for SA FB Tuning. This value is an offset from the currently configured '
+                          'SaFb value. (well not in the current code, but it should be). '))
 
         # High offset for SA FB Tuning
-        self.add(pr.LocalVariable(name='SaFbHighOffset',
-                                  value=300.0,
-                                  units='uA',
-                                  mode='RW',
-                                  description='Ending point offset for SA FB Tuning. This value is an offset from the currently configured '
-                                              'SaFb value. (well not in the current code, but it should be). '))
+        self.add(pr.LocalVariable(
+            name = 'SaFbHighOffset',
+            value = 300.0,
+            units = 'uA',
+            mode = 'RW',
+            description = 'Ending point offset for SA FB Tuning. This value is an offset from the currently configured '
+                          'SaFb value. (well not in the current code, but it should be). '))
 
         # Step size for SA FB Tuning
-        self.add(pr.LocalVariable(name='SaFbNumSteps',
-                                  minimum=1,
-                                  maximum=10000,
-                                  value=1000,
-                                  mode='RW',
-                                  description='Number of steps between the SaFbLowOffset and SaFbHighOffset, inclusively.'))
+        self.add(pr.LocalVariable(
+            name = 'SaFbNumSteps',
+            minimum = 1,
+            maximum = 10000,
+            value = 1000,
+            mode = 'RW',
+            description = 'Number of steps between the SaFbLowOffset and SaFbHighOffset, inclusively.'))
 
         # Wait time between FB set and output sampling
-        self.add(pr.LocalVariable(name='SaFbSampleDelay',
-                                  value=.001,
-                                  mode='RW',
-                                  description="Wait time between FB set and SA Out sampling in seconds"))
+        self.add(pr.LocalVariable(
+            name = 'SaFbSampleDelay',
+            value = .001,
+            mode = 'RW',
+            description = "Wait time between FB set and SA Out sampling in seconds"))
 
 
         # Low offset for SA Bias Tuning
-        self.add(pr.LocalVariable(name='SaBiasLowOffset',
-                                  value=20.0,
-                                  mode='RW',
-                                  units = 'uA',
-                                  description='Starting point offset for SA Bias Tuning. This value is an offset from the currently configured '
-                                              'SaBias value. (well not in the current code, but it should be). '))
+        self.add(pr.LocalVariable(
+            name = 'SaBiasLowOffset',
+            value = 20.0,
+            mode = 'RW',
+            units = 'uA',
+            description = 'Starting point offset for SA Bias Tuning. This value is an offset from the currently configured '
+                          'SaBias value. (well not in the current code, but it should be). '))
 
         # High offset for SA Bias Tuning
-        self.add(pr.LocalVariable(name='SaBiasHighOffset',
-                                  value=60.0,
-                                  mode='RW',
-                                  units = 'uA',
-                                  description='Ending point offset for SA Bias Tuning. This value is an offset from the currently configured '
-                                              'SaBias value. (well not in the current code, but it should be). '))
+        self.add(pr.LocalVariable(
+            name = 'SaBiasHighOffset',
+            value = 60.0,
+            mode = 'RW',
+            units = 'uA',
+            description = 'Ending point offset for SA Bias Tuning. This value is an offset from the currently configured '
+                          'SaBias value. (well not in the current code, but it should be). '))
 
         # Step size for SA Bias Tuning
-        self.add(pr.LocalVariable(name='SaBiasNumSteps',
-                                  minimum=1,
-                                  value=5,
-                                  mode='RW',
-                                  description='Number of steps between the SaBiasLowOffset and SaBiasHighOffset, inclusively.'))
+        self.add(pr.LocalVariable(
+            name = 'SaBiasNumSteps',
+            minimum = 1,
+            value = 5,
+            mode = 'RW',
+            description = 'Number of steps between the SaBiasLowOffset and SaBiasHighOffset, inclusively.'))
 
         self.add(pr.LocalVariable(
             name='DoBiasRamp',
@@ -160,26 +167,28 @@ class SaTuneProcess(warm_tdm_api.PausableProcess):
                         'When false, only take curves at the currently loaded SA bias values.'))
 
         # Set values after finish
-        self.add(pr.LocalVariable(name='SetAfterFinish',
-                                  value=False,
-                                  mode='RW',
-                                  description="This variale controls if the tuning point found at the end of the process is set back. "
-                                              "Otherwise the previous values of SaFb and SaBias will be restored."))
+        self.add(pr.LocalVariable(
+            name = 'SetAfterFinish',
+            value = False,
+            mode = 'RW',
+            description = "This variale controls if the tuning point found at the end of the process is set back. "
+                          "Otherwise the previous values of SaFb and SaBias will be restored."))
 
         # SA Tuning Results
-        self.add(pr.LocalVariable(name='SaTuneOutput',
-                                  hidden=True,
-                                  value=[],  # set to a list of dicts, one per column
-                                  mode='RO',
-                                  description="Results Data From SA Tuning. "
-                                              "This is a list of dictionaries, with one dictionary for each column in the system (ColumBoards * 8). "
-                                              "Each dctionary contains the following fields: . "
-                                              "xValues: x-axis values (SaFb) for each curve. "
-                                              "biasValues: array of SaBias values, one for each SaBias step. "
-                                              "curves: SaOffset vs SaFb curves, one for each SaBias value. "
-                                              "biasOut: Selected SaBias value after fitting. "
-                                              "xOut: Selected SaFb value after fitting. "
-                                              "yOut: SaOut at fitted SaFb point. "))
+        self.add(pr.LocalVariable(
+            name = 'SaTuneOutput',
+            hidden = True,
+            value = [],  # set to a list of dicts, one per column
+            mode = 'RO',
+            description = "Results Data From SA Tuning. "
+                          "This is a list of dictionaries, with one dictionary for each column in the system (ColumBoards * 8). "
+                          "Each dctionary contains the following fields: . "
+                          "xValues: x-axis values (SaFb) for each curve. "
+                          "biasValues: array of SaBias values, one for each SaBias step. "
+                          "curves: SaOffset vs SaFb curves, one for each SaBias value. "
+                          "biasOut: Selected SaBias value after fitting. "
+                          "xOut: Selected SaFb value after fitting. "
+                          "yOut: SaOut at fitted SaFb point. "))
 
         # Select Channel
         self.add(pr.LocalVariable(
@@ -187,35 +196,39 @@ class SaTuneProcess(warm_tdm_api.PausableProcess):
             value = True,
             mode = 'RW'))
         
-        self.add(pr.LocalVariable(name='PlotColumn',
-                                  value=0,
-                                  minimum=0,
-                                  maximum=config.numColumns-1,
-                                  hidden=True,
-                                  mode='RW',
-                                  description="Controls which column is selected for the resulting plot and fitted value variables below"))
+        self.add(pr.LocalVariable(
+            name = 'PlotColumn',
+            value = 0,
+            minimum = 0,
+            maximum = config.numColumns-1,
+            hidden = True,
+            mode = 'RW',
+            description = "Controls which column is selected for the resulting plot and fitted value variables below"))
 
 
-        self.add(pr.LinkVariable(name='FittedSaFb',
-                                 mode='RO',
-                                 hidden=True,
-                                 dependencies=[self.PlotColumn,self.SaTuneOutput],
-                                 linkedGet=self._saFbGet,
-                                 description="Fitted SaFB value for the column selected via the PlotColumn variable above. "))
+        self.add(pr.LinkVariable(
+            name = 'FittedSaFb',
+            mode = 'RO',
+            hidden = True,
+            dependencies = [self.PlotColumn,self.SaTuneOutput],
+            linkedGet = self._saFbGet,
+            description = "Fitted SaFB value for the column selected via the PlotColumn variable above. "))
 
-        self.add(pr.LinkVariable(name='FittedSaBias',
-                                 mode='RO',
-                                 hidden=True,
-                                 dependencies=[self.PlotColumn,self.SaTuneOutput],
-                                 linkedGet=self._saBiasGet,
-                                 description="Fitted SaBias value for the column selected via the PlotColumn variable above. "))
+        self.add(pr.LinkVariable(
+            name = 'FittedSaBias',
+            mode = 'RO',
+            hidden = True,
+            dependencies = [self.PlotColumn,self.SaTuneOutput],
+            linkedGet = self._saBiasGet,
+            description = "Fitted SaBias value for the column selected via the PlotColumn variable above. "))
 
-        self.add(pr.LinkVariable(name='FittedSaOut',
-                                 mode='RO',
-                                 hidden=True,
-                                 dependencies=[self.PlotColumn,self.SaTuneOutput],
-                                 linkedGet=self._saOutGet,
-                                 description="Fitted SaOut value for the column selected via the PlotColumn variable above. "))
+        self.add(pr.LinkVariable(
+            name = 'FittedSaOut',
+            mode = 'RO',
+            hidden = True,
+            dependencies = [self.PlotColumn,self.SaTuneOutput],
+            linkedGet = self._saOutGet,
+            description = "Fitted SaOut value for the column selected via the PlotColumn variable above. "))
 
         self.add(SinglePlot(name='Plot',
                             mode='RO',

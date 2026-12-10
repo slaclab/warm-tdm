@@ -55,21 +55,25 @@ class SimulationSession:
             root.addInterface(transport)
             device = pr.Device(name='Control', memBase=transport)
             root.add(device)
+
             device.add(pr.RemoteVariable(
                 name = 'Identity',
                 offset = 0,
                 bitSize = 256,
                 mode = 'RO'))
+
             device.add(pr.RemoteVariable(
                 name = 'Ticks',
                 offset = 0x20,
                 bitSize = 64,
                 mode = 'RO'))
+
             device.add(pr.RemoteVariable(
                 name = 'BoardCount',
                 offset = 0x28,
                 bitSize = 32,
                 mode = 'RO'))
+
             for i in range(len(self.manifest['config']['boards'])):
                 device.add(pr.RemoteVariable(
                     name = f'Stimulus[{i}]',
@@ -77,11 +81,13 @@ class SimulationSession:
                     bitSize = 32,
                     mode = 'RW',
                     value = 0x19000000))
+
                 device.add(pr.RemoteVariable(
                     name = f'Status[{i}]',
                     offset = 0x104+16*i,
                     bitSize = 32,
                     mode = 'RO'))
+
                 device.add(pr.RemoteVariable(
                     name = f'ConnectorValues[{i}]',
                     description = 'Modeled connector values; see simulation README for units/channel layout',

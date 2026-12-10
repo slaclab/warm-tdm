@@ -140,7 +140,13 @@ class GetterTests(unittest.TestCase):
         memory = self.memory(value)
         device = pr.Device(name=name, memBase=memory)
         args = dict(numValues=size, valueBits=16, valueStride=32) if size else dict(bitSize=16)
-        device.add(pr.RemoteVariable(name='Raw', offset=0, base=pr.UInt, **args))
+
+        device.add(pr.RemoteVariable(
+            name = 'Raw',
+            offset = 0,
+            base = pr.UInt,
+            **args))
+
         self.root.add(device)
         return device.Raw, memory
 
@@ -166,14 +172,26 @@ class GetterTests(unittest.TestCase):
             adc_memories.append(ma)
             dac_memories.append(md)
             wave = pr.Device(name='Waveform', memBase=ma)
+
             wave.add(pr.RemoteVariable(
-                name='AdcAverageRaw', offset=0x10, base=pr.Int,
-                numValues=8, valueBits=32, valueStride=32))
+                name = 'AdcAverageRaw',
+                offset = 0x10,
+                base = pr.Int,
+                numValues = 8,
+                valueBits = 32,
+                valueStride = 32))
+
             wave.add(pr.LinkVariable(
-                name='AdcAverage', dependencies=[wave.AdcAverageRaw],
-                linkedGet=closure(waveform_path, '_get', self=wave, conv=conv, np=np)))
+                name = 'AdcAverage',
+                dependencies = [wave.AdcAverageRaw],
+                linkedGet = closure(waveform_path, '_get', self=wave, conv=conv, np=np)))
+
             board.add(wave)
-            board.add(pr.LinkVariable(name='SaOutAdc', variable=wave.AdcAverage))
+
+            board.add(pr.LinkVariable(
+                name = 'SaOutAdc',
+                variable = wave.AdcAverage))
+
             dac = ad5679.Ad5679R(name='Dac', memBase=md)
             board.add(dac)
             calls = []
@@ -192,20 +210,28 @@ class GetterTests(unittest.TestCase):
                 name='SaBiasOffset', saBiasDac=dac, saOffsetDac=dac,
                 frontEnd=board.AnalogFrontEnd)
             board.add(bias)
+
             board.add(pr.LinkVariable(
-                name='SaOut', dependencies=[board.SaOutAdc, *bias.OffsetVoltage.values()],
-                linkedGet=closure('firmware/python/warm_tdm/_Rev1ColumnBoard.py',
-                                  '_saOutGet', self=board, np=np)))
+                name = 'SaOut',
+                dependencies = [board.SaOutAdc, *bias.OffsetVoltage.values()],
+                linkedGet = closure('firmware/python/warm_tdm/_Rev1ColumnBoard.py',
+                                    '_saOutGet', self=board, np=np)))
+
             boards.append(board)
 
         # A single enabled channel refreshes its board; the last board is idle.
-        self.root.add(pr.LocalVariable(name='Enabled', value=[True] + [False]*7
-                                      + [True] + [False]*15))
+        self.root.add(pr.LocalVariable(
+            name = 'Enabled',
+            value = [True] + [False]*7
+                    + [True] + [False]*15))
+
         for name in ('SaOutAdc', 'SaOut'):
             self.root.add(group_vars.GroupArrayLinkVariable(
-                name=name, dependencies=[getattr(board, name) for board in boards],
-                readBlocks=True,
-                tuneEnVar=self.root.Enabled, config=SimpleNamespace(numColumns=24)))
+                name = name,
+                dependencies = [getattr(board, name) for board in boards],
+                readBlocks = True,
+                tuneEnVar = self.root.Enabled,
+                config = SimpleNamespace(numColumns=24)))
         self.root.start()
 
         for variable, expected_value in ((self.root.SaOutAdc, 0.125),
@@ -244,13 +270,26 @@ class GetterTests(unittest.TestCase):
                 calls.append(read)
             return raw.get(read=read) * 2
 
-        self.root.add(pr.LinkVariable(name='Converted', dependencies=[raw], linkedGet=convert))
-        self.root.add(pr.LinkVariable(name='Converted2', dependencies=[raw], linkedGet=convert))
+        self.root.add(pr.LinkVariable(
+            name = 'Converted',
+            dependencies = [raw],
+            linkedGet = convert))
+
+        self.root.add(pr.LinkVariable(
+            name = 'Converted2',
+            dependencies = [raw],
+            linkedGet = convert))
+
         self.root.add(board_vars.GroupLinkVariable(
-            name='Board', dependencies=[self.root.Converted, self.root.Converted2]))
+            name = 'Board',
+            dependencies = [self.root.Converted, self.root.Converted2]))
+
         self.root.add(group_vars.GroupArrayLinkVariable(
-            name='Values', dependencies=[self.root.Board], readBlocks=True,
-            config=SimpleNamespace(numColumns=2)))
+            name = 'Values',
+            dependencies = [self.root.Board],
+            readBlocks = True,
+            config = SimpleNamespace(numColumns=2)))
+
         self.root.start()
         calls.clear()
         count = len(memory.reads)
@@ -273,8 +312,11 @@ class GetterTests(unittest.TestCase):
             saBiasDac=dac, saOffsetDac=dac,
             frontEnd=SimpleNamespace(Channel=[SimpleNamespace(SAAmp=amp)]*8))
         self.root.add(bias)
+
         self.root.add(group_vars.GroupLinkVariable(
-            name='Values', dependencies=[bias.BiasCurrent[0]]))
+            name = 'Values',
+            dependencies = [bias.BiasCurrent[0]]))
+
         self.root.start()
         result = self.pending_get(self.root.Values, {m0: 1})
         self.assertEqual(md.reads, [])
@@ -291,9 +333,16 @@ class GetterTests(unittest.TestCase):
     def test_group_scalar_default_wait_and_disabled_columns(self):
         a, ma = self.remote('A', value=11)
         b, mb = self.remote('B', value=22)
-        self.root.add(pr.LocalVariable(name='Enabled', value=[True, False]))
+
+        self.root.add(pr.LocalVariable(
+            name = 'Enabled',
+            value = [True, False]))
+
         self.root.add(group_vars.GroupLinkVariable(
-            name='Values', dependencies=[a, b], tuneEnVar=self.root.Enabled))
+            name = 'Values',
+            dependencies = [a, b],
+            tuneEnVar = self.root.Enabled))
+
         self.root.start()
         result = self.pending_get(self.root.Values, {ma: 1})
         self.assertEqual(len(ma.pending), 1)
@@ -312,10 +361,17 @@ class GetterTests(unittest.TestCase):
     def test_group_array_enabled_board_and_index(self):
         a, ma = self.remote('A', size=8, value=12)
         b, mb = self.remote('B', size=8, value=24)
-        self.root.add(pr.LocalVariable(name='Enabled', value=[False]*8 + [True]*8))
+
+        self.root.add(pr.LocalVariable(
+            name = 'Enabled',
+            value = [False]*8 + [True]*8))
+
         self.root.add(group_vars.GroupArrayLinkVariable(
-            name='Values', dependencies=[a, b], tuneEnVar=self.root.Enabled,
-            config=SimpleNamespace(numColumns=16)))
+            name = 'Values',
+            dependencies = [a, b],
+            tuneEnVar = self.root.Enabled,
+            config = SimpleNamespace(numColumns=16)))
+
         self.root.start()
         result = self.pending_get(self.root.Values, {mb: 1})
         self.assertEqual(ma.pending, [])
@@ -333,9 +389,12 @@ class GetterTests(unittest.TestCase):
         memory = self.memory(15)
         device = fast_dac.FastDacMem(name='Dac', memBase=memory, size=4, amp=amp)
         self.root.add(device)
+
         self.root.add(group_vars.FastDacVariable(
-            name='Table', dependencies=[device.Current],
-            config=SimpleNamespace(numColumns=1)))
+            name = 'Table',
+            dependencies = [device.Current],
+            config = SimpleNamespace(numColumns=1)))
+
         self.root.start()
         result = self.pending_get(self.root.Table, {memory: 1})
         self.assertEqual(len(memory.pending), 1)
@@ -359,11 +418,16 @@ class GetterTests(unittest.TestCase):
         memory = self.memory(17)
         driver = fast_dac.FastDacDriver(name='Dac', memBase=memory, frontEnd=front_end, rows=4)
         self.root.add(driver)
+
         self.root.add(board_vars.GroupLinkVariable(
-            name='BoardValues', dependencies=[driver.OverrideCurrent[0]]))
+            name = 'BoardValues',
+            dependencies = [driver.OverrideCurrent[0]]))
+
         self.root.add(group_vars.GroupArrayLinkVariable(
-            name='Values', dependencies=[self.root.BoardValues],
-            config=SimpleNamespace(numColumns=1)))
+            name = 'Values',
+            dependencies = [self.root.BoardValues],
+            config = SimpleNamespace(numColumns=1)))
+
         self.root.start()
         memory.finish()
         memory.value = 7
@@ -384,7 +448,11 @@ class GetterTests(unittest.TestCase):
         front_end = SimpleNamespace(Channel=[SimpleNamespace(SAAmp=amp)]*8)
         bias = sa_bias.SaBiasOffset(name='Bias', saBiasDac=dac, saOffsetDac=dac, frontEnd=front_end)
         self.root.add(bias)
-        self.root.add(group_vars.GroupLinkVariable(name='Offset', dependencies=[bias.OffsetVoltage[0]]))
+
+        self.root.add(group_vars.GroupLinkVariable(
+            name = 'Offset',
+            dependencies = [bias.OffsetVoltage[0]]))
+
         self.root.start()
         result = self.pending_get(self.root.Offset, {memory: 1})
         memory.complete()
@@ -402,8 +470,12 @@ class GetterTests(unittest.TestCase):
     def test_pid_get_refreshes_zero_cached_sample_count_before_conversion(self):
         samples, ms = self.remote('Samples', value=4)
         coefficient, mc = self.remote('Coefficient', value=3)
+
         self.root.add(group_vars.PidGainVariable(
-            name='Gain', coefficient_dependencies=[coefficient], sample_count=samples))
+            name = 'Gain',
+            coefficient_dependencies = [coefficient],
+            sample_count = samples))
+
         self.root.start()
         result = self.pending_get(self.root.Gain, {ms: 1})
         self.assertEqual(len(ms.pending), 1)
@@ -419,11 +491,17 @@ class GetterTests(unittest.TestCase):
         timing = timing_tx.TimingTx(name='Timing', memBase=memory)
         self.root.add(timing)
         coefficient, mc = self.remote('Coefficient', value=3)
+
         self.root.add(pr.LinkVariable(
-            name='CoefficientLink', dependencies=[coefficient], linkedGet=coefficient.get))
+            name = 'CoefficientLink',
+            dependencies = [coefficient],
+            linkedGet = coefficient.get))
+
         self.root.add(group_vars.PidGainVariable(
-            name='Gain', coefficient_dependencies=[self.root.CoefficientLink],
-            sample_count=timing.SampleCount))
+            name = 'Gain',
+            coefficient_dependencies = [self.root.CoefficientLink],
+            sample_count = timing.SampleCount))
+
         self.root.start()
         for register, value in ((timing.SampleStartTime, 10), (timing.SampleEndTime, 14)):
             for i, byte in enumerate(value.to_bytes(4, 'little')):
@@ -442,8 +520,11 @@ class GetterTests(unittest.TestCase):
         front_end = SimpleNamespace(Channel=[SimpleNamespace(TesBiasAmp=amp)]*8)
         device = tes_bias.TesBiasAd5542(name='Bias', frontEnd=front_end, memBase=memory)
         self.root.add(device)
+
         self.root.add(group_vars.GroupLinkVariable(
-            name='Values', dependencies=[device.BiasCurrent[0]]))
+            name = 'Values',
+            dependencies = [device.BiasCurrent[0]]))
+
         self.root.start()
         memory.finish()
         device.Dac[0].get(read=True)
@@ -456,10 +537,17 @@ class GetterTests(unittest.TestCase):
 
     def test_deferred_read_error_is_raised_by_final_wait(self):
         raw, memory = self.remote('A')
-        self.root.add(board_vars.GroupLinkVariable(name='Board', dependencies=[raw]))
+
+        self.root.add(board_vars.GroupLinkVariable(
+            name = 'Board',
+            dependencies = [raw]))
+
         self.root.add(group_vars.GroupArrayLinkVariable(
-            name='Values', dependencies=[self.root.Board], readBlocks=True,
-            config=SimpleNamespace(numColumns=1)))
+            name = 'Values',
+            dependencies = [self.root.Board],
+            readBlocks = True,
+            config = SimpleNamespace(numColumns=1)))
+
         self.root.start()
         result = self.pending_get(self.root.Values, {memory: 1})
         memory.error = 'injected read failure'
@@ -479,16 +567,32 @@ class GetterTests(unittest.TestCase):
         b, mb = self.remote('B')
         c, mc = self.remote('C', size=8)
         d, md = self.remote('D', size=8)
-        self.root.add(pr.LocalVariable(name='Enabled', value=[True, False]))
-        self.root.add(pr.LocalVariable(name='ArrayEnabled', value=[True]*8 + [False]*8))
+
+        self.root.add(pr.LocalVariable(
+            name = 'Enabled',
+            value = [True, False]))
+
+        self.root.add(pr.LocalVariable(
+            name = 'ArrayEnabled',
+            value = [True]*8 + [False]*8))
+
         self.root.add(group_vars.GroupLinkVariable(
-            name='Scalars', dependencies=[a, b], tuneEnVar=self.root.Enabled))
+            name = 'Scalars',
+            dependencies = [a, b],
+            tuneEnVar = self.root.Enabled))
+
         self.root.add(group_vars.GroupArrayLinkVariable(
-            name='Arrays', dependencies=[c, d], tuneEnVar=self.root.ArrayEnabled,
-            config=SimpleNamespace(numColumns=16)))
+            name = 'Arrays',
+            dependencies = [c, d],
+            tuneEnVar = self.root.ArrayEnabled,
+            config = SimpleNamespace(numColumns=16)))
+
         self.root.add(group_vars.FastDacVariable(
-            name='Table', dependencies=[c, d], tuneEnVar=self.root.Enabled,
-            config=SimpleNamespace(numColumns=2)))
+            name = 'Table',
+            dependencies = [c, d],
+            tuneEnVar = self.root.Enabled,
+            config = SimpleNamespace(numColumns=2)))
+
         self.root.start()
         cases = [(self.root.Scalars, [11, 22], [ma], a, 11),
                  (self.root.Arrays, list(range(16)), [mc], c, list(range(8))),
@@ -505,10 +609,16 @@ class GetterTests(unittest.TestCase):
 
     def test_nested_board_setter_cache_only_and_default_wait(self):
         raw, memory = self.remote('Raw')
-        self.root.add(board_vars.GroupLinkVariable(name='Board', dependencies=[raw]))
+
+        self.root.add(board_vars.GroupLinkVariable(
+            name = 'Board',
+            dependencies = [raw]))
+
         self.root.add(group_vars.GroupArrayLinkVariable(
-            name='Values', dependencies=[self.root.Board],
-            config=SimpleNamespace(numColumns=1)))
+            name = 'Values',
+            dependencies = [self.root.Board],
+            config = SimpleNamespace(numColumns=1)))
+
         self.root.start()
         self.root.Values.set([8], write=False)
         self.assertEqual(memory.writes, [])

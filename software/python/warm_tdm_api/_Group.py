@@ -267,6 +267,7 @@ class Group(pr.Device):
             _mask = 0x1
         else:
             _mask = (1 << self._numCols) - 1
+
         self.add(pr.LocalVariable(
             name='ColEnableMask',
             description='Integer bitmask of enabled columns (bit c set = column c '
@@ -477,6 +478,7 @@ class Group(pr.Device):
                      'Window-normalized derivative gain on mean ADC-error differences.')):
                 if not all(hasattr(dsp, field) for dsp in _pid_dsps):
                     continue
+
                 self.add(warm_tdm_api.PidGainVariable(
                     name = name,
                     description = description,

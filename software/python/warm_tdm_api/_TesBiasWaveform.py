@@ -84,19 +84,20 @@ class TesBiasWaveformProcess(pr.Process):
 
         self._config = config
 
-        self.add(pr.LocalVariable(name='UpdateRate',
-                                  value=1000.,
-                                  units='Hz',
-                                  mode='RW',
-                                  description=(
-                                      'Requested rate at which the host recomputes and writes the '
-                                      'TES bias vector (the waveform sample rate, NOT the waveform '
-                                      'frequency). Best-effort and host-limited: the real ceiling is '
-                                      'the host->board TesBias.set() round-trip rate, so a value '
-                                      'above what the link can sustain just lags and logs a warning. '
-                                      'Keep it well above the highest per-line Frequency for a smooth '
-                                      'waveform. Bench-measured achievable rate is TBD (see issue #55); '
-                                      'start conservative (~10-100 Hz) until characterized.')))
+        self.add(pr.LocalVariable(
+            name = 'UpdateRate',
+            value = 1000.,
+            units = 'Hz',
+            mode = 'RW',
+            description = (
+                'Requested rate at which the host recomputes and writes the '
+                'TES bias vector (the waveform sample rate, NOT the waveform '
+                'frequency). Best-effort and host-limited: the real ceiling is '
+                'the host->board TesBias.set() round-trip rate, so a value '
+                'above what the link can sustain just lags and logs a warning. '
+                'Keep it well above the highest per-line Frequency for a smooth '
+                'waveform. Bench-measured achievable rate is TBD (see issue #55); '
+                'start conservative (~10-100 Hz) until characterized.')))
 
         # One generator per TES bias entry. The TES bias vector has length
         # ColumnBoards * 8 == config.numColumns, so size the generator list from
@@ -242,6 +243,7 @@ class TesBiasWaveformGenerator(pr.Device):
             **kwargs: Additional keyword arguments passed to the parent class.
         """
         super().__init__(**kwargs)
+
         self.add(pr.LocalVariable(
             name='Mode',
             value=0,
@@ -251,20 +253,23 @@ class TesBiasWaveformGenerator(pr.Device):
                 1: 'Square',
                 2: 'Sine'}))
 
-        self.add(pr.LocalVariable(name='Frequency',
-                                  value=1.0,
-                                  units='Hz',
-                                  mode='RW',
-                                  description='Frequency of waveform generated on TES bias line.'))
+        self.add(pr.LocalVariable(
+            name = 'Frequency',
+            value = 1.0,
+            units = 'Hz',
+            mode = 'RW',
+            description = 'Frequency of waveform generated on TES bias line.'))
 
-        self.add(pr.LocalVariable(name='TESBiasLow',
-                                  value=0.0,
-                                  units='uA',
-                                  mode='RW',
-                                  description='Low-level value of waveform generated on TES bias line.'))
+        self.add(pr.LocalVariable(
+            name = 'TESBiasLow',
+            value = 0.0,
+            units = 'uA',
+            mode = 'RW',
+            description = 'Low-level value of waveform generated on TES bias line.'))
 
-        self.add(pr.LocalVariable(name='TESBiasHigh',
-                                  value=1.0,
-                                  units='uA',
-                                  mode='RW',
-                                  description='High-level value of waveform generated on TES bias line.'))
+        self.add(pr.LocalVariable(
+            name = 'TESBiasHigh',
+            value = 1.0,
+            units = 'uA',
+            mode = 'RW',
+            description = 'High-level value of waveform generated on TES bias line.'))

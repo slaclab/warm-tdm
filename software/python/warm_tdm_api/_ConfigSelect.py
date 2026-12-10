@@ -10,23 +10,25 @@ class ConfigSelect(pr.Device):
 
 
 
-        self.add(pr.LocalVariable(name='ColumnSelect',
-                                 value=0,
-                                 mode='RW',
-                                 minimum=0,
-                                 maximum=group.config.maxRows,
-                                 groups='TopApi',
-                                 description="Row Configuration Selection"))
+        self.add(pr.LocalVariable(
+            name = 'ColumnSelect',
+            value = 0,
+            mode = 'RW',
+            minimum = 0,
+            maximum = group.config.maxRows,
+            groups = 'TopApi',
+            description = "Row Configuration Selection"))
 
 
 
-        self.add(pr.LocalVariable(name='RowSelect',
-                                 value=0,
-                                 mode='RW',
-                                 minimum=0,
-                                 maximum=group.config.numColumns,
-                                 groups='TopApi',
-                                 description="Row Configuration Selection"))
+        self.add(pr.LocalVariable(
+            name = 'RowSelect',
+            value = 0,
+            mode = 'RW',
+            minimum = 0,
+            maximum = group.config.numColumns,
+            groups = 'TopApi',
+            description = "Row Configuration Selection"))
 
         def _get(var, read):
             with self.root.updateGroup():
@@ -51,6 +53,7 @@ class ConfigSelect(pr.Device):
                 dependencies = [var, self.ColumnSelect],
                 linkedSet = None if var.mode == 'RO' else _set,
                 linkedGet = _get)
+
             self.add(lv)
 
 
@@ -63,6 +66,7 @@ class ConfigSelect(pr.Device):
                 dependencies = [var, self.RowSelect],
                 linkedSet = None if var.mode == 'RO' else _set,
                 linkedGet = _get)
+
             self.add(lv)
 
         for var in group.rowColumnSelectedVars:

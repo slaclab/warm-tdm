@@ -235,16 +235,30 @@ class AdcDsp(pr.Device):
             bitOffset = 0))
 
         self.add(pr.RemoteVariable(
-            name = 'FluxReciprocalRaw', offset = 0x48, bitSize = 17,
-            base = pr.UInt, hidden = True, groups = ['NoConfig'],
+            name = 'FluxReciprocalRaw',
+            offset = 0x48,
+            bitSize = 17,
+            base = pr.UInt,
+            hidden = True,
+            groups = ['NoConfig'],
             description = 'Software-computed normalized reciprocal; firmware trusts this value.'))
+
         self.add(pr.RemoteVariable(
-            name = 'FluxReciprocalShift', offset = 0x4C, bitSize = 5,
-            base = pr.UInt, hidden = True, groups = ['NoConfig'],
+            name = 'FluxReciprocalShift',
+            offset = 0x4C,
+            bitSize = 5,
+            base = pr.UInt,
+            hidden = True,
+            groups = ['NoConfig'],
             description = 'Binary scale of FluxReciprocalRaw; computed in software.'))
+
         self.add(pr.RemoteVariable(
-            name = 'FluxCountOverflow', offset = 0x54, bitOffset = 0, bitSize = 1,
-            base = pr.Bool, mode = 'RO',
+            name = 'FluxCountOverflow',
+            offset = 0x54,
+            bitOffset = 0,
+            bitSize = 1,
+            base = pr.Bool,
+            mode = 'RO',
             description = 'Net count saturated; unwrapped history was lost. Cleared by full PID clear.'))
 
         def _setFluxQuantumRegisters(value, write):
