@@ -37,6 +37,8 @@ entity TimingTx is
    generic (
       TPD_G            : time             := 1 ns;
       BOARD_TYPE_G     : WarmTdmBoardType := REV1_C;
+      -- Static/reset pin levels, bits 2:0 = C/B/A.
+      PWR_SYNC_INIT_G  : slv(2 downto 0)  := ite(BOARD_TYPE_G = BICEP_C, "110", "100");
       RING_ADDR_0_G    : boolean          := false;
       SIMULATION_G     : boolean          := false;
       AXIL_CLK_FREQ_G  : real             := 125.0E+6;
@@ -55,9 +57,9 @@ entity TimingTx is
       timingTxClkN  : out sl;
       timingTxDataP : out sl;
       timingTxDataN : out sl;
-      pwrSyncA      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncB      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncC      : out sl := '1';
+      pwrSyncA      : out sl := PWR_SYNC_INIT_G(0);
+      pwrSyncB      : out sl := PWR_SYNC_INIT_G(1);
+      pwrSyncC      : out sl := PWR_SYNC_INIT_G(2);
 
       axilClk         : in  sl;
       axilRst         : in  sl;
@@ -155,9 +157,9 @@ architecture rtl of TimingTx is
       waveformCaptureTime     => toSlv(2, 32),
       daqReadoutPeriod        => toSlv(40, 32),  -- Readout once every 40 rowSequences
       daqReadoutPeriodCounter => (others => '0'),
-      pwrSyncACfg             => ite(BOARD_TYPE_G = BICEP_C, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
-      pwrSyncBCfg             => ite(BOARD_TYPE_G = BICEP_C, TIMING_PWR_SYNC_HIGH_C, TIMING_PWR_SYNC_LOW_C),
-      pwrSyncCCfg             => TIMING_PWR_SYNC_HIGH_C,
+      pwrSyncACfg             => '0' & PWR_SYNC_INIT_G(0),
+      pwrSyncBCfg             => '0' & PWR_SYNC_INIT_G(1),
+      pwrSyncCCfg             => '0' & PWR_SYNC_INIT_G(2),
       syncPeriodDiv2          => toSlv(ite(BOARD_TYPE_G = BICEP_C, BICEP_SYNC_DEFAULT_DIV_C,
                                          integer(AXIL_CLK_FREQ_G / (2.0*2000000.0))+1), 32),
       syncClkCount            => (others => '0'),
@@ -306,13 +308,16 @@ begin
       axiSlaveRegister(axilEp, X"84", 0, v.syncPeriodDiv2);
       axiWrDetect(axilEp, X"84", v.syncReset);
       axiSlaveRegisterR(axilEp, X"88", 0, powerSyncIdle);
+      -- Both board families report their compiled reset levels.
+      axiSlaveRegisterR(axilEp, X"88", 8, PWR_SYNC_INIT_G);
 
       if BOARD_TYPE_G = BICEP_C then
-         -- Reject the entire mode write if any field is LOW or reserved.
+         -- Accept only each group's configured free-running level or OSC.
+         -- Reject the entire write for any unsafe static level or reserved mode.
          -- BICEP analog shutdown uses ANA_PWR_EN, not the SYNC mode register.
-         if (v.pwrSyncACfg /= TIMING_PWR_SYNC_HIGH_C and v.pwrSyncACfg /= TIMING_PWR_SYNC_OSC_C) or
-            (v.pwrSyncBCfg /= TIMING_PWR_SYNC_HIGH_C and v.pwrSyncBCfg /= TIMING_PWR_SYNC_OSC_C) or
-            (v.pwrSyncCCfg /= TIMING_PWR_SYNC_HIGH_C and v.pwrSyncCCfg /= TIMING_PWR_SYNC_OSC_C) then
+         if (v.pwrSyncACfg /= ('0' & PWR_SYNC_INIT_G(0)) and v.pwrSyncACfg /= TIMING_PWR_SYNC_OSC_C) or
+            (v.pwrSyncBCfg /= ('0' & PWR_SYNC_INIT_G(1)) and v.pwrSyncBCfg /= TIMING_PWR_SYNC_OSC_C) or
+            (v.pwrSyncCCfg /= ('0' & PWR_SYNC_INIT_G(2)) and v.pwrSyncCCfg /= TIMING_PWR_SYNC_OSC_C) then
             v.pwrSyncACfg := r.pwrSyncACfg;
             v.pwrSyncBCfg := r.pwrSyncBCfg;
             v.pwrSyncCCfg := r.pwrSyncCCfg;
@@ -320,13 +325,13 @@ begin
          end if;
 
          -- Even a same-value write resets the divider. Accept only after
-         -- every output has returned HIGH, preventing truncated OSC pulses.
+         -- every output has returned to its static level, preventing truncated OSC pulses.
          if v.syncReset = '1' then
             if v.syncPeriodDiv2 < BICEP_SYNC_MIN_DIV_C or
                v.syncPeriodDiv2 > BICEP_SYNC_MAX_DIV_C or
-               r.pwrSyncACfg /= TIMING_PWR_SYNC_HIGH_C or
-               r.pwrSyncBCfg /= TIMING_PWR_SYNC_HIGH_C or
-               r.pwrSyncCCfg /= TIMING_PWR_SYNC_HIGH_C or powerSyncIdle = '0' then
+               r.pwrSyncACfg /= ('0' & PWR_SYNC_INIT_G(0)) or
+               r.pwrSyncBCfg /= ('0' & PWR_SYNC_INIT_G(1)) or
+               r.pwrSyncCCfg /= ('0' & PWR_SYNC_INIT_G(2)) or powerSyncIdle = '0' then
                v.syncPeriodDiv2 := r.syncPeriodDiv2;
                v.syncReset := '0';
                axiSlaveWriteResponse(axilEp.axiWriteSlave, AXI_RESP_SLVERR_C);
@@ -584,9 +589,10 @@ begin
 
    -- ClockManager7 supplies asynchronous assertion and synchronized release
    -- of wordRst. Both profiles restore their power-pin reset levels even
-   -- when the PLL stops (BICEP: all HIGH; legacy: A/B LOW, C HIGH).
+   -- when the PLL stops, using the same PWR_SYNC_INIT_G as the mode registers.
    U_PowerSync : entity warm_tdm.WarmTdmPowerSync
       generic map (
+         PWR_SYNC_INIT_G         => PWR_SYNC_INIT_G,
          TPD_G   => TPD_G,
          BOARD_TYPE_G => BOARD_TYPE_G)
       port map (

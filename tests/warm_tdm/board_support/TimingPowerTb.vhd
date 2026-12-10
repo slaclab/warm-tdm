@@ -22,7 +22,8 @@ use warm_tdm.WarmTdmPkg.all;
 
 entity TimingPowerTb is
    generic (
-      BOARD_TYPE_G           : WarmTdmBoardType        := REV1_C);
+      BOARD_TYPE_G            : WarmTdmBoardType        := REV1_C;
+      PWR_SYNC_INIT_VALUE_G   : natural range 0 to 7    := ite(BOARD_TYPE_G = BICEP_C, 6, 4));
    port (
       clk           : in  sl;
       rst           : in  sl;
@@ -73,6 +74,7 @@ begin
    U_DUT : entity warm_tdm.TimingTx
       generic map (
          BOARD_TYPE_G      => BOARD_TYPE_G,
+         PWR_SYNC_INIT_G    => toSlv(PWR_SYNC_INIT_VALUE_G, 3),
          SIMULATION_G => true)
       port map (
          timingRefClk    => clk,                         -- [in]

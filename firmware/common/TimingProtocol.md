@@ -253,7 +253,11 @@ The software-visible registers are:
   - bits `[31:0]` = `syncPeriodDiv2`
   - any accepted write also resets the sync divider counter
 - `0x88`
-  - bit `[0]` = `PwrSyncIdle` (read-only): BICEP mode requests and outputs are all HIGH
+  - bit `[0]` = `PwrSyncIdle` (read-only): divider reconfiguration is allowed;
+    BICEP requires static requests/outputs, while Rev1 always reports 1
+  - bits `[10:8]` = `PwrSyncInit` (read-only): compiled C/B/A reset mask on both
+    families; also selects the allowed static levels on BICEP
+  - remaining bits are reserved zero
 
 Configuration values:
 
@@ -264,18 +268,32 @@ Configuration values:
 Legacy special case: A's static `HIGH` selection is treated as LOW; `OSC` can
 still toggle A. Reserved mode `11` retains the previous output level.
 
-With `BOARD_TYPE_G=BICEP_C`, `0x80` resets to `0x15` (all HIGH). Each field accepts HIGH
-or OSC. Any LOW or reserved field rejects the whole write with SLVERR and leaves
-the modes unchanged. Analog shutdown uses `ANA_PWR_EN`. Mode changes take effect
-at divider boundaries; oscillating channels share one phase. Switching to HIGH
-completes a low half-cycle before returning HIGH.
+With `BOARD_TYPE_G=BICEP_C`, each field resets to the corresponding bit of
+`PWR_SYNC_INIT_G(2 downto 0)` (**C/B/A**), encoded as `00` for LOW or `01` for
+HIGH. A group accepts that static mode or OSC. The opposite static mode or
+any reserved field rejects the whole write with SLVERR, leaving modes unchanged.
+
+Current targets set `PWR_SYNC_INIT_G="110"`, so `0x80` resets to `0x14`
+(A LOW, B/C HIGH), matching the
+[reworked C00 digital XOR gates](../../docs/reference/bicep-fpga-loading.md#confirmed-loading-and-startup-mechanism).
+A target selecting `"111"` instead resets `0x80` to `0x15` and accepts HIGH/OSC
+on every group. Select the mask for the actual board circuit, not merely its
+carrier family. The driver reads the compiled mask directly; this software
+requires firmware implementing the shared status layout. There is no validity
+flag or compatibility fallback. Rev1 reports its fixed `"100"` reset mask and
+retains its existing register-mode semantics. Analog shutdown uses `ANA_PWR_EN`.
+
+Mode changes take effect at divider boundaries; oscillating FPGA outputs share
+one phase, independent of the init mask. Returning to static levels completes
+the current half-cycle before the outputs return to their configured levels.
+Downstream regulator synchronization and phase remain hardware acceptance checks.
 
 The BICEP divider resets to 57 and accepts integers 53 through 62. At the fixed
 125 MHz timing word clock, `f = 125 MHz / (2 * divider)`: default 1.096491 MHz,
 allowed 1.008065–1.179245 MHz, with 50% duty cycle. This implements the October
 schematic's common 1.0–1.2 MHz regulator synchronization band; see the
 [frequency derivation](../../docs/reference/bicep-schematic-intake.md#bicep-osc-frequency-decision).
-To change/reset the divider, set all modes HIGH, poll `PwrSyncIdle`, then write
+To change/reset the divider, select each group's configured static mode, poll `PwrSyncIdle`, then write
 `0x84`. Out-of-range or busy writes return SLVERR without resetting the counter;
 this applies to same-value writes and `ResetSyncCounter()` too. Restart OSC
 afterward. Mode readback alone does not establish that the outputs have settled.

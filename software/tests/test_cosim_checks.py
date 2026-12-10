@@ -81,15 +81,18 @@ class CosimChecks(unittest.TestCase):
             node.get = lambda: node.value
             node.set = lambda value: setattr(node, 'value', value)
             return node
-        leds = [leaf(1), leaf(0)]
+        leds = [leaf(1), leaf(0), leaf(1)]
         txs = [SimpleNamespace(**{n: leaf(0) for n in ['PwrSyncA', 'PwrSyncB', 'PwrSyncC', 'PwrSyncEn']}) for _ in leds]
+        for tx, mask in zip(txs, (6, 7, 0)):
+            tx.PwrSyncStaticLevels = leaf(mask)
         cables = [leaf(100.), leaf(200.)]
         boards = [SimpleNamespace(WarmTdmCore=SimpleNamespace(Timing=SimpleNamespace(TimingTx=tx),
             WarmTdmCommon=SimpleNamespace(WarmTdmConfig=SimpleNamespace(LedEn=led)))) for led, tx in zip(leds, txs)]
         def ps(value):
             for tx in txs:
-                for n in ['PwrSyncA', 'PwrSyncB', 'PwrSyncC']:
-                    getattr(tx, n).set(2 if value else 0)
+                mask = tx.PwrSyncStaticLevels.get()
+                for bit, n in enumerate(['PwrSyncA', 'PwrSyncB', 'PwrSyncC']):
+                    getattr(tx, n).set(2 if value else ((mask >> bit) & 1))
                 tx.PwrSyncEn.set(value)
         group = SimpleNamespace(LedEnable=SimpleNamespace(set=lambda v: [n.set(v) for n in leds]),
             CableResistance=SimpleNamespace(set=lambda v: [n.set(v) for n in cables]),
@@ -98,12 +101,12 @@ class CosimChecks(unittest.TestCase):
                                hwg=SimpleNamespace(find=lambda **kw: cables))
         args = SimpleNamespace(broadcasts_only=True)
         controls.check_controls(sess, args, {'checks': []}, None)
-        self.assertEqual([v.get() for v in leds], [1, 0])
+        self.assertEqual([v.get() for v in leds], [1, 0, 1])
         self.assertEqual([v.get() for v in cables], [100., 200.])
         group.LedEnable.set = lambda v: leds[0].set(v)
         with self.assertRaisesRegex(AssertionError, 'LED register fanout'):
             controls.check_controls(sess, args, {'checks': []}, None)
-        self.assertEqual([v.get() for v in leds], [1, 0])
+        self.assertEqual([v.get() for v in leds], [1, 0, 1])
 
 
 if __name__ == '__main__':

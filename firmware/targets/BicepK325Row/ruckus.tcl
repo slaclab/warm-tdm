@@ -11,4 +11,4 @@ loadRuckusTcl $::env(TOP_DIR)/common/warm_tdm
 loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/BicepCore.xdc
 loadConstraints -path $::env(TOP_DIR)/common/warm_tdm/xdc/BicepRowBoard.xdc
 set_property top {BicepRowBoard} [get_filesets {sources_1}]
-set_property generic "[get_property generic [current_fileset]] ROW_ADDR_BITS_G=7" [current_fileset]
+set_property generic "[get_property generic [current_fileset]] PWR_SYNC_INIT_G=3'b110 ROW_ADDR_BITS_G=7" [current_fileset]

@@ -3,7 +3,8 @@
 -------------------------------------------------------------------------------
 -- Description: Registered regulator SYNC outputs in the timing word-clock domain.
 --
--- BICEP starts HIGH and accepts HIGH/OSC requests at half-period boundaries.
+-- PWR_SYNC_INIT_G selects startup/reset and BICEP free-running pin levels.
+-- Static/OSC requests take effect at half-period boundaries.
 -- A shared phase aligns all oscillating outputs. Clock-manager reset asserts
 -- asynchronously for both profiles, restoring their reset levels even with
 -- the clock stopped. The parent must synchronize reset release.
@@ -27,8 +28,10 @@ use warm_tdm.TimingPkg.all;
 
 entity WarmTdmPowerSync is
    generic (
-      TPD_G   : time    := 1 ns;
-      BOARD_TYPE_G: WarmTdmBoardType := REV1_C);
+      TPD_G           : time             := 1 ns;
+      BOARD_TYPE_G    : WarmTdmBoardType := REV1_C;
+      -- Static/reset pin levels, bits 2:0 = C/B/A.
+      PWR_SYNC_INIT_G : slv(2 downto 0) := ite(BOARD_TYPE_G = BICEP_C, "110", "100"));
    port (
       -- Timing word-clock domain; syncPulse is the registered divider rollover.
       clk       : in  sl;
@@ -38,9 +41,9 @@ entity WarmTdmPowerSync is
       cfgB      : in  slv(1 downto 0);
       cfgC      : in  slv(1 downto 0);
       idle      : out sl := '1';
-      pwrSyncA  : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncB  : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncC  : out sl := '1');
+      pwrSyncA  : out sl := PWR_SYNC_INIT_G(0);
+      pwrSyncB  : out sl := PWR_SYNC_INIT_G(1);
+      pwrSyncC  : out sl := PWR_SYNC_INIT_G(2));
 end entity WarmTdmPowerSync;
 
 architecture rtl of WarmTdmPowerSync is
@@ -52,7 +55,7 @@ architecture rtl of WarmTdmPowerSync is
    end record;
 
    constant REG_INIT_C : RegType := (
-      levels => ite(BOARD_TYPE_G = BICEP_C, "111", "100"),
+      levels => PWR_SYNC_INIT_G,
       phase  => '1',
       idle   => '1');
 
@@ -60,6 +63,16 @@ architecture rtl of WarmTdmPowerSync is
    signal rin : RegType;
 
 begin
+
+   assert BOARD_TYPE_G = BICEP_C or PWR_SYNC_INIT_G = "100"
+      report "Legacy power-sync behavior requires PWR_SYNC_INIT_G=100"
+      severity failure;
+
+   GEN_CHECK_INIT : for i in PWR_SYNC_INIT_G'range generate
+      assert PWR_SYNC_INIT_G(i) = '0' or PWR_SYNC_INIT_G(i) = '1'
+         report "PWR_SYNC_INIT_G must contain only 0 or 1"
+         severity failure;
+   end generate GEN_CHECK_INIT;
 
    comb : process (r, syncPulse, cfgA, cfgB, cfgC) is
       variable v     : RegType;
@@ -75,18 +88,18 @@ begin
          if syncPulse = '1' then
             v.phase := not r.phase;
             for i in modes'range loop
-               v.levels(i) := '1';
+               v.levels(i) := REG_INIT_C.levels(i);
                if modes(i) = TIMING_PWR_SYNC_OSC_C then
                   v.levels(i) := v.phase;
                end if;
             end loop;
          end if;
 
-         -- Both requests and physical levels must be HIGH before a divider
-         -- reset/change can be accepted. Mode readback alone is insufficient.
+         -- Requests and physical levels must be at their free-running states
+         -- before a divider reset/change. Mode readback alone is insufficient.
          v.idle := '0';
-         if cfgA = TIMING_PWR_SYNC_HIGH_C and cfgB = TIMING_PWR_SYNC_HIGH_C and
-            cfgC = TIMING_PWR_SYNC_HIGH_C and v.levels = "111" then
+         if cfgA = ('0' & PWR_SYNC_INIT_G(0)) and cfgB = ('0' & PWR_SYNC_INIT_G(1)) and
+            cfgC = ('0' & PWR_SYNC_INIT_G(2)) and v.levels = PWR_SYNC_INIT_G then
             v.idle := '1';
          end if;
       else

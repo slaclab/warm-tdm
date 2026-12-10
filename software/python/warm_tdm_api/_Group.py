@@ -689,7 +689,7 @@ class Group(pr.Device):
         # Power-supply synchronization, broadcast to every board's TimingTx
         # (issue #83, G4 -- graduated from operations set_ps_synch/check_ps_synch).
         # Synchronized => PwrSyncA/B/C = OSC (2), PwrSyncEn = 1; unsynchronized =>
-        # all LOW (0), PwrSyncEn = 0. get() reports True only if all four are in
+        # each board's free-running levels, PwrSyncEn = 0. get() reports True only if all four are in
         # the synchronized state on the representative board. A TimingTx node
         # exists on every board (added unconditionally in WarmTdmCore).
         #
@@ -699,18 +699,13 @@ class Group(pr.Device):
         # identical-deps case (see CableResistance / LedEnable).
         _timing_tx = self.HardwareGroup.find(typ=warm_tdm.TimingTx)
 
-        # PwrSync* are 2-bit enums: 0 = LOW, 2 = OSC (see _TimingTx.py). Enum
-        # RemoteVariables take the raw value on set(); OSC drives the sync
-        # oscillator on all three, LOW parks them.
-        _PWR_OSC, _PWR_LOW = 2, 0
+        # Firmware advertises BICEP static levels; each board can have its own
+        # profile. TimingTx preserves the existing Rev1 all-LOW mode policy.
+        _PWR_OSC = 2
 
         def _set_ps_synch(*, value, write):
-            level = _PWR_OSC if value else _PWR_LOW
             for tx in _timing_tx:
-                tx.PwrSyncA.set(level, write=write)
-                tx.PwrSyncB.set(level, write=write)
-                tx.PwrSyncC.set(level, write=write)
-                tx.PwrSyncEn.set(bool(value), write=write)
+                tx.setPowerSync(bool(value), write=write)
 
         def _get_ps_synch(*, read):
             if not _timing_tx:
@@ -730,7 +725,7 @@ class Group(pr.Device):
             name = 'PowerSupplySynchronized',
             description = 'When set, synchronize all boards\' supply switchers to '
                           'the timing domain (PwrSync A/B/C = OSC, PwrSyncEn on); '
-                          'clear to free-run them (all LOW, PwrSyncEn off).',
+                          "clear to use each board's static levels with PwrSyncEn off.",
             # NoConfig: the underlying TimingTx PwrSync* vars already serialize.
             groups = ['TopApi', 'NoConfig'],
             dependencies = _ps_deps,

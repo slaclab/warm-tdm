@@ -60,11 +60,15 @@ def test_board_support(compiled, bicep):
     run_cocotb(compiled, bicep, "BoardSupportTb", "board_support_cocotb", 4)
 
 
-def run_cocotb(compiled, bicep, bench, module, case_count):
+def run_cocotb(compiled, bicep, bench, module, case_count, *, pwr_sync_init=None):
     from cocotb_tools.config import lib_name_path
     import find_libpython
 
     name = "Bicep" if bicep else "Rev1"
+    generic_args = []
+    if pwr_sync_init is not None:
+        name += f"_sync{pwr_sync_init}"
+        generic_args.append(f"-gPWR_SYNC_INIT_VALUE_G={pwr_sync_init}")
     log = compiled / f"{name}.log"
     results = compiled / f"{name}.xml"
     env = dict(os.environ, LIBPYTHON_LOC=find_libpython.find_libpython(),
@@ -72,10 +76,13 @@ def run_cocotb(compiled, bicep, bench, module, case_count):
                COCOTB_TOPLEVEL=bench.lower(), COCOTB_TEST_MODULES=module,
                TOPLEVEL_LANG="vhdl", COCOTB_RESULTS_FILE=str(results),
                BICEP=str(int(bicep)))
+    if pwr_sync_init is not None:
+        env["PWR_SYNC_INIT"] = str(pwr_sync_init)
     with log.open("w") as stream:
         process = subprocess.Popen([
             "ghdl", "-r", *FLAGS, bench,
             f"-gBOARD_TYPE_G={'BICEP_C' if bicep else 'REV1_C'}",
+            *generic_args,
             f"--vpi={lib_name_path('vpi', 'ghdl')}",
             "--assert-level=error", "--ieee-asserts=disable", "--stop-time=500us",
         ], cwd=compiled, stdout=stream, stderr=subprocess.STDOUT,

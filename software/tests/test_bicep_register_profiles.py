@@ -81,15 +81,17 @@ def test_power_sync_driver_profile(bicep):
         assert node.bitOffset == 2 * index
         assert node.mode == "RW"
         if bicep:
-            assert node.enum == {1: "HIGH", 2: "OSC"}
+            assert node.enum == {0: "LOW", 1: "HIGH", 2: "OSC"}
     assert hasattr(timing, "AnaPowerOn") == (not bicep)
     assert hasattr(timing, "AnaPowerOff") == (not bicep)
     assert timing.SyncPeriodDiv2.offset == 0x84
 
-    assert hasattr(timing, "PwrSyncIdle") == bicep
+    assert timing.PwrSyncIdle.offset == timing.PwrSyncInit.offset == 0x88
+    assert timing.PwrSyncIdle.mode == timing.PwrSyncInit.mode == "RO"
+    assert (timing.PwrSyncInit.bitOffset, timing.PwrSyncInit.bitSize) == (8, 3)
+    assert timing.PwrSyncStaticLevels.mode == "RO"
+    assert not hasattr(timing, "PwrSyncProfileValid")
     if bicep:
-        assert timing.PwrSyncIdle.offset == 0x88
-        assert timing.PwrSyncIdle.mode == "RO"
         assert timing.SyncPeriodDiv2.minimum == 53
         assert timing.SyncPeriodDiv2.maximum == 62
 

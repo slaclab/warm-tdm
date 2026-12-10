@@ -33,6 +33,7 @@ use ruckus.BuildInfoPkg.all;
 entity BicepRowBoardSim is
    generic (
       TPD_G                   : time                  := 1 ns;
+      PWR_SYNC_INIT_G         : slv(2 downto 0)       := "110";
       ROW_ADDR_BITS_G         : integer range 3 to 8  := 7;
       SIM_PGP_PORT_NUM_G      : integer               := 7000;
       SIM_ETH_SRP_PORT_NUM_G  : integer               := 8000;
@@ -103,9 +104,9 @@ architecture rtl of BicepRowBoardSim is
    signal pwrScl           : sl;
    signal pwrSda           : sl;
    signal anaPwrEn         : sl := '0';
-   signal pwrSyncA         : sl := '1';
-   signal pwrSyncB         : sl := '1';
-   signal pwrSyncC         : sl := '1';
+   signal pwrSyncA         : sl := PWR_SYNC_INIT_G(0);
+   signal pwrSyncB         : sl := PWR_SYNC_INIT_G(1);
+   signal pwrSyncC         : sl := PWR_SYNC_INIT_G(2);
    signal sfpScl           : slv(1 downto 0);
    signal sfpSda           : slv(1 downto 0);
    signal railGood         : slv(10 downto 0) := (others => '0');
@@ -166,6 +167,7 @@ begin
 
    U_DUT : entity warm_tdm.BicepRowBoard
       generic map (
+         PWR_SYNC_INIT_G         => PWR_SYNC_INIT_G,
          SIMULATION_G            => true,
          SIMULATE_PGP_G          => false,
          BUILD_INFO_G            => BUILD_INFO_C,

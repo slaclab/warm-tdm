@@ -179,11 +179,13 @@ The common nominal band is therefore **1.0–1.2 MHz**. At TimingTx's fixed
 gives **1.096491 MHz**, with 456 ns half-cycles. This choice uses the timing
 clock, not the configurable AXI clock frequency. The legacy divider is unchanged.
 
-The `bicep-support` implementation accepts HIGH/OSC and rejects LOW/reserved
-modes. It applies mode changes at half-period boundaries and permits divider
-changes/resets only after all outputs return HIGH. This retains the sequence
-synchronization contract while avoiding truncated low pulses during ordinary
-reconfiguration. Clock-manager reset returns the outputs HIGH asynchronously.
+The initial `bicep-support` implementation accepted HIGH/OSC on all groups.
+That static-A policy was superseded by the
+[confirmed digital XOR rework](bicep-fpga-loading.md#confirmed-loading-and-startup-mechanism):
+the current profile accepts A LOW/OSC and B/C HIGH/OSC. Mode changes apply at
+half-period boundaries; divider changes/resets require A LOW, B/C HIGH and
+`PwrSyncIdle=1`. Clock-manager reset restores those static levels asynchronously.
+The divider band below still depends on the fitted regulator settings.
 These settings target October's shown values, not June's 27.4k/2.2 MHz variant;
 component population and physical waveform acceptance remain hardware checks.
 

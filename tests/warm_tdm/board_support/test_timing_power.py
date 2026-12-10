@@ -92,6 +92,17 @@ def timing_compiled(tmp_path_factory):
     return build
 
 
-@pytest.mark.parametrize("bicep", [False, True], ids=["Rev1", "Bicep"])
-def test_timing_power(timing_compiled, bicep):
-    run_cocotb(timing_compiled, bicep, "TimingPowerTb", "timing_power_cocotb", 1)
+@pytest.mark.parametrize("bicep,init", [(False, 4)] + [(True, value) for value in range(8)],
+                         ids=["Rev1"] + [f"Bicep-CBA-{value:03b}" for value in range(8)])
+def test_timing_power(timing_compiled, bicep, init):
+    run_cocotb(timing_compiled, bicep, "TimingPowerTb", "timing_power_cocotb", 1,
+               pwr_sync_init=init)
+
+
+def test_legacy_sync_init_override_rejected(timing_compiled):
+    result = subprocess.run([
+        "ghdl", "-r", *FLAGS, "TimingPowerTb", "-gBOARD_TYPE_G=REV1_C",
+        "-gPWR_SYNC_INIT_VALUE_G=7", "--assert-level=error", "--stop-time=1ns",
+    ], cwd=timing_compiled, text=True, capture_output=True, timeout=30)
+    assert result.returncode != 0
+    assert "Legacy power-sync behavior requires" in result.stdout + result.stderr

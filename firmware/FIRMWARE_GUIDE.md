@@ -140,12 +140,29 @@ simulation, build and hardware acceptance belongs to
 [workstream handoff](../docs/plans/bicep-support/README.md).
 
 `TimingTx` delegates its physical regulator outputs to `WarmTdmPowerSync`.
-BICEP supports HIGH and OSC, with HIGH initial/reset values on all three pins.
+`PWR_SYNC_INIT_G : slv(2 downto 0)` selects static/reset pin levels in **C/B/A**
+order. It propagates from `BicepColumnBoard` / `BicepRowBoard` through the shared
+board/core/timing hierarchy to the output registers. Current BICEP targets
+explicitly select `PWR_SYNC_INIT_G=3'b110`: A LOW, B/C HIGH. Digital U30A/B/C XOR
+gates require A LOW to keep supplies enabled with ENABLE high; see the
+[confirmed rework record](../docs/reference/bicep-fpga-loading.md#confirmed-loading-and-startup-mechanism).
+A future revision that restores the original static polarity can select
+`3'b111` in its target once its circuit is confirmed, without changing shared
+RTL. This does not establish that revision's hardware qualification.
+
+The generic also selects mode-register reset values, the accepted BICEP static
+mode for each group, and the static levels required for `PwrSyncIdle`. Each
+BICEP group accepts its configured static level or OSC; the opposite static
+level and reserved modes are rejected. It does not invert OSC phase. Legacy
+Rev1 retains its fixed `"100"` reset profile and existing mode behavior; overriding
+that profile is rejected during elaboration/simulation.
+
 Both profiles use asynchronous assertion at the power-output registers, with
 reset release synchronized by the clock manager. Legacy retains A/B LOW and C
 HIGH reset levels, now applied even with a stopped clock. Reset assertion may
 truncate an OSC pulse; a stopped clock without reset is not independently detected.
-HIGH selects internal switching for the TPS62913 groups and spread-spectrum
+For the current reworked profile, the static levels select free-running digital
+supplies, internal switching for the analog TPS62913 group and spread-spectrum
 switching for the LTM8003 group. Analog regulators remain behind `ANA_PWR_EN`.
 This does not establish pre-configuration bootstrap or fitted enable strapping.
 
@@ -157,12 +174,13 @@ resistor imply a common nominal 1.0–1.2 MHz synchronization band. The fixed
 June's 2.2 MHz population is a different profile and is not supported by these
 settings; fitted values still need checking before hardware loading.
 
-The [timing registers](common/TimingProtocol.md#power-sync-outputs) reject LOW,
-reserved modes and invalid divider writes with SLVERR. HIGH/OSC transitions
-occur at half-period boundaries and OSC channels share a phase. Divider writes,
-including counter resets, require all modes HIGH and `PwrSyncIdle=1`. The
+The [timing registers](common/TimingProtocol.md#power-sync-outputs) reject modes
+that conflict with the compiled static levels, reserved modes and invalid divider
+writes with SLVERR. Static/OSC transitions occur at half-period boundaries and
+OSC channels share a phase. Divider writes, including counter resets, require
+all configured static modes and `PwrSyncIdle=1`. The
 internal sequence-boundary synchronization retains its half-period rollover
-semantics, including when the physical outputs are HIGH.
+semantics, including when the physical outputs are static.
 
 BICEP resets the analog-power *request* to zero and initially holds all `ampPdB` outputs low.
 An explicit analog request still uses the existing timing-lock enable condition.
@@ -179,7 +197,7 @@ meanings; carrier identity is a compiled profile, not a physical-board probe.
 | Relative offset | Field | Meaning |
 | --- | --- | --- |
 | `0x30` | CarrierType `[7:0]` | 0 legacy profile, 1 BICEP profile |
-| `0x34` | CarrierCapabilities `[31:0]` | Bit 0: rail-good inputs; bit 1: guarded HIGH/OSC regulator SYNC; bit 2: DAC startup; remaining bits reserved zero |
+| `0x34` | CarrierCapabilities `[31:0]` | Bit 0: rail-good inputs; bit 1: guarded static/OSC regulator SYNC; bit 2: DAC startup; remaining bits reserved zero |
 | `0x38` | RailGood `[10:0]` | Independently synchronized raw inputs; zero for legacy profile |
 
 RailGood bits 0 through 10 correspond to 1.0VD, 1.8VD, 1.2MGT, 3.3VD, 3.5VA,
@@ -189,11 +207,24 @@ qualification. The board top must provide the physical signals in this order.
 
 `WarmTdmConfig(boardType='Bicep')` exposes those new registers in Python; the default
 constructor omits them so existing firmware's `ReadAll` does not touch unsupported
-addresses. `TimingTx(boardType='Bicep')` exposes HIGH/OSC modes, divider limits and
-`PwrSyncIdle`, and omits the legacy `AnaPowerOn/Off` commands. These are low-level opt-ins; the complete
+addresses. `TimingTx(boardType='Bicep')` exposes each group's
+static/OSC modes, divider limits and `PwrSyncIdle`, and omits the legacy
+`AnaPowerOn/Off` commands. These are low-level opt-ins; the complete
 BICEP board tree and startup compatibility check remain incomplete. The common
 monitoring profile is available through `WarmTdmCommon(boardType='Bicep')` and
 `WarmTdmCore(boardType='Bicep')`.
+
+Both board families expose `TimingTx.PwrSyncInit` at status word `0x88`, bits
+10:8. Software reads this compiled mask directly; it has no independent default
+mask or older-image fallback. Bit 0 remains the divider-reconfiguration status
+(`PwrSyncIdle`); all other bits are reserved zero. BICEP requires its static
+modes and levels before divider writes, while Rev1 always allows them.
+`PwrSyncStaticLevels` supplies the operating levels used by the group control:
+the compiled mask for BICEP, the existing all-LOW unsynchronized policy for Rev1
+(which differs from Rev1's `"100"` reset mask). Raw mode enums expose physical
+LOW/HIGH/OSC choices; RTL continues to reject the opposite static level on BICEP.
+The group control commits all three modes together and uses each board's own
+profile. Software and firmware must be updated together for this register contract.
 
 XADC routing now uses `WarmTdmXadcWiring`, with the same mapping generics that
 select the sequencer channels. Defaults preserve the former hardcoded legacy

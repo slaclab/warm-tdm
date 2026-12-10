@@ -38,6 +38,8 @@ entity Timing is
    generic (
       TPD_G                  : time                  := 1 ns;
       BOARD_TYPE_G           : WarmTdmBoardType      := REV1_C;
+      -- Static/reset pin levels, bits 2:0 = C/B/A.
+      PWR_SYNC_INIT_G        : slv(2 downto 0)       := ite(BOARD_TYPE_G = BICEP_C, "110", "100");
       TIMING_RX_CLK_INVERT_G : boolean               := false;
       SIMULATION_G           : boolean               := false;
       RING_ADDR_0_G          : boolean               := false;
@@ -76,9 +78,9 @@ entity Timing is
       timingTxClkN  : out sl;
       timingTxDataP : out sl;
       timingTxDataN : out sl;
-      pwrSyncA      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncB      : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncC      : out sl := '1';
+      pwrSyncA      : out sl := PWR_SYNC_INIT_G(0);
+      pwrSyncB      : out sl := PWR_SYNC_INIT_G(1);
+      pwrSyncC      : out sl := PWR_SYNC_INIT_G(2);
 
       -- XBAR select
       xbarDataSel   : out slv(1 downto 0) := ite(RING_ADDR_0_G, "11", "00");
@@ -227,6 +229,7 @@ begin
 
    U_TimingTx_1 : entity warm_tdm.TimingTx
       generic map (
+         PWR_SYNC_INIT_G         => PWR_SYNC_INIT_G,
          BOARD_TYPE_G          => BOARD_TYPE_G,
          TPD_G            => TPD_G,
          SIMULATION_G     => SIMULATION_G,

@@ -24,8 +24,12 @@ def check_controls(sess, args, report, directory):
             require(all(int(v.get()) == int(state) for v in leds), 'LED register fanout mismatch')
             sess.group.PowerSupplySynchronized.set(state)
             for tx in timing:
-                require(all(int(getattr(tx, n).get()) == (2 if state else 0)
-                            for n in ['PwrSyncA', 'PwrSyncB', 'PwrSyncC']), 'Power-sync fanout mismatch')
+                # BICEP advertises a static pin mask; Rev1 retains all-LOW
+                # unsynchronized modes, independently of its reset mask.
+                mask = int(tx.PwrSyncStaticLevels.get()) if not state else 0
+                expected = [2]*3 if state else [(mask >> bit) & 1 for bit in range(3)]
+                require([int(getattr(tx, n).get()) for n in ['PwrSyncA', 'PwrSyncB', 'PwrSyncC']]
+                        == expected, 'Power-sync fanout mismatch')
                 require(bool(tx.PwrSyncEn.get()) == state, 'Power-sync enable mismatch')
         for resistance in [120.0, 250.0]:
             sess.group.CableResistance.set(resistance)

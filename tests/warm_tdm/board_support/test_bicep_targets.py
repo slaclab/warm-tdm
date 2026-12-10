@@ -134,6 +134,7 @@ originalSource "$::DIR_PATH/ruckus.tcl"
     assert f'PROPERTY top {top}' in output
     assert 'PROPERTY generic BUILD_INFO_G=ruckus_build_info ' in output
     assert f'ROW_ADDR_BITS_G={row_bits}' in output
+    assert "PWR_SYNC_INIT_G=3'b110" in output
     assert check_row_depth(target, top, output) == row_bits
     if role != 'row':
         assert f'RING_ADDR_0_G={str(role == "coordinator").lower()}' in output

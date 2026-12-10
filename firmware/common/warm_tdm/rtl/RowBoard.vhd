@@ -43,6 +43,8 @@ entity RowBoard is
    generic (
       TPD_G                   : time                  := 1 ns;
       BOARD_TYPE_G            : WarmTdmBoardType      := REV1_C;
+      -- Static/reset pin levels, bits 2:0 = C/B/A.
+      PWR_SYNC_INIT_G         : slv(2 downto 0)       := ite(BOARD_TYPE_G = BICEP_C, "110", "100");
       TIMING_RX_CLK_INVERT_G  : boolean               := false;
       SIMULATION_G            : boolean               := false;
       SIMULATE_PGP_G          : boolean               := true;
@@ -131,9 +133,9 @@ entity RowBoard is
       anaPwrEn : out sl := ite(BOARD_TYPE_G = BICEP_C, '0', '1');
 
       -- VR Synchronization
-      pwrSyncA : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncB : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncC : out sl := '1';
+      pwrSyncA : out sl := PWR_SYNC_INIT_G(0);
+      pwrSyncB : out sl := PWR_SYNC_INIT_G(1);
+      pwrSyncC : out sl := PWR_SYNC_INIT_G(2);
 
       -- LEMO IO
       lemoIn  : in  slv(1 downto 0);
@@ -328,6 +330,7 @@ begin
    -------------------------------------------------------------------------------------------------
    U_WarmTdmCore_1 : entity warm_tdm.WarmTdmCore
       generic map (
+         PWR_SYNC_INIT_G         => PWR_SYNC_INIT_G,
          TPD_G                   => TPD_G,
          BOARD_TYPE_G                 => BOARD_TYPE_G,
          TIMING_RX_CLK_INVERT_G  => TIMING_RX_CLK_INVERT_G,

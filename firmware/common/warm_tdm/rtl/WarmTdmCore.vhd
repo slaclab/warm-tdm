@@ -37,6 +37,8 @@ entity WarmTdmCore is
    generic (
       TPD_G                   : time                     := 1 ns;
       BOARD_TYPE_G            : WarmTdmBoardType         := REV1_C;
+      -- Static/reset pin levels, bits 2:0 = C/B/A.
+      PWR_SYNC_INIT_G         : slv(2 downto 0)          := ite(BOARD_TYPE_G = BICEP_C, "110", "100");
       TIMING_RX_CLK_INVERT_G  : boolean               := false;
       LOC_XADC_AUX_CHANS_G    : IntegerArray(5 downto 0) := localXadcChannels(BOARD_TYPE_G);
       FE_XADC_AUX_CHANS_G     : IntegerArray(1 downto 0) := frontEndXadcChannels(BOARD_TYPE_G);
@@ -124,9 +126,9 @@ entity WarmTdmCore is
       anaPwrEn : out sl := '0';
 
       -- VR Synchronization
-      pwrSyncA : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncB : out sl := ite(BOARD_TYPE_G = BICEP_C, '1', '0');
-      pwrSyncC : out sl := '1';
+      pwrSyncA : out sl := PWR_SYNC_INIT_G(0);
+      pwrSyncB : out sl := PWR_SYNC_INIT_G(1);
+      pwrSyncC : out sl := PWR_SYNC_INIT_G(2);
 
       -- XADC
       localThermistorP : in slv(5 downto 0);
@@ -351,6 +353,7 @@ begin
    -------------------------------------------------------------------------------------------------
    U_Timing_1 : entity warm_tdm.Timing
       generic map (
+         PWR_SYNC_INIT_G         => PWR_SYNC_INIT_G,
          TPD_G                  => TPD_G,
          BOARD_TYPE_G                => BOARD_TYPE_G,
          TIMING_RX_CLK_INVERT_G => TIMING_RX_CLK_INVERT_G,

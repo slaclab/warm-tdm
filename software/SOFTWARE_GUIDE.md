@@ -81,6 +81,35 @@ and `beta` (K). Providing one adds the corresponding temperature links. The
 model assumes the thermistor to ground and series resistor to excitation;
 out-of-range divider voltages return NaN. Confirm population before calibration.
 
+## Power-sync profiles
+
+Both Rev1 and BICEP expose `TimingTx.PwrSyncInit` at `0x88[10:8]`, reporting the
+firmware's `PWR_SYNC_INIT_G` reset mask in C/B/A bit order. Current reworked C00
+BICEP targets use `0b110`; a future all-HIGH circuit can use `0b111`. Rev1 reports
+its fixed `0b100` reset mask. See the
+[firmware contract](../firmware/common/TimingProtocol.md#power-sync-outputs).
+
+Software reads the compiled mask directly. There is no constructor mask,
+validity flag, or fallback for older images; matching firmware is required.
+All three-bit masks, including zero, are valid. Read errors propagate without
+issuing mode writes. These read-only `NoConfig` fields describe the firmware,
+not an independently detected physical board revision.
+
+`PwrSyncStaticLevels.get()` provides the operating levels used by
+`Group.PowerSupplySynchronized=False`: the compiled mask for BICEP, or the
+established all-LOW unsynchronized policy for Rev1. Rev1's reset level for C
+remains HIGH; the new readback does not change that operating policy.
+`True` selects OSC on all three groups. `TimingTx.setPowerSync()` stages all
+fields and commits one mode word, avoiding invalid intermediate combinations.
+Mixed profiles can coexist in a group. Neither operation changes analog power
+enable. `write=False` uses cached readback and performs no bus transactions;
+read `PwrSyncInit` first when staging settings for a newly connected image.
+
+Raw `PwrSyncA/B/C` retain numeric LOW/HIGH/OSC modes. The BICEP hardware guard
+rejects a static choice that conflicts with the compiled profile. Firmware must
+be built for the actual board circuit; changing software cannot change FPGA
+startup levels.
+
 ## Bicep column front end
 
 Use `warm_tdm.BicepColumnBoard` with `warm_tdm.BicepColumnFeb`. The server/GUI

@@ -43,7 +43,7 @@ class HwSetupMixin:
         """Set power-supply synchronization mode on all boards.
 
         ``sync_mode`` truthy => synchronized (PwrSyncA/B/C=OSC, PwrSyncEn on);
-        falsy => unsynchronized (all LOW, PwrSyncEn off).
+        falsy => unsynchronized (board-specific static levels, PwrSyncEn off).
 
         Delegates to the Group ``PowerSupplySynchronized`` variable, which owns
         the broadcast (issue #83, G4). Kept as a thin ``operations`` convenience

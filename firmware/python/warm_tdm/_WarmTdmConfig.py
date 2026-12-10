@@ -95,7 +95,7 @@ class WarmTdmConfig(pr.Device):
             self.add(pr.RemoteVariable(
                 name='CarrierCapabilities', mode='RO', offset=0x34, bitSize=32,
                 base=pr.UInt, disp='0x{:08x}', groups=['NoConfig'],
-                description='Bit 0: rail-good inputs. Bit 1: guarded HIGH/OSC regulator SYNC. '
+                description='Bit 0: rail-good inputs. Bit 1: guarded static/OSC regulator SYNC. '
                             'Bit 2: rail-qualified DAC startup.'))
             self.add(pr.RemoteVariable(
                 name='RailGood', mode='RO', offset=0x38, bitSize=11,

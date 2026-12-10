@@ -85,7 +85,7 @@ architecture rtl of WarmTdmConfig is
 
    signal tempAlertSync    : sl;
    constant CARRIER_TYPE_C : slv(7 downto 0) := toSlv(ite(BOARD_TYPE_G = BICEP_C, 1, 0), 8);
-   -- Bit 0: rail-good; bit 1: guarded HIGH/OSC SYNC; bit 2: DAC startup.
+   -- Bit 0: rail-good; bit 1: guarded static/OSC SYNC; bit 2: DAC startup.
    constant CARRIER_CAPS_C : slv(31 downto 0) := toSlv(ite(BOARD_TYPE_G = BICEP_C, 7, 0), 32);
 
 begin

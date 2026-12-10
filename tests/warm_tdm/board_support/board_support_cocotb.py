@@ -124,8 +124,8 @@ async def config_reset_status_and_compatibility(dut):
 async def power_modes_reset_and_stopped_clock(dut):
     await setup(dut)
     # Both profiles must reach their reset levels without a power-clock edge.
-    assert int(dut.powerout.value) == (7 if BICEP else 4)
-    levels = [1, 1, 1] if BICEP else [0, 0, 1]
+    assert int(dut.powerout.value) == (6 if BICEP else 4)
+    levels = [0, 1, 1] if BICEP else [0, 0, 1]
     phase = 1
     for modes in itertools.product(range(4), repeat=3):
         dut.cfga.value, dut.cfgb.value, dut.cfgc.value = modes
@@ -134,16 +134,16 @@ async def power_modes_reset_and_stopped_clock(dut):
             dut.pulse.value = pulse
             await Timer(3, unit="ns")
             if reset:
-                assert int(dut.powerout.value) == (7 if BICEP else 4)  # no clock edge required
+                assert int(dut.powerout.value) == (6 if BICEP else 4)  # no clock edge required
             dut.powerclk.value = 1
             await Timer(3, unit="ns")
             if BICEP:
                 if pulse:
                     phase ^= 1
-                    levels = [phase if mode == 2 else 1 for mode in modes]
+                    levels = [phase if mode == 2 else int(i != 0) for i, mode in enumerate(modes)]
                 if reset:
                     phase = 1
-                    levels = [1, 1, 1]
+                    levels = [0, 1, 1]
             else:
                 for i, mode in enumerate(modes):
                     if mode == 0: levels[i] = 0
@@ -156,7 +156,7 @@ async def power_modes_reset_and_stopped_clock(dut):
             await Timer(3, unit="ns")
     dut.rst.value = 1
     await Timer(100, unit="ns")
-    assert int(dut.powerout.value) == (7 if BICEP else 4)
+    assert int(dut.powerout.value) == (6 if BICEP else 4)
 
 
 @cocotb.test()

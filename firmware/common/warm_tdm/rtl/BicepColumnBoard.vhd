@@ -22,6 +22,8 @@ use warm_tdm.WarmTdmPkg.all;
 entity BicepColumnBoard is
    generic (
       TPD_G                   : time                  := 1 ns;
+      -- Reworked C00 default; bits 2:0 = C/B/A.
+      PWR_SYNC_INIT_G         : slv(2 downto 0)       := "110";
       TIMING_RX_CLK_INVERT_G  : boolean               := true;
       SIMULATION_G            : boolean               := false;
       SIMULATE_PGP_G          : boolean               := true;
@@ -74,9 +76,9 @@ entity BicepColumnBoard is
       pwrScl             : inout sl;
       pwrSda             : inout sl;
       anaPwrEn           : out   sl               := '0';
-      pwrSyncA           : out   sl               := '1';
-      pwrSyncB           : out   sl               := '1';
-      pwrSyncC           : out   sl               := '1';
+      pwrSyncA           : out   sl               := PWR_SYNC_INIT_G(0);
+      pwrSyncB           : out   sl               := PWR_SYNC_INIT_G(1);
+      pwrSyncC           : out   sl               := PWR_SYNC_INIT_G(2);
       sfpScl             : inout slv(1 downto 0);
       sfpSda             : inout slv(1 downto 0);
       railGood           : in    slv(10 downto 0) := (others => '0');
@@ -177,6 +179,7 @@ begin
 
    U_Application : entity warm_tdm.ColumnBoard
       generic map (
+         PWR_SYNC_INIT_G         => PWR_SYNC_INIT_G,
          TPD_G                   => TPD_G,
          BOARD_TYPE_G                 => BICEP_C,
          TIMING_RX_CLK_INVERT_G  => TIMING_RX_CLK_INVERT_G,
