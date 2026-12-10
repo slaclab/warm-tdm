@@ -1,6 +1,5 @@
 channels:
   - conda-forge
-  - tidair-tag
 dependencies:
   - python
   - gcc_linux-64
@@ -27,7 +26,7 @@ dependencies:
   - sqlalchemy
   - pydm
   - matplotlib
-  - rogue>=v6.15.0
+  - slac-rogue>=6.15.0
   - jupyterlab
   - simple-pid
   - sympy
