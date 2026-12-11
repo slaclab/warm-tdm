@@ -153,7 +153,7 @@ For detailed firmware conventions, see [`firmware/FIRMWARE_GUIDE.md`](firmware/F
   live in `formats.py`. (Formerly the `warm_tdm_jupyter` package.)
 - **Device file naming**: Underscore prefix (`_AdcDsp.py`), exported via `__init__.py`
 - **Device pattern**: Classes inherit `pr.Device`, registers defined as `pr.RemoteVariable(offset=..., bitSize=..., bitOffset=...)`
-- **Commands**: `pr.RemoteCommand` with function callbacks
+- **Commands**: `@self.command()` for software commands; `pr.RemoteCommand` with function callbacks for register-backed commands
 - **Hierarchy**: `GroupRoot` → `Group` → `HardwareGroup` → board devices → sub-devices
 - **Tuning**: Long-running algorithms implemented as `pr.Process` devices (start/stop/status)
 - **GUI**: PyDM-based widgets in `software/python/warm_tdm_api/widgets/`
@@ -166,6 +166,68 @@ Git; see [`docs/notebook-runs.md`](docs/notebook-runs.md). Historical notebook
 outputs are preserved under `docs/reference/measurements/`.
 
 For detailed software conventions, see [`software/SOFTWARE_GUIDE.md`](software/SOFTWARE_GUIDE.md).
+
+### PyRogue Coding Style
+
+Apply these rules to new and substantially reworked PyRogue device/tree code in
+both `firmware/python/warm_tdm` and `software/python/warm_tdm_api`. Operations,
+analysis, tests and GUI helpers retain their surrounding Python conventions.
+Preserve existing public names and constructor arguments, and avoid unrelated
+restyling. Existing files contain variations; use the rules below for new code.
+
+- **Explicit tree declarations**: Prefer direct
+  `self.add(pr.RemoteVariable(...))`, `self.add(pr.LinkVariable(...))` and
+  `self.add(SomeDevice(...))` declarations. Use loops for repeated channels.
+  Helpers should encapsulate meaningful shared behavior while keeping the
+  resulting tree easy to understand.
+- **Declaration formatting**: Put one keyword argument per line for variables,
+  commands and child devices. Use spaces around `=` and align the `=` signs
+  within each declaration block. Use single-quoted strings by default. Close
+  the declaration with `))` on the final argument line.
+- **Whitespace and readability**: Always put a blank line between Variable
+  declarations, including RemoteVariable, LocalVariable and LinkVariable.
+  Also separate command and child-device declarations with blank lines. Be
+  liberal with blank lines throughout device code: separate logical steps,
+  callback definitions and their declarations, and groups of related nodes.
+  Favor readable spacing over compact blocks of code.
+- **Naming**: Use PascalCase for classes and tree node names, such as
+  `BoardMonitor`, `SnapshotValid` and `ReadMeasurements`. Use lowerCamelCase
+  for new device methods, callbacks and internal state, with a leading
+  underscore for private implementation details, such as `_addMeasurement`
+  and `_readLock`. Preserve names required by Rogue overrides and existing APIs.
+- **Callbacks**: Keep callbacks close to the declarations that use them.
+  Small callbacks used by one variable can be nested functions in `__init__`.
+  Use lambdas for simple expressions or forwarding, named functions for
+  multi-step logic, and methods when behavior is shared or substantial.
+  Explicitly bind loop indices in callbacks to avoid late-binding errors.
+- **Tree access and commands**: Prefer attribute and indexed tree access when
+  names are known (`self.Temperatures`, `self.Rails[index]`); use `nodes[name]`
+  for dynamic lookup. Define software commands with `@self.command()` and
+  register-backed commands with `pr.RemoteCommand`. Introduce a separate
+  method behind a software command only for a concrete reason, such as reuse.
+- **Linked variables**: Declare dependencies for derived values and propagate
+  `read`, `write` and `index` as appropriate. Make deliberate cached-value
+  access apparent in the code. Keep units, display formatting, descriptions
+  and configuration groups with the declaration.
+
+Example declaration layout:
+
+```python
+self.add(pr.LocalVariable(
+    name        = 'SnapshotValid',
+    description = 'True after a complete successful ReadMeasurements; '
+                  'false during a read or after failure.',
+    value       = False,
+    mode        = 'RO',
+    groups      = ['NoConfig']))
+
+self.add(pr.LocalVariable(
+    name        = 'LastUpdate',
+    description = 'UTC completion time of the last successful snapshot.',
+    value       = '',
+    mode        = 'RO',
+    groups      = ['NoConfig']))
+```
 
 ## Build System
 
