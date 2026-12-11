@@ -10,6 +10,15 @@ import math
 import pyrogue as pr
 
 
+# Nominal BICEP divider values: FPGA PDF p43; column PDF p8 / row PDF p73.
+# Thermistors provisionally use the legacy board's 10 kohm, Beta=3750 K model.
+# V3_3VAD is treated as nominally 3.3 V; fitted parts/excitation may be overridden.
+_BICEP_LOCAL_THERMISTOR_CALIBRATION = dict(
+    excitation=1.0, seriesResistance=10000.0, nominalResistance=10000.0, beta=3750.0)
+_BICEP_FE_THERMISTOR_CALIBRATION = dict(
+    excitation=3.3, seriesResistance=56200.0, nominalResistance=10000.0, beta=3750.0)
+
+
 class BoardTemp(pr.Device):
     """Board sensors plus six local and two front-end thermistor channels."""
 
@@ -34,6 +43,10 @@ class BoardTemp(pr.Device):
         if boardType == 'Bicep':
             if tmp451 is None or sa56004x is not None:
                 raise ValueError('Bicep BoardTemp requires TMP451 only')
+            if localThermistorCalibration is None:
+                localThermistorCalibration = _BICEP_LOCAL_THERMISTOR_CALIBRATION
+            if feThermistorCalibration is None:
+                feThermistorCalibration = _BICEP_FE_THERMISTOR_CALIBRATION
             localThermistorCalibration = self._validate_thermistor_calibration(localThermistorCalibration)
             feThermistorCalibration = self._validate_thermistor_calibration(feThermistorCalibration)
         elif sa56004x is None or tmp451 is not None:
@@ -65,8 +78,7 @@ class BoardTemp(pr.Device):
                 variable     = tmp451.LocalTemperature,
             ))
 
-            # Keep all voltage links before the optional temperature links.
-            # Voltages remain available without thermistor calibration.
+            # Keep the measured voltages available alongside temperatures.
             for prefix, nodes in (('Local', local), ('Fe', fe)):
                 for index, node in enumerate(nodes):
                     self.add(pr.LinkVariable(
@@ -80,15 +92,20 @@ class BoardTemp(pr.Device):
                 ('Local', local, localThermistorCalibration),
                 ('Fe', fe, feThermistorCalibration),
             ):
-                if calibration is not None:
-                    for index, node in enumerate(nodes):
-                        self.add(pr.LinkVariable(
-                            name         = f'{prefix}Thermistor{index}',
-                            mode         = 'RO',
-                            units        = 'degC',
-                            dependencies = [node],
-                            linkedGet    = self._thermistor_getter(node, calibration),
-                        ))
+                for index, node in enumerate(nodes):
+                    self.add(pr.LinkVariable(
+                        name         = f'{prefix}Thermistor{index}',
+                        description  = (
+                            f'Thermistor temperature using {calibration["excitation"]:g} V excitation, '
+                            f'{calibration["seriesResistance"]:g} ohm pullup, '
+                            f'{calibration["nominalResistance"]:g} ohm at 25 degC and '
+                            f'Beta {calibration["beta"]:g} K.'),
+                        mode         = 'RO',
+                        units        = 'degC',
+                        disp         = '{:0.3f}',
+                        dependencies = [node],
+                        linkedGet    = self._thermistor_getter(node, calibration),
+                    ))
 
         elif boardType == 'Rev1':
             self.add(pr.LinkVariable(

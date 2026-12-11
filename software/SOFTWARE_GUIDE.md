@@ -42,9 +42,35 @@ the same profile to common configuration and timing. Defaults retain the legacy
 tree. `BicepColumnBoard` and `BicepRowBoard` assemble the application profiles
 described below. Automatic carrier compatibility checks remain separate work.
 
+For a board overview in the GUI, open `WarmTdmCommon.BoardMonitor` and execute
+`ReadMeasurements`. This BICEP device publishes a snapshot containing:
+
+- `Temperatures`: FPGA XADC and TMP451 temperatures, board TMP451 temperature,
+  thermistor voltages and thermistor temperatures.
+- `FpgaSupplies`: XADC `VccInt`, `VccAux` and `VccBram` voltages.
+- `Rails[0]`–`Rails[7]`: rail name, bus voltage, sense voltage, current and power;
+  U26 channels first, then U28 channels, in each chip's channel order.
+
+Measurements start as NaN. `SnapshotValid` becomes true after a complete read;
+`LastUpdate` records its UTC completion time. A failed read propagates the error,
+sets `SnapshotValid=False` and records `LastError`, retaining the previous
+snapshot values and timestamp. Validity describes read completion, not rail
+health or measurement age. Check the timestamp when using cached values.
+Unknown shunts and disabled PAC channels can still produce NaN in a valid snapshot.
+Only a successful complete read replaces the snapshot. Source drivers and the
+existing `BoardTemp` view remain available for individual inspection.
+
+`BoardMonitor.ReadMeasurements` refreshes both PAC1954s, reads paired TMP451
+temperatures and reads the selected XADC measurements. It reuses the driver and
+`BoardTemp` conversions. The snapshot is sequential across devices. Reading its
+display variables or using generic Read All does not refresh this snapshot;
+there is no automatic aggregate polling. Its only hardware writes are PAC
+REFRESH_V commands, which do not reset accumulators or apply pending settings.
+
 With the common device attached to a running Rogue root:
 
 ```python
+overview = common.BoardMonitor.ReadMeasurements()  # temperatures, fpgaSupplies, rails
 snapshot = common.ReadMonitors()  # U26, U28, temperature dictionaries
 rails = common.Pac1954_U26.ReadMeasurements()
 temperatures = common.Tmp451.ReadTemperatures()
@@ -65,20 +91,42 @@ separate write addresses. No startup writes change thermal thresholds; wait
 for a new conversion after changing temperature range. Raw expert accesses
 must not run concurrently with the paired read operation.
 
-Supply `pacShunts=[[...four U26 resistances...], [...four U28 resistances...]]`
-in ohms to either common/core constructor. Unknown shunts produce NaN current
-and power; bus and sense voltages remain available. Rail labels follow the
-schematic; U28 channel four measures the negative converter's **input**, not
-its negative output voltage. Fitted values and LTC4151 rail association still
-need bench confirmation.
+BICEP defaults use these shunt resistances in channel order:
+
+| Monitor | Rails | Shunts (mohm) |
+|---|---|---|
+| U26 | 1.0VD, 1.8VD, 3.3VD, AUX_3.3V | 25, 50, 25, 25 |
+| U28 | 3.5VA, 2.0VA, 5.3VA, negative converter input | 25, 50, 25, 50 |
+
+These follow the FPGA schematic PDF p10 table, with R187=25 mohm from its
+symbol and the user-selected R197A=25 mohm substitution for the table's
+10 mohm value. The user believes 25 mohm was fitted because 10 mohm was
+unavailable; this is the working scale rather than independently verified
+population. The repeated R197 symbol values in the export are not used.
+
+Override with `pacShunts=[[...four U26 resistances...], [...four U28 resistances...]]`
+in **ohms** on the BICEP board, common or core constructor. Top-level `None`
+selects the defaults; an explicit `None` for a chip or channel leaves its shunt
+unknown and produces NaN current/power while retaining bus/sense voltages.
+U28 channel four measures the negative converter's **input**, not its negative
+output voltage. LTC4151 rail association still needs bench confirmation.
 
 BICEP local thermistor channels are `[0, 8, 1, 9, 2, 10]`, front-end channels
-`[3, 11]`. `BoardTemp` exposes `LocalThermistorVoltage0`–`5` and
-`FeThermistorVoltage0`–`1` without assuming legacy excitation. Optional
-`localThermistorCalibration` / `feThermistorCalibration` dictionaries contain
+`[3, 11]`. `BoardTemp` and `BoardMonitor.Temperatures` expose
+`LocalThermistor0`–`5` and `FeThermistor0`–`1` in degC, alongside
+`LocalThermistorVoltage0`–`5` and `FeThermistorVoltage0`–`1` in volts.
+The BICEP defaults use nominal 10 kohm thermistors at 25 degC with Beta 3750 K,
+provisionally assuming the same thermistors as the older board. Divider values
+follow FPGA schematic PDF p43 (1.0 V, 10 kohm pullups) and column PDF p8 / row
+PDF p73 (56.2 kohm pullups to `V3_3VAD`, treated as nominally 3.3 V). These are
+nominal temperature estimates, not a measured calibration or confirmation of
+the fitted thermistor part. Rev1 conversions are unchanged.
+
+Optional `localThermistorCalibration` / `feThermistorCalibration` dictionaries
+override the corresponding defaults; `None` selects the defaults. They contain
 `excitation` (V), `seriesResistance` and `nominalResistance` (ohms at 25 °C),
-and `beta` (K). Providing one adds the corresponding temperature links. The
-model assumes the thermistor to ground and series resistor to excitation;
+and `beta` (K). The model assumes the thermistor to ground and series resistor
+to excitation;
 out-of-range divider voltages return NaN. Confirm population before calibration.
 
 ## Power-sync profiles

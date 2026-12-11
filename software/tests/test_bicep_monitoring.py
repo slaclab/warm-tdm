@@ -22,14 +22,25 @@ pr = pytest.importorskip('pyrogue')
 rim = pytest.importorskip('rogue.interfaces.memory')
 
 
-class ZeroMemory(rim.Slave):
+class MonitorMemory(rim.Slave):
     def __init__(self):
         super().__init__(4, 0x1000)
+        self.values = {}
+        self.accesses = []
+        self.fail = None
 
     def _doTransaction(self, transaction):
         with transaction.lock():
-            if transaction.type() not in (rim.Write, rim.Post):
-                transaction.setData(bytes(transaction.size()), 0)
+            address = transaction.address()
+            writing = transaction.type() in (rim.Write, rim.Post)
+            self.accesses.append((writing, address))
+            if address == self.fail:
+                transaction.error('Injected monitor failure')
+                return
+            if not writing:
+                data = b''.join(self.values.get(address+i, 0).to_bytes(4, 'little')
+                                for i in range(0, transaction.size(), 4))
+                transaction.setData(data, 0)
             transaction.done()
 
 
@@ -38,7 +49,7 @@ def drivers(monkeypatch):
     package = ModuleType('warm_tdm')
     package.__path__ = [str(Path(__file__).resolve().parents[2] / 'firmware/python/warm_tdm')]
     monkeypatch.setitem(sys.modules, 'warm_tdm', package)
-    for name in ('WarmTdmConfig', 'BoardTemp', 'WarmTdmCommon', 'TimingRx',
+    for name in ('WarmTdmConfig', 'BoardTemp', 'BoardMonitor', 'WarmTdmCommon', 'TimingRx',
                  'TimingTx', 'Timing', 'ComCore', 'WarmTdmCore'):
         moduleName = 'warm_tdm._' + name
         # Restore imported module state at teardown as well as the package.
@@ -48,7 +59,7 @@ def drivers(monkeypatch):
             if isinstance(value, type) and value.__module__ == moduleName:
                 setattr(package, key, value)
     yield package
-    for name in ('WarmTdmConfig', 'BoardTemp', 'WarmTdmCommon', 'TimingRx',
+    for name in ('WarmTdmConfig', 'BoardTemp', 'BoardMonitor', 'WarmTdmCommon', 'TimingRx',
                  'TimingTx', 'Timing', 'ComCore', 'WarmTdmCore'):
         sys.modules.pop('warm_tdm._' + name, None)
 
@@ -56,7 +67,8 @@ def drivers(monkeypatch):
 @pytest.mark.parametrize('bicep', [False, True])
 def test_core_monitor_profile(drivers, bicep):
     root = pr.Root(pollEn=False, initRead=False, initWrite=False)
-    core = drivers.WarmTdmCore(boardType='Bicep' if bicep else 'Rev1', memBase=ZeroMemory())
+    memory = MonitorMemory()
+    core = drivers.WarmTdmCore(boardType='Bicep' if bicep else 'Rev1', memBase=memory)
     root.add(core)
     try:
         root.start()
@@ -64,6 +76,7 @@ def test_core_monitor_profile(drivers, bicep):
         assert common.Ltc4151_Digital.offset == 0x3000
         assert common.Ltc4151_Analog.offset == 0x3400
         assert ('Tmp451' in common.nodes) == bicep
+        assert ('BoardMonitor' in common.nodes) == bicep
         assert ('Sa56004x' in common.nodes) != bicep
         assert ('CarrierType' in common.WarmTdmConfig.nodes) == bicep
         assert ('AnaPowerOn' in core.Timing.TimingTx.nodes) != bicep
@@ -73,13 +86,26 @@ def test_core_monitor_profile(drivers, bicep):
             assert common.Tmp451.offset == 0x100000
             assert common.Pac1954_U26.RailName[0].get() == '1.0VD'
             assert common.Pac1954_U28.RailName[3].get() == 'NegativeConverterInput'
-            assert 'LocalThermistor0' not in common.BoardTemp.nodes
+            assert 'LocalThermistor0' in common.BoardTemp.nodes
+            assert 'FeThermistor0' in common.BoardMonitor.Temperatures.nodes
             for prefix, expected in (('Local', [0, 8, 1, 9, 2, 10]), ('Fe', [3, 11])):
                 for i, channel in enumerate(expected):
                     node = common.BoardTemp.nodes[f'{prefix}ThermistorVoltage{i}']
                     assert node.dependencies == [common.Xadc.Aux[channel]]
+            for base in (0x3800, 0x3C00):
+                for channel in range(4):
+                    memory.values[base+4*(0x0B+channel)] = 0x8000  # 50 mV
+                    memory.values[base+4*(0x13+channel)] = 0x4000  # 25 mV average
+                    memory.values[base+4*(0x17+channel)] = 0x40000000
             values = common.ReadMonitors()
-            assert math.isnan(values['U26']['Current[0]'])
+            for chip, expected in (('U26', [2, 1, 2, 2]), ('U28', [2, 1, 2, 1])):
+                monitor = common.nodes[f'Pac1954_{chip}']
+                for channel, current in enumerate(expected):
+                    assert values[chip][f'Current[{channel}]'] == pytest.approx(current)
+                    assert values[chip][f'Power[{channel}]'] == pytest.approx(16*current)
+                    assert monitor.CurrentAverage[channel].get() == pytest.approx(current/2)
+            rails = common.BoardMonitor.ReadMeasurements()['rails']
+            assert [rail['Current'] for rail in rails] == pytest.approx([2, 1, 2, 2, 2, 1, 2, 1])
         else:
             assert common.Sa56004x.offset == 0x100000
             assert 'BoardTempSa56004' in common.BoardTemp.nodes
@@ -99,16 +125,14 @@ def test_thermistor_calibration(drivers, calibrate_local, calibrate_fe):
         boardType='Bicep', local_therm_channels=local_channels, fe_therm_channels=fe_channels,
         localThermistorCalibration=calibration if calibrate_local else None,
         feThermistorCalibration=calibration if calibrate_fe else None)
-    for prefix, channels, calibrated in (
-        ('Local', local_channels, calibrate_local), ('Fe', fe_channels, calibrate_fe),
+    for prefix, channels in (
+        ('Local', local_channels), ('Fe', fe_channels),
     ):
         for i, channel in enumerate(channels):
             voltage_node = common.BoardTemp.nodes[f'{prefix}ThermistorVoltage{i}']
             assert voltage_node.dependencies == [common.Xadc.Aux[channel]]
             temperature_name = f'{prefix}Thermistor{i}'
-            assert (temperature_name in common.BoardTemp.nodes) == calibrated
-            if calibrated:
-                assert common.BoardTemp.nodes[temperature_name].dependencies == [common.Xadc.Aux[channel]]
+            assert common.BoardTemp.nodes[temperature_name].dependencies == [common.Xadc.Aux[channel]]
 
     voltage = pr.LocalVariable(
         name = 'Voltage',
@@ -123,3 +147,135 @@ def test_thermistor_calibration(drivers, calibrate_local, calibrate_fe):
 
         convert = drivers.BoardTemp._thermistor_getter(voltage, calibration)
         assert math.isnan(convert(False))
+
+
+@pytest.mark.parametrize('override', [False, True])
+def test_bicep_thermistor_temperature_snapshot(drivers, override):
+    memory = MonitorMemory()
+    custom = dict(excitation=0.8, seriesResistance=15000,
+                  nominalResistance=10000, beta=3950)
+    common = drivers.WarmTdmCommon(
+        boardType='Bicep', memBase=memory,
+        localThermistorCalibration=custom if override else None,
+        feThermistorCalibration=custom if override else None)
+    root = pr.Root(pollEn=False, initRead=False, initWrite=False)
+    root.add(common)
+    try:
+        root.start()
+        expected = {}
+        for prefix, channels, temperatures, excitation, pullup in (
+            ('Local', [0, 8, 1, 9, 2, 10], [20, 25, 30, 35, 40, 45], 1.0, 10000),
+            ('Fe', [3, 11], [25, 40], 3.3, 56200),
+        ):
+            if override:
+                excitation, pullup = 0.8, 15000
+            for index, (channel, temperature) in enumerate(zip(channels, temperatures)):
+                # Generate ADC codes independently from nominal circuit values.
+                resistance = 10000 * math.exp((3950 if override else 3750) * (
+                    1/(temperature+273.15) - 1/298.15))
+                voltage = excitation * resistance / (pullup+resistance)
+                memory.values[0x1240+4*channel] = round(voltage*4096) << 4
+                expected[f'{prefix}Thermistor{index}'] = temperature
+
+        values = common.BoardMonitor.ReadMeasurements()['temperatures']
+        for name, temperature in expected.items():
+            assert values[name] == pytest.approx(temperature, abs=0.05)
+            assert common.BoardTemp.nodes[name].get(read=False) == values[name]
+            assert common.BoardMonitor.Temperatures.nodes[name].units == 'degC'
+
+        # A shorted input remains unavailable, rather than displaying absolute zero.
+        memory.values[0x1240] = 0
+        values = common.BoardMonitor.ReadMeasurements()['temperatures']
+        assert math.isnan(values['LocalThermistor0'])
+    finally:
+        root.stop()
+
+
+def test_board_snapshot_and_failure_recovery(drivers):
+    memory = MonitorMemory()
+    calibration = dict(excitation=1.0, seriesResistance=10000,
+                       nominalResistance=10000, beta=3750)
+    common = drivers.WarmTdmCommon(
+        boardType='Bicep', memBase=memory, pacShunts=[[0.01]*4, None],
+        local_therm_channels=[10, 2, 9, 1, 8, 0],
+        localThermistorCalibration=calibration)
+    root = pr.Root(pollEn=False, initRead=False, initWrite=False, timeout=1)
+    root.add(common)
+    try:
+        root.start()
+        view = common.BoardMonitor
+        assert memory.accesses == []
+        assert not view.SnapshotValid.get()
+        assert view.LastUpdate.get() == ''
+        assert math.isnan(view.Rails[0].BusVoltage.get())
+        assert math.isnan(view.Temperatures.BoardTempTmp451.get())
+
+        for chip, base in enumerate((0x3800, 0x3C00)):
+            for channel in range(4):
+                memory.values[base+4*(0x07+channel)] = 2048*(4*chip+channel+1)
+                memory.values[base+4*(0x0B+channel)] = 0x8000
+                memory.values[base+4*(0x17+channel)] = 0x40000000
+        memory.values.update({
+            0x100000: 35, 0x100054: 0x40,
+            0x100004: 41, 0x100040: 0x80,
+            0x1200: 2500 << 4, 0x1204: 1365 << 4,
+            0x1208: 2458 << 4, 0x1218: 1366 << 4,
+        })
+        for channel in (0, 8, 1, 9, 2, 10, 3, 11):
+            memory.values[0x1240+4*channel] = (1024+64*channel) << 4
+        memory.values[0x1268] = 2048 << 4  # custom local connector 0 = VAUX10
+
+        result = view.ReadMeasurements()
+        assert view.SnapshotValid.get()
+        assert view.LastUpdate.get()
+        assert view.LastError.get() == ''
+        assert [rail['BusVoltage'] for rail in result['rails']] == list(range(1, 9))
+        assert result['rails'][0]['Current'] == pytest.approx(5)
+        assert result['rails'][0]['Power'] == pytest.approx(80)
+        assert math.isnan(result['rails'][4]['Current'])
+        assert result['rails'][7]['RailName'] == 'NegativeConverterInput'
+        assert result['temperatures']['BoardTempTmp451'] == 35.25
+        assert result['temperatures']['FpgaTempTmp451'] == 41.5
+        assert result['temperatures']['FpgaTempXadc'] == pytest.approx(2500*503.975/4096-273.15)
+        assert result['temperatures']['LocalThermistorVoltage0'] == 0.5
+        assert result['temperatures']['LocalThermistor0'] == pytest.approx(25)
+        assert math.isfinite(result['temperatures']['FeThermistor0'])
+        assert result['fpgaSupplies']['VccInt'] == pytest.approx(1365*3/4096)
+        assert result['fpgaSupplies']['VccAux'] == pytest.approx(2458*3/4096)
+        assert result['fpgaSupplies']['VccBram'] == pytest.approx(1366*3/4096)
+        assert view.Temperatures.BoardTempTmp451.units == 'degC'
+        assert view.Rails[0].Current.units == 'A'
+        # Only REFRESH_V writes; no configuration writes or accumulator reset.
+        assert [address for writing, address in memory.accesses if writing] == [0x387C, 0x3C7C]
+        assert (False, 0x3898) not in memory.accesses  # PAC alert status
+        assert (False, 0x100008) not in memory.accesses  # TMP status
+
+        # Ordinary reads of the view never issue hardware transactions.
+        memory.accesses.clear()
+        assert view.Rails[0].BusVoltage.get(read=True) == 1
+        assert memory.accesses == []
+
+        timestamp = view.LastUpdate.get()
+        memory.values[0x381C] = 4096  # next U26 channel 1 reading = 2 V
+        memory.fail = 0x100000  # fail after both PAC snapshots have updated
+        with pytest.raises(Exception, match='Injected monitor failure'):
+            view.ReadMeasurements()
+        assert not view.SnapshotValid.get()
+        assert view.LastError.get()
+        assert view.LastUpdate.get() == timestamp
+        assert view.Rails[0].BusVoltage.get() == 1
+
+        memory.fail = None
+        result = view.ReadMeasurements()
+        assert view.SnapshotValid.get()
+        assert view.LastError.get() == ''
+        assert result['rails'][0]['BusVoltage'] == 2
+
+        common.Xadc.enable.set(False)
+        memory.accesses.clear()
+        with pytest.raises(RuntimeError, match='Xadc is disabled'):
+            view.ReadMeasurements()
+        assert not view.SnapshotValid.get()
+        assert memory.accesses == []
+    finally:
+        root.stop()

@@ -36,6 +36,7 @@ from ._PidDebuggerFp import *
 from ._PidLockMonitor import *
 from ._PidDebugFilter import *
 from ._BoardTemp import *
+from ._BoardMonitor import *
 from ._Rev1ColumnBoard import *
 from ._BicepColumnBoard import *
 from ._Rev1ColumnAwaXeBoard import *
