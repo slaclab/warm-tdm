@@ -42,8 +42,7 @@ the same profile to common configuration and timing. Defaults retain the legacy
 tree. `BicepColumnBoard` and `BicepRowBoard` assemble the application profiles
 described below. Automatic carrier compatibility checks remain separate work.
 
-For a board overview in the GUI, open `WarmTdmCommon.BoardMonitor` and execute
-`ReadMeasurements`. This BICEP device publishes a snapshot containing:
+`WarmTdmCommon.BoardMonitor` is a live view of the existing sensor drivers:
 
 - `Temperatures`: FPGA XADC and TMP451 temperatures, board TMP451 temperature,
   thermistor voltages and thermistor temperatures.
@@ -51,58 +50,99 @@ For a board overview in the GUI, open `WarmTdmCommon.BoardMonitor` and execute
 - `Rails[0]`–`Rails[7]`: rail name, bus voltage, sense voltage, current and power;
   U26 channels first, then U28 channels, in each chip's channel order.
 
-Measurements start as NaN. `SnapshotValid` becomes true after a complete read;
-`LastUpdate` records its UTC completion time. A failed read propagates the error,
-sets `SnapshotValid=False` and records `LastError`, retaining the previous
-snapshot values and timestamp. Validity describes read completion, not rail
-health or measurement age. Check the timestamp when using cached values.
-Unknown shunts and disabled PAC channels can still produce NaN in a valid snapshot.
-Only a successful complete read replaces the snapshot. Source drivers and the
-existing `BoardTemp` view remain available for individual inspection.
+Measurement `get(read=True)` reads hardware through the source driver.
+`get(read=False)` and `value()` return cached data without I/O. The view also
+supports native Rogue polling and bulk reads, including `ReadDevice(True)` on
+its subgroups. `ReadMeasurements()` refreshes each distinct source block once
+and returns the `temperatures`, `fpgaSupplies` and `rails` dictionaries. A
+single PAC measurement read refreshes the chip and fetches only the requested
+data register. A TMP measurement read acquires only its temperature pair.
+Use the aggregate command when reading several related values to avoid
+repeating the acquisition sequence.
 
-`BoardMonitor.ReadMeasurements` refreshes both PAC1954s, reads paired TMP451
-temperatures and reads the selected XADC measurements. It reuses the driver and
-`BoardTemp` conversions. The snapshot is sequential across devices. Reading its
-display variables or using generic Read All does not refresh this snapshot;
-there is no automatic aggregate polling. Its only hardware writes are PAC
-REFRESH_V commands, which do not reset accumulators or apply pending settings.
+On this branch, the former `SnapshotValid`, `LastUpdate` and `LastError` fields
+have been removed. There is no board-wide snapshot or rollback: values from
+different chips may have different acquisition times. Read errors propagate
+to explicit callers; background polling reports failures through Rogue's log.
+A failed PAC/TMP acquisition invalidates the selected measurements. A range
+change invalidates affected cached readings. Invalid or unread values yield
+NaN until a successful read. Unknown shunts and disabled PAC channels also
+yield NaN. XADC values retain the source driver's cache semantics. Cached
+data alone does not establish freshness or rail health.
 
 With the common device attached to a running Rogue root:
 
 ```python
-overview = common.BoardMonitor.ReadMeasurements()  # temperatures, fpgaSupplies, rails
-snapshot = common.ReadMonitors()  # U26, U28, temperature dictionaries
-rails = common.Pac1954_U26.ReadMeasurements()
-temperatures = common.Tmp451.ReadTemperatures()
+view = common.BoardMonitor
+voltage = view.Rails[0].BusVoltage.get(read=True)
+cached_voltage = view.Rails[0].BusVoltage.get(read=False)
+overview = view.ReadMeasurements()  # temperatures, fpgaSupplies, rails
+view.Temperatures.ReadDevice(True)  # refresh only the temperature view
+view.Rails[0].Current.setPollInterval(1.0)
+root.PollEn.set(True)
 ```
 
-`ReadMeasurements` issues REFRESH_V, waits at least 1 ms, reads the latched
-configuration/ranges and then the enabled channels. Voltage/current/power links
-use this cached snapshot; reading a link does not refresh hardware. `Refresh`
-explicitly applies pending settings and resets accumulators, then waits 1 ms.
-Seven-byte accumulators are not mapped. Raw registers, including read-clear
-alert status, are excluded from bulk operations. Monitoring uses explicit
-commands, not automatic PAC/TMP polling. Snapshots from different devices are
-sequential, not simultaneous. Transport errors propagate to the caller.
+PAC1954 and TMP451 use ordinary RemoteVariables for raw registers and
+LinkVariables for engineering conversions. Each driver's `readBlocks()` owns
+its locked acquisition sequence. Both overrides use the companion Rogue
+`@pr.pollWithReadBlocks` decorator. For each enabled sensor, the poller
+passes its due Blocks to `readBlocks(recurse=False, blocks=...)` once per
+batch. For an explicit `ReadDevice(True)` or `readAndWaitBlocks()` on a
+monitor view, BoardMonitor groups the selected links by source device.
+Recursive reads from an ancestor already visit those sources directly,
+so the view skips a second acquisition. Other devices retain direct
+Block polling unless they opt in.
+
+BICEP boards require a Rogue build with `pyrogue.pollWithReadBlocks`,
+even when polling is disabled. Releases through 6.17.0 lack this decorator.
+Use [Rogue PR #1635](https://github.com/slaclab/rogue/pull/1635) or a build
+that includes the decorator. The `slac-rogue` minimum in `conda.yml` alone
+does not guarantee this feature. On unsupported builds,
+constructing `Pac1954` or `Tmp451` raises `RuntimeError` with the detected
+version and required feature. Rev1 boards use different monitors.
+
+Polling remains opt-in for these sensors. Enabling polling on an engineering
+link propagates its interval to the raw dependencies. To slow or stop all
+active dependency polls on a chip, use its device-level `setPollInterval()`:
+
+```python
+common.Pac1954_U26.setPollInterval(0)  # stop this chip's active polls
+```
+
+Linked interval propagation only requests faster dependency polling;
+`root.PollEn` controls polling globally. Each due batch performs at most one
+measurement acquisition per chip, even when several of its blocks are due.
+
+PAC acquisition issues REFRESH_V, waits at least 1 ms, reads the latched
+configuration/ranges and then the requested registers of enabled channels.
+REFRESH_V preserves accumulators and can activate pending control settings.
+`Refresh()` explicitly applies pending settings and resets accumulators,
+then waits 1 ms. Seven-byte accumulators are not mapped. Whole-device
+acquisition selects only measurement registers. Read-clear alert status and
+configuration writes remain explicit. The source commands
+`common.ReadMonitors()`, `common.Pac1954_U26.ReadMeasurements()` and
+`common.Tmp451.ReadTemperatures()` remain available.
 
 TMP451 reads each high/fractional byte pair consecutively under a driver lock,
 including extended-range conversion. Configuration/limit writes use their
-separate write addresses. No startup writes change thermal thresholds; wait
-for a new conversion after changing temperature range. Raw expert accesses
-must not run concurrently with the paired read operation.
+separate write addresses. No startup writes change thermal thresholds. Wait
+for a new conversion after changing temperature range. Posted raw expert
+writes bypass the read sequence and must not run concurrently with acquisition.
 
 BICEP defaults use these shunt resistances in channel order:
 
 | Monitor | Rails | Shunts (mohm) |
 |---|---|---|
-| U26 | 1.0VD, 1.8VD, 3.3VD, AUX_3.3V | 25, 50, 25, 25 |
-| U28 | 3.5VA, 2.0VA, 5.3VA, negative converter input | 25, 50, 25, 50 |
+| U26 | 1.0VD, 1.8VD, 3.3VD, AUX_3.3V | 25, 25, 25, 25 |
+| U28 | 3.5VA, 2.0VA, 5.3VA, negative converter input | 25, 25, 25, 50 |
 
-These follow the FPGA schematic PDF p10 table, with R187=25 mohm from its
-symbol and the user-selected R197A=25 mohm substitution for the table's
-10 mohm value. The user believes 25 mohm was fitted because 10 mohm was
-unavailable; this is the working scale rather than independently verified
-population. The repeated R197 symbol values in the export are not used.
+The FPGA board BOM ML-261-704-03-C00 lists R187 and R197A–F as
+WSK2512R0250DEA (item 97) and R237 as WSK2512R0500DEA (item 115).
+These nominal values agree with the schematic symbols. The summary table
+on PDF p10 instead gives 10 mohm for 1.0VD and 50 mohm for 1.8VD and 2.0VA.
+The change from 50 to 25 mohm doubles reported current and power on 1.8VD
+and 2.0VA for a given raw sample. Voltage readings are unchanged.
+Actual fitted values still need bench confirmation.
 
 Override with `pacShunts=[[...four U26 resistances...], [...four U28 resistances...]]`
 in **ohms** on the BICEP board, common or core constructor. Top-level `None`

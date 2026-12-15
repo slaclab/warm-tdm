@@ -14,6 +14,7 @@ import importlib
 import math
 from pathlib import Path
 import sys
+import threading
 from types import ModuleType
 
 import pytest
@@ -98,14 +99,15 @@ def test_core_monitor_profile(drivers, bicep):
                     memory.values[base+4*(0x13+channel)] = 0x4000  # 25 mV average
                     memory.values[base+4*(0x17+channel)] = 0x40000000
             values = common.ReadMonitors()
-            for chip, expected in (('U26', [2, 1, 2, 2]), ('U28', [2, 1, 2, 1])):
+            # C00 BOM items 97/115: 50 mV gives 2 A except at R237 (1 A).
+            for chip, expected in (('U26', [2, 2, 2, 2]), ('U28', [2, 2, 2, 1])):
                 monitor = common.nodes[f'Pac1954_{chip}']
                 for channel, current in enumerate(expected):
                     assert values[chip][f'Current[{channel}]'] == pytest.approx(current)
                     assert values[chip][f'Power[{channel}]'] == pytest.approx(16*current)
                     assert monitor.CurrentAverage[channel].get() == pytest.approx(current/2)
             rails = common.BoardMonitor.ReadMeasurements()['rails']
-            assert [rail['Current'] for rail in rails] == pytest.approx([2, 1, 2, 2, 2, 1, 2, 1])
+            assert [rail['Current'] for rail in rails] == pytest.approx([2, 2, 2, 2, 2, 2, 2, 1])
         else:
             assert common.Sa56004x.offset == 0x100000
             assert 'BoardTempSa56004' in common.BoardTemp.nodes
@@ -191,7 +193,7 @@ def test_bicep_thermistor_temperature_snapshot(drivers, override):
         root.stop()
 
 
-def test_board_snapshot_and_failure_recovery(drivers):
+def test_board_live_readings_and_failure_recovery(drivers):
     memory = MonitorMemory()
     calibration = dict(excitation=1.0, seriesResistance=10000,
                        nominalResistance=10000, beta=3750)
@@ -205,10 +207,9 @@ def test_board_snapshot_and_failure_recovery(drivers):
         root.start()
         view = common.BoardMonitor
         assert memory.accesses == []
-        assert not view.SnapshotValid.get()
-        assert view.LastUpdate.get() == ''
-        assert math.isnan(view.Rails[0].BusVoltage.get())
-        assert math.isnan(view.Temperatures.BoardTempTmp451.get())
+        assert not {'SnapshotValid', 'LastUpdate', 'LastError'} & view.nodes.keys()
+        assert math.isnan(view.Rails[0].BusVoltage.get(read=False))
+        assert math.isnan(view.Temperatures.BoardTempTmp451.get(read=False))
 
         for chip, base in enumerate((0x3800, 0x3C00)):
             for channel in range(4):
@@ -226,9 +227,6 @@ def test_board_snapshot_and_failure_recovery(drivers):
         memory.values[0x1268] = 2048 << 4  # custom local connector 0 = VAUX10
 
         result = view.ReadMeasurements()
-        assert view.SnapshotValid.get()
-        assert view.LastUpdate.get()
-        assert view.LastError.get() == ''
         assert [rail['BusVoltage'] for rail in result['rails']] == list(range(1, 9))
         assert result['rails'][0]['Current'] == pytest.approx(5)
         assert result['rails'][0]['Power'] == pytest.approx(80)
@@ -250,32 +248,133 @@ def test_board_snapshot_and_failure_recovery(drivers):
         assert (False, 0x3898) not in memory.accesses  # PAC alert status
         assert (False, 0x100008) not in memory.accesses  # TMP status
 
-        # Ordinary reads of the view never issue hardware transactions.
+        # Cached access remains free of I/O, including listener evaluation.
         memory.accesses.clear()
-        assert view.Rails[0].BusVoltage.get(read=True) == 1
+        assert view.Rails[0].BusVoltage.get(read=False) == 1
         assert memory.accesses == []
 
-        timestamp = view.LastUpdate.get()
         memory.values[0x381C] = 4096  # next U26 channel 1 reading = 2 V
-        memory.fail = 0x100000  # fail after both PAC snapshots have updated
+        assert view.Rails[0].BusVoltage.get(read=True) == 2
+        assert [address for writing, address in memory.accesses if writing] == [0x387C]
+        assert all(0x3800 <= address < 0x3C00 for _, address in memory.accesses)
+
+        # Bulk reads of a view refresh each acquisition block once.
+        memory.accesses.clear()
+        view.ReadDevice(True)
+        assert [address for writing, address in memory.accesses if writing] == [0x387C, 0x3C7C]
+        tmp_reads = [address for writing, address in memory.accesses if address >= 0x100000]
+        assert tmp_reads == [0x10000C, 0x100000, 0x100054, 0x100004, 0x100040]
+
+        memory.accesses.clear()
+        view.Rails[0].ReadDevice(True)
+        assert [address for _, address in memory.accesses if address >= 0x3800] == [
+            0x3870, 0x387C, 0x388C, 0x3890, 0x381C, 0x382C, 0x385C]
+        assert [address for writing, address in memory.accesses if writing] == [0x387C]
+
+        memory.accesses.clear()
+        view.Rails[0].readAndWaitBlocks(variable=view.Rails[0].BusVoltage)
+        assert [address for writing, address in memory.accesses if writing] == [0x387C]
+
+        # An ancestor read visits the sensors directly. The linked overview
+        # must not repeat their acquisitions or latch a second set of values.
+        memory.accesses.clear()
+        common.ReadDevice(True)
+        assert [address for writing, address in memory.accesses if writing] == [0x387C, 0x3C7C]
+        assert [address for _, address in memory.accesses if address >= 0x100000] == tmp_reads
+
+        # One failed source does not roll back successful acquisitions from others.
+        memory.values[0x381C] = 6144
+        memory.fail = 0x100000
         with pytest.raises(Exception, match='Injected monitor failure'):
-            view.ReadMeasurements()
-        assert not view.SnapshotValid.get()
-        assert view.LastError.get()
-        assert view.LastUpdate.get() == timestamp
-        assert view.Rails[0].BusVoltage.get() == 1
+            view.Temperatures.BoardTempTmp451.get(read=True)
+        assert view.Rails[0].BusVoltage.get(read=True) == 3
+        assert math.isnan(view.Temperatures.BoardTempTmp451.get(read=False))
 
         memory.fail = None
         result = view.ReadMeasurements()
-        assert view.SnapshotValid.get()
-        assert view.LastError.get() == ''
-        assert result['rails'][0]['BusVoltage'] == 2
+        assert result['rails'][0]['BusVoltage'] == 3
 
         common.Xadc.enable.set(False)
         memory.accesses.clear()
         with pytest.raises(RuntimeError, match='Xadc is disabled'):
             view.ReadMeasurements()
-        assert not view.SnapshotValid.get()
         assert memory.accesses == []
     finally:
         root.stop()
+
+
+@pytest.mark.parametrize('kind', ['pac', 'tmp', 'xadc', 'thermistor'])
+def test_board_native_polling(drivers, kind):
+    memory = MonitorMemory()
+    common = drivers.WarmTdmCommon(boardType='Bicep', memBase=memory)
+    root = pr.Root(pollEn=False, initRead=False, initWrite=False)
+    root.add(common)
+    updated = threading.Event()
+    try:
+        root.start()
+        view = common.BoardMonitor
+        # XADC has its own default polls. Isolate the requested view variable.
+        for raw in common.find(typ=pr.RemoteVariable):
+            raw.setPollInterval(0)
+
+        if kind == 'pac':
+            node = view.Rails[0].BusVoltage
+            memory.values[0x381C] = 2048
+            expected = 1.0
+        elif kind == 'tmp':
+            node = view.Temperatures.BoardTempTmp451
+            memory.values[0x100000] = 25
+            memory.values[0x100054] = 0x80
+            expected = 25.5
+        elif kind == 'xadc':
+            node = view.FpgaSupplies.VccInt
+            memory.values[0x1204] = 1365 << 4
+            expected = 1365 * 3 / 4096
+        else:
+            node = view.Temperatures.LocalThermistor0
+            memory.values[0x1240] = 2048 << 4
+            expected = 25.0
+
+        def on_update(path, value):
+            if value.value == pytest.approx(expected):
+                updated.set()
+
+        node.addListener(on_update)
+        node.setPollInterval(0.05)
+        root.PollEn.set(True)
+        assert updated.wait(3), f'{kind} did not publish a fresh poll value'
+        root.PollEn.set(False)
+
+        with root.pollBlock():
+            assert node.get(read=False) == pytest.approx(expected)
+            accesses = list(memory.accesses)
+            memory.accesses.clear()
+            node.get(read=False)
+            node.value()
+            assert memory.accesses == []
+
+        if kind == 'pac':
+            sequence = [0x3870, 0x387C, 0x388C, 0x3890, 0x381C]
+            assert [address for _, address in accesses] == sequence * (len(accesses) // len(sequence))
+            assert [address for writing, address in accesses if writing]
+            assert all(address == 0x387C for writing, address in accesses if writing)
+            assert all(0x3800 <= address < 0x3C00 for _, address in accesses)
+            assert common.Pac1954_U26.BusVoltageRaw[0].pollInterval == 0.05
+        elif kind == 'tmp':
+            sequence = [0x10000C, 0x100000, 0x100054]
+            assert [address for _, address in accesses] == sequence * (len(accesses) // len(sequence))
+            assert not any(writing for writing, _ in accesses)
+            assert common.Tmp451.LocalHighByte.pollInterval == 0.05
+        else:
+            assert not any(writing for writing, _ in accesses)
+    finally:
+        root.stop()
+
+
+def test_legacy_rogue_rejects_only_boards_requiring_sensors(drivers, monkeypatch):
+    monkeypatch.delattr(pr, 'pollWithReadBlocks', raising=False)
+    memory = MonitorMemory()
+    drivers.WarmTdmCommon(boardType='Rev1', memBase=memory)
+    with pytest.raises(RuntimeError, match=r'Pac1954 requires pyrogue\.pollWithReadBlocks'):
+        drivers.WarmTdmCommon(boardType='Bicep', memBase=memory)
+    assert memory.accesses == []

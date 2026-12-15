@@ -83,11 +83,11 @@ class WarmTdmCommon(pr.Device):
 
         if boardType == 'Bicep':
             if pacShunts is None:
-                # FPGA schematic p10 shunt table, with the user's likely
-                # 25 mOhm substitution for R197A; AUX R187 is 25 mOhm.
+                # ML-261-704-03-C00 BOM items 97 and 115, in ohms.
+                # The schematic summary table differs for R197A/B/E.
                 pacShunts = (
-                    (0.025, 0.050, 0.025, 0.025),  # U26: R197A/B/C, R187
-                    (0.025, 0.050, 0.025, 0.050),  # U28: R197D/E/F, R237
+                    (0.025, 0.025, 0.025, 0.025),  # U26: R197A/B/C, R187
+                    (0.025, 0.025, 0.025, 0.050),  # U28: R197D/E/F, R237
                 )
             elif len(pacShunts) != 2:
                 raise ValueError('pacShunts must contain four resistances for each of U26 and U28')
