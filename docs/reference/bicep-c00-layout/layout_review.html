@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>BICEP C00 · Full Loading</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+<style>body{font:17px/1.55 system-ui;color:#213642;max-width:64rem;padding:2rem;margin:auto}h1,h2,h3{line-height:1.25;color:#103653}h2{border-top:2px solid #347a84;padding-top:1rem}a{color:#005f78}nav{padding:1em;background:#eef5f6;max-height:16em;overflow:auto}table{display:block;overflow:auto}th,td{text-align:left;padding:.5em;border-bottom:1px solid #aed0d1}tr:nth-child(even){background:#f1f6f7}code{overflow-wrap:anywhere}body>p:first-of-type strong{color:#a33120}@media print{nav{display:none}h3{break-after:avoid}body{font-size:10pt}}</style></head>
+<body>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#bicep-c00-column-carrier--full-loading"
+id="toc-bicep-c00-column-carrier--full-loading">BICEP C00 column carrier
+· Full Loading</a>
+<ul>
+<li><a href="#decision-and-priorities"
+id="toc-decision-and-priorities">Decision and priorities</a></li>
+<li><a href="#findings-by-severity"
+id="toc-findings-by-severity">Findings by severity</a>
+<ul>
+<li><a href="#lay-001--r191-and-r194-short-the-auxiliary-supply"
+id="toc-lay-001--r191-and-r194-short-the-auxiliary-supply">LAY-001 ·
+R191 and R194 short the auxiliary supply</a></li>
+<li><a
+href="#lay-002--the-external-connector-can-present-12vd-on-the-35-v-position"
+id="toc-lay-002--the-external-connector-can-present-12vd-on-the-35-v-position">LAY-002
+· The external connector can present 12VD on the 3.5 V position</a></li>
+<li><a
+href="#lay-003--startup-dividers-cannot-deliver-the-required-enable-levels"
+id="toc-lay-003--startup-dividers-cannot-deliver-the-required-enable-levels">LAY-003
+· Startup dividers cannot deliver the required enable levels</a></li>
+<li><a
+href="#lay-004--dnl-links-interrupt-all-six-bucks-and-the-negative-supply"
+id="toc-lay-004--dnl-links-interrupt-all-six-bucks-and-the-negative-supply">LAY-004
+· DNL links interrupt all six bucks and the negative supply</a></li>
+<li><a href="#lay-005--the-c-divider-programs-about-179-v-for-p33vd"
+id="toc-lay-005--the-c-divider-programs-about-179-v-for-p33vd">LAY-005 ·
+The C divider programs about 1.79 V for P3.3VD</a></li>
+<li><a href="#lay-006--u33a-is-fed-below-the-tps7a96-operating-minimum"
+id="toc-lay-006--u33a-is-fed-below-the-tps7a96-operating-minimum">LAY-006
+· U33A is fed below the TPS7A96 operating minimum</a></li>
+<li><a
+href="#lay-007--the-core-rail-has-very-little-tolerance-for-downstream-loss"
+id="toc-lay-007--the-core-rail-has-very-little-tolerance-for-downstream-loss">LAY-007
+· The core rail has very little tolerance for downstream loss</a></li>
+<li><a
+href="#lay-008--eight-amplifier-controls-are-strapped-to-the-powered-rail"
+id="toc-lay-008--eight-amplifier-controls-are-strapped-to-the-powered-rail">LAY-008
+· Eight amplifier controls are strapped to the powered rail</a></li>
+<li><a
+href="#lay-009--fsadj-capacitors-are-1000-times-smaller-than-adi-specifies"
+id="toc-lay-009--fsadj-capacitors-are-1000-times-smaller-than-adi-specifies">LAY-009
+· FSADJ capacitors are 1,000 times smaller than ADI specifies</a></li>
+<li><a
+href="#lay-010--four-vrefc-drill-centers-fall-inside-the-l12-split-clearance"
+id="toc-lay-010--four-vrefc-drill-centers-fall-inside-the-l12-split-clearance">LAY-010
+· Four VREFC drill centers fall inside the L12 split clearance</a></li>
+<li><a href="#lay-011--via-in-pad-processing-needs-fabrication-evidence"
+id="toc-lay-011--via-in-pad-processing-needs-fabrication-evidence">LAY-011
+· Via-in-pad processing needs fabrication evidence</a></li>
+<li><a href="#lay-020--u21-mask-webs-fall-below-the-board-rule"
+id="toc-lay-020--u21-mask-webs-fall-below-the-board-rule">LAY-020 · U21
+mask webs fall below the board rule</a></li>
+<li><a
+href="#lay-012--u9-clock-and-input-vias-are-close-to-switching-outputs"
+id="toc-lay-012--u9-clock-and-input-vias-are-close-to-switching-outputs">LAY-012
+· U9 clock and input vias are close to switching outputs</a></li>
+<li><a
+href="#lay-013--both-sides-of-the-adc-corridor-have-different-return-conditions"
+id="toc-lay-013--both-sides-of-the-adc-corridor-have-different-return-conditions">LAY-013
+· Both sides of the ADC corridor have different return
+conditions</a></li>
+<li><a
+href="#lay-014--ground-copper-remains-under-all-16-amplifier-summing-nets"
+id="toc-lay-014--ground-copper-remains-under-all-16-amplifier-summing-nets">LAY-014
+· Ground copper remains under all 16 amplifier summing nets</a></li>
+<li><a href="#lay-015--buck-output-returns-require-a-plane-transition"
+id="toc-lay-015--buck-output-returns-require-a-plane-transition">LAY-015
+· Buck output returns require a plane transition</a></li>
+<li><a
+href="#lay-016--inner-differential-geometry-has-little-low-side-impedance-margin"
+id="toc-lay-016--inner-differential-geometry-has-little-low-side-impedance-margin">LAY-016
+· Inner differential geometry has little low-side impedance
+margin</a></li>
+<li><a
+href="#lay-017--synchronization-runs-alongside-high-impedance-status-lines"
+id="toc-lay-017--synchronization-runs-alongside-high-impedance-status-lines">LAY-017
+· Synchronization runs alongside high-impedance status lines</a></li>
+<li><a
+href="#lay-018--split-output-lands-rely-on-the-capacitor-termination"
+id="toc-lay-018--split-output-lands-rely-on-the-capacitor-termination">LAY-018
+· Split output lands rely on the capacitor termination</a></li>
+<li><a
+href="#lay-019--tmp451-diode-traces-are-narrower-than-recommended"
+id="toc-lay-019--tmp451-diode-traces-are-narrower-than-recommended">LAY-019
+· TMP451 diode traces are narrower than recommended</a></li>
+</ul></li>
+<li><a href="#scoped-passes" id="toc-scoped-passes">Scoped passes</a>
+<ul>
+<li><a href="#lay-p-001--bare-pin-groups-agree-at-nominal-geometry"
+id="toc-lay-p-001--bare-pin-groups-agree-at-nominal-geometry">LAY-P-001
+· Bare pin groups agree at nominal geometry</a></li>
+<li><a href="#lay-p-002--all-six-buck-input-paths-and-psns-drops"
+id="toc-lay-p-002--all-six-buck-input-paths-and-psns-drops">LAY-P-002 ·
+All six buck input paths and PSNS drops</a></li>
+<li><a href="#lay-p-003--full-loading-routes-all-four-dac-banks-to-j6"
+id="toc-lay-p-003--full-loading-routes-all-four-dac-banks-to-j6">LAY-P-003
+· Full Loading routes all four DAC banks to J6</a></li>
+</ul></li>
+<li><a href="#coverage-and-calculations"
+id="toc-coverage-and-calculations">Coverage and calculations</a>
+<ul>
+<li><a href="#1-release-integrity--partial"
+id="toc-1-release-integrity--partial">1. Release integrity ·
+partial</a></li>
+<li><a href="#2-stackup--nominal-design-established"
+id="toc-2-stackup--nominal-design-established">2. Stackup · nominal
+design established</a></li>
+<li><a href="#3-placement--partial" id="toc-3-placement--partial">3.
+Placement · partial</a></li>
+<li><a href="#4-controlled-impedance--calculated-screen"
+id="toc-4-controlled-impedance--calculated-screen">4. Controlled
+impedance · calculated screen</a></li>
+<li><a href="#5-differential-pairs--partial"
+id="toc-5-differential-pairs--partial">5. Differential pairs ·
+partial</a></li>
+<li><a href="#6-timing-and-matching--calculated-screen"
+id="toc-6-timing-and-matching--calculated-screen">6. Timing and matching
+· calculated screen</a></li>
+<li><a href="#7-return-paths--partial"
+id="toc-7-return-paths--partial">7. Return paths · partial</a></li>
+<li><a href="#8-crosstalk--partial" id="toc-8-crosstalk--partial">8.
+Crosstalk · partial</a></li>
+<li><a href="#9-vias-and-launches--partial"
+id="toc-9-vias-and-launches--partial">9. Vias and launches ·
+partial</a></li>
+<li><a href="#10-dc-power-integrity--conditional-model"
+id="toc-10-dc-power-integrity--conditional-model">10. DC power integrity
+· conditional model</a></li>
+<li><a href="#11-ac-power-integrity--geometry-only"
+id="toc-11-ac-power-integrity--geometry-only">11. AC power integrity ·
+geometry only</a></li>
+<li><a
+href="#12-switching-regulators--six-repeated-stages-and-one-inverter"
+id="toc-12-switching-regulators--six-repeated-stages-and-one-inverter">12.
+Switching regulators · six repeated stages and one inverter</a></li>
+<li><a href="#13-analog-integrity--partial"
+id="toc-13-analog-integrity--partial">13. Analog integrity ·
+partial</a></li>
+<li><a href="#14-emi-and-grounding--partial"
+id="toc-14-emi-and-grounding--partial">14. EMI and grounding ·
+partial</a></li>
+<li><a href="#15-thermal--geometry-and-loss-estimates"
+id="toc-15-thermal--geometry-and-loss-estimates">15. Thermal · geometry
+and loss estimates</a></li>
+<li><a href="#16-manufacturing-and-assembly--hold"
+id="toc-16-manufacturing-and-assembly--hold">16. Manufacturing and
+assembly · hold</a></li>
+<li><a href="#17-mechanical--2d-only"
+id="toc-17-mechanical--2d-only">17. Mechanical · 2D only</a></li>
+<li><a href="#18-testability--partial"
+id="toc-18-testability--partial">18. Testability · partial</a></li>
+<li><a href="#19-manufacturer-layout-compliance--partial"
+id="toc-19-manufacturer-layout-compliance--partial">19. Manufacturer
+layout compliance · partial</a></li>
+</ul></li>
+<li><a href="#evidence-guide" id="toc-evidence-guide">Evidence
+guide</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="bicep-c00-column-carrier--full-loading">BICEP C00 column carrier
+· Full Loading</h1>
+<p><strong>Hold assembly release and power-up of unverified
+units.</strong> The released population places two zero-ohm links across
+the auxiliary rail. It also ties 12VD to P2.1, labeled EXT_P3.5VD.
+Isolate external mates and establish the actual strap state before
+relying on any startup result.</p>
+<p>261-704-03-C00 · A.3 FULL LOADING · 6 November 2026 release · initial
+review on 15 December 2026</p>
+<p><a href="layout_viewer.html">Open the offline board viewer</a> · <a
+href="layout_open_findings.html">Open items</a> · <a
+href="tables/population.csv">Population</a> · <a
+href="layout_compliance.csv">Rule comparisons</a> · <a
+href="sidecars/layout_manifest.json">Input hashes</a></p>
+<p>The <a
+href="../bicep-fpga-loading.md#modification-1-removals-due-to-the-wrong-bom">rework
+notes</a> already address the two critical population risks. They call
+for R189, R194 and R260 to be absent. The findings here apply to the
+released Full Loading files. See the <a
+href="https://confluence.slac.stanford.edu/pages/viewpage.action?pageId=747619080">board
+tracker</a> for individual assemblies.</p>
+<h2 id="decision-and-priorities">Decision and priorities</h2>
+<table>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Evidence to close it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before power or mating</td>
+<td>Record installed R191/R194 and R260/R262, de-energized continuity,
+cable pinout and serial-specific rework. See LAY-001/002.</td>
+</tr>
+<tr>
+<td>Before fabrication or assembly acceptance</td>
+<td>Obtain actual L12 VREFC drill capture, via fill and cap records, U21
+mask and stencil approval and split land inspection. See
+LAY-010/011/020/018.</td>
+</tr>
+<tr>
+<td>Before connecting loads</td>
+<td>Resolve startup logic and DNL staging, R200C, U33A VIN and the core
+rail loss budget. Measure each isolated output and then the load-local
+supply. See LAY-003–007.</td>
+</tr>
+<tr>
+<td>Before acquisition qualification</td>
+<td>Resolve PD contention and FSADJ values for all four banks. Establish
+margin on ADC, timing, serial links, power and temperature under the
+Full population. See LAY-008/009/012–017/019.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Scope.</strong> The selected assembly is the carrier with all
+16 dual DACs. Review ends at its mating interfaces. Column Standard is
+used only for population comparison. Neither the historical rework nor
+the earlier column power capture establishes what is on a particular
+Full unit. The full design review covers all 19 areas with explicit
+gaps. The two critical and ten high findings justify the hold even with
+a clean release DRC.</p>
+<p><strong>Evidence.</strong> Observations are nominal design data
+unless attributed to the prior study. Calculations and the 2D impedance
+solve are estimates. No hardware was modified, powered or tested. The
+source archive, CAD, and repository references are unchanged.
+Manufacturer guidance retrieved for this review may postdate the design.
+No schematic review database was merged.</p>
+<p><strong>Reading the results.</strong> Coordinates are mm from the ODB
+step pcb origin, viewed from the top with +Y up. Flip mirrors X for the
+rear while retaining physical coordinates. L1 is top and L18 bottom.
+Overlays 19–24 are plated and nonplated drills, top and bottom paste,
+then top and bottom mask. A link opens a representative location. Use
+the tables for the remaining instances. The viewer illustrates geometry
+and leaves connectivity decisions to the tables and CAM. Search by pin,
+reference or net.</p>
+<h2 id="findings-by-severity">Findings by severity</h2>
+<h3 id="lay-001--r191-and-r194-short-the-auxiliary-supply"><a
+href="layout_viewer.html#LAY-001">LAY-001 · R191 and R194 short the
+auxiliary supply</a></h3>
+<p><strong>Critical</strong> · High for literal population · Full
+Loading · top view at (-220.1, 37.8) mm · layers and overlays 1, 14,
+2</p>
+<p>R191 R194 U28 · <code>NetR191_2</code> <code>AUX_3.3V</code>
+<code>GND</code></p>
+<p>Full SD p10, ML item 70, both placement formats and two stencil
+flashes per part agree. R191.1 is AUX_3.3V, R191.2 runs 1.270 mm
+directly to R194.1 on L1 and branches to U28.16. R194.2 is GND. Both
+parts are 0 Ω. The two distinct bare nets pass ordinary connectivity
+checks. Fitting both links places the U27/R187 supply into a short.
+Modification 1 (BCL-01) calls for omitting R189 at U26 and R194 at U28.
+Modification 2 repeats R194. Full Loading omits R189 but still lists
+R194. Serial-specific completion is tracked separately.</p>
+<p>Quarantine unverified assemblies. Compare serial-specific loading and
+continuity at R191.1 and R194.2 with power removed. Release a mutually
+exclusive strap selection, retaining the intended U28 configuration.
+Confirm absence of a low-resistance bridge and correct auxiliary voltage
+and monitor identity before proceeding.</p>
+<h3
+id="lay-002--the-external-connector-can-present-12vd-on-the-35-v-position"><a
+href="layout_viewer.html#LAY-002">LAY-002 · The external connector can
+present 12VD on the 3.5 V position</a></h3>
+<p><strong>Critical</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-203.835, 10.795) mm · layers and overlays 1,
+12</p>
+<p>R260 P2 R262 R261 · <code>12VD</code> <code>EXT_P3.5VD</code>
+<code>OLD_12VA</code></p>
+<p>R260.1 is on 12VD. The fitted 0 Ω R260 (ML 87, SD p10) joins pad 2 to
+P2.1 at (−158.360,94.405), labeled EXT_P3.5VD. A live 12 V input could
+therefore oppose a 3.5 V supply or overdrive an attached load by about
+8.5 V. A net name alone does not establish cable intent. Separately R262
+grounds J6.B49–G49 (OLD_12VA), R261 is absent. The October column FEB p2
+calls that position 12VA at J1/E2. No active FEB source is
+established.</p>
+<p>Leave external supplies and legacy mates disconnected pending
+pin-by-pin harness review. Verify R260 isolation per BCL-01/02 and the
+intended R262 return with continuity tests. Mark the mating drawing and
+key incompatible harnesses. Check P2.1 open-circuit voltage under the
+approved loading before attachment.</p>
+<h3
+id="lay-003--startup-dividers-cannot-deliver-the-required-enable-levels"><a
+href="layout_viewer.html#LAY-003">LAY-003 · Startup dividers cannot
+deliver the required enable levels</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-278.8, 54.5) mm · layers and overlays 1, 13</p>
+<p>U30A U30B R203A R207A R196A R207B R228B R229B ·
+<code>NetR203A_2</code> <code>NetR203B_2</code> <code>P1.0VD_GOOD</code>
+<code>DIG_PWR_EN</code></p>
+<p>ML 67/68/93/96/147 and SD pp10,13–22. Assuming AUX recovered to 3.3
+V, R259 fitted and R258 absent, even a released TEMP_TRIP_L gives U30A.1
+only 3.3 × 2.2/(4.02 + 0.1 + 2.2) = 1.149 V. Released open-drain PG
+through R196A and R203B gives U30B.1 0.590 V. Two branches on R196B give
+U30C.1 and U33A.3 about 0.326 V each. D/E PG through R228B/C also gives
+U33B/C.3 about 0.590 V. These nominal no-extra-drive cases miss NC7S08
+VIH 2.31 V and TPS7A96 rising threshold 1.20–1.25 V at its stated test
+point. Original AND gates also block digital bucks on SYNC low. FPGA
+loading can worsen the chain.</p>
+<p>Resolve enable and synchronization as a single ECO. Compare R258/259,
+U30A–C XOR, R182/499 Ω pulldown, R203/207, R208 rewires and R227–229A
+against BCL-05–07. BCL-09 calls for removal of R229B/C with R228B/C
+retained. Verify this change separately. Removing a trip connection
+changes protection behavior. Scope all enables, PG, SYNC and outputs
+under cold start, brownout and shutdown, with FPGA unconfigured then
+configured. Confirm guaranteed thresholds before relying on the LOW/OSC
+firmware policy.</p>
+<p><a href="https://www.onsemi.com/pdf/datasheet/nc7s08-d.pdf">NC7S08 10
+· p3</a> <a href="https://www.ti.com/lit/ds/symlink/tps7a96.pdf">TPS7A96
+A · §6.3 p5, p7, pp47–48 Fig 8-33</a></p>
+<h3
+id="lay-004--dnl-links-interrupt-all-six-bucks-and-the-negative-supply"><a
+href="layout_viewer.html#LAY-004">LAY-004 · DNL links interrupt all six
+bucks and the negative supply</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-236.6, 57.6) mm · layers and overlays 1, 14</p>
+<p>R239A R197A R251 R250 TP9A · <code>NetC191A_1</code>
+<code>NetR197A_1</code> <code>P1.0VD</code></p>
+<p>ML 116 marks R239A–F, R250 and R251 DNL. All eight remain in
+placement as R08050000_DNL and have stencil apertures. Omitting R239
+disconnects the filtered outputs from R197 and the loads. Omitting R251
+disconnects the local negative path. Installing every placement line
+would also join the external input through R250. SD pp13–18,23. The
+intended commissioning sequence can explain open links.</p>
+<p>Create separate initial and commissioned manifests. Verify unloaded
+polarity and voltage at each link before any approved link installation.
+Reconcile BCL-03 for the seven internal links. Keep R250 independent.
+Verify continuity and local load voltage again after the approved
+configuration change.</p>
+<h3 id="lay-005--the-c-divider-programs-about-179-v-for-p33vd"><a
+href="layout_viewer.html#LAY-005">LAY-005 · The C divider programs about
+1.79 V for P3.3VD</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-269.2, 40.2) mm · layers and overlays 1</p>
+<p>R200C R202C U29C C204C · <code>NetC204C_1</code>
+<code>NetC191C_1</code></p>
+<p>Full SD p15 and ML 101/106 identify R200C = 6.20 kΩ and R202C = 4.99
+kΩ. The routed feedback junction is U29C.9. TI §8.2.2.2.6 gives 0.8 × (1
++ 6.2/4.99) = 1.794 V, 1.506 V below the rail name. The order code and
+placement corroborate the value. Closing R239C would feed HR banks and
+peripherals at the wrong voltage.</p>
+<p>Verify the actual divider while isolated and measure the filter side
+of R239C before loading. BCL-04 documents parallel 31.6 kΩ parts (15.8
+kΩ, about 3.333 V nominal). Resolve tolerance and load limits in the
+released BOM and validate both ends at minimum and maximum load.</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tps62913.pdf">TPS62913 B ·
+§8.2.2.2.6 and pp30–32 Fig 10-2</a></p>
+<h3 id="lay-006--u33a-is-fed-below-the-tps7a96-operating-minimum"><a
+href="layout_viewer.html#LAY-006">LAY-006 · U33A is fed below the
+TPS7A96 operating minimum</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-219.71, 49.53) mm · layers and overlays 1,
+16</p>
+<p>U33A C221A C222A R227A · <code>P1.8VD</code> <code>P1.2V_MGT</code>
+<code>NetC222A_2</code></p>
+<p>U33A.1/.2 and C221A.2 connect to P1.8VD. Nominal 1.8 V is 100 mV
+below TI §6.3 minimum 1.9 V even before distribution loss. R232A = 8.06
+kΩ sets about 1.209 V out. Changing the enable or output resistor does
+not qualify VIN. Operation can appear normal while MGT regulation and
+rejection remain unspecified. See BCL-08.</p>
+<p>Use a qualified feed or regulator and recalculate headroom, noise,
+heat and sequencing. Check VIN at C221A with its own return, OUT across
+C222A, startup excursions and MGT BER through line, temperature and
+dynamic load corners. Obtain vendor disposition for any exception.</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tps7a96.pdf">TPS7A96 A ·
+§6.3 p5, p7, pp47–48 Fig 8-33</a></p>
+<h3
+id="lay-007--the-core-rail-has-very-little-tolerance-for-downstream-loss"><a
+href="layout_viewer.html#LAY-007">LAY-007 · The core rail has very
+little tolerance for downstream loss</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-231.9, 61.98) mm · layers and overlays 1, 14</p>
+<p>R197A R239A TP9A U1 FB6 · <code>P1.0VD</code>
+<code>P1.0VD_SENSE_P</code> <code>P1.0VD_SENSE_N</code>
+<code>NetR197A_1</code></p>
+<p>R200A picks up after FB8A but before R239A, R197A and L14. ML 97
+specifies 25 mΩ. With links commissioned, the reused copper model gives
+44.43 mV/A from tap to U1 including the shunt at the assumed 85/15
+split. An ideal 1.000 V tap has only 30 mV to the 0.970 V lower core
+bound, exhausted at about 0.675 A before additional losses. At 1.88 A
+the nominal divider and model predict about 0.915 V. The separate
+historical capture supports concern, without establishing Full Loading
+current.</p>
+<p>Measure R200A.2, both Kelvin nodes, TP9A, C77 and local grounds
+simultaneously across activity and temperature. Require the applicable
+FPGA operating band including transients. Review lower shunt resistance
+with monitor sensitivity, copper geometry or remote regulation with loop
+and open-sense analysis. A fixed voltage increase risks light-load
+overvoltage.</p>
+<p><a
+href="https://docs.amd.com/r/2026.1-English/ug907-vivado-power-analysis-optimization/Power-Supply-Settings">UG907
+2026.1 · Power Supply Settings</a></p>
+<h3
+id="lay-008--eight-amplifier-controls-are-strapped-to-the-powered-rail"><a
+href="layout_viewer.html#LAY-008">LAY-008 · Eight amplifier controls are
+strapped to the powered rail</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-107.4, 39.9) mm · layers and overlays 1, 14</p>
+<p>U8A R54A R55A R154A R155A RP8 RP9 · <code>AMP_PD_IN_B0A</code>
+<code>AMP_PD_IN_B1A</code> <code>TMP_PD_B0</code>
+<code>P3.3VAD</code></p>
+<p>SD pp27–30, ML 70/121 and amp_controls.csv. R54/R55A–D tie both PD
+inputs per amplifier to P3.3VAD at 0 Ω. R154/R155A–D also connect them
+to U1 through 100 Ω RP8/RP9. WarmTdmConfig.vhd drives all eight ampPdB
+lines from startupStatus.enabled independently of analogPower. With
+analog on and outputs disabled, a driven low can contest the rail. Ideal
+3.3 V/100 Ω gives 33 mA and 109 mW per element, up to 264 mA total
+before output resistance. PD may remain high.</p>
+<p>Resolve fixed-enable versus FPGA control for all channels, including
+fail-safe bias and power-off leakage. Inspect link population first.
+Check differential voltage across each pack element through startup,
+reset, disabled and active states against driver and array ratings, then
+confirm PD at each U8. Do not assume the idle current in another build
+came from this mechanism.</p>
+<h3
+id="lay-009--fsadj-capacitors-are-1000-times-smaller-than-adi-specifies"><a
+href="layout_viewer.html#LAY-009">LAY-009 · FSADJ capacitors are 1,000
+times smaller than ADI specifies</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-145.4, 72.2) mm · layers and overlays 1, 2</p>
+<p>U3M C70M C71M R70M R72M R71M R73M · <code>FSADJ1M</code>
+<code>FSADJ2M</code> <code>NetC70M_1</code> <code>NetC71M_1</code></p>
+<p>All 16 U3A–P and both independent branches per IC were traced. AD9767
+Rev G p22 Figs 59–60 specify 22 nF with 256 Ω to ground on each
+adjustment node. SD pp49–64, placement, ML 14/77 and fsadj.csv show 22
+pF with 255 Ω instead. The branch RC corner moves from about 28 kHz to
+28 MHz. This calculation describes only the external RC branch.
+Reference noise and settling require qualification.</p>
+<p>Check actual reel values and any approved deviation. Evaluate the
+specified network on one device first with unchanged 2 kΩ full-scale
+setting. Compare step settling, current, spectrum and stability over
+code and update rate. Propagate the verified choice to all 32 branches,
+including the AUX bank.</p>
+<p><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/AD9763_9765_9767.pdf">AD9767
+G · p22 Figs 59–60</a></p>
+<h3
+id="lay-010--four-vrefc-drill-centers-fall-inside-the-l12-split-clearance"><a
+href="layout_viewer.html#LAY-010">LAY-010 · Four VREFC drill centers
+fall inside the L12 split clearance</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-147.45, 53.21) mm · layers and overlays 1, 12,
+19</p>
+<p>R66I R66J R66K R66L U14C · <code>VREFC</code> <code>REFIOI</code></p>
+<p>R66I–L use drills 3194, 3543, 3877 and 4145 at Y 53.213 mm. Gerber
+Plane 6 D21 at Y 53.086 mm cuts 0.381 mm. The VREFC edge at 53.2765 mm
+misses each center by 63.5 µm. A nominal 101.6 µm radius reaches copper
+by only 38.1 µm, with no complete surrounding land on L12. Only the two
+U14C source holes have centers in the island. The model shows partial
+contact. Actual continuity is unknown. Registration or CAM changes could
+disconnect DACs I–L.</p>
+<p>Obtain actual drill, plating, etch and registration allowances and
+CAM data. Request microsection evidence and four-wire continuity from
+U14C.6 to each R66.1 over thermal cycling. Move the vias or extend the
+island for full capture and rerun adjacent WRT3B and P3.3VD clearance
+checks. Compare reference noise and gain across banks.</p>
+<p><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/LTC6655-6655LN.pdf">LTC6655
+J · p12</a></p>
+<h3 id="lay-011--via-in-pad-processing-needs-fabrication-evidence"><a
+href="layout_viewer.html#LAY-011">LAY-011 · Via-in-pad processing needs
+fabrication evidence</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-40, 35.6) mm · layers and overlays 1, 19, 21,
+23</p>
+<p>U1 U9 J6 · <code>P1.0VD</code></p>
+<p>Centered small holes coincide with 537/676 U1 balls, 128/144 U9 balls
+and all 400 J6 signal/contact lands, within 20 µm. For example U1.J9 has
+0.500 mm component copper, 0.4572 mm via land and 0.2032 mm nominal
+bore. Mask and paste open there. With ordinary open barrels solder could
+wick and create intermittent joints. No fill defect was measured.</p>
+<p>Require agreed filled, planarized and capped via process or
+demonstrated equivalent, coupon cross sections, registration and
+planarity limits, stencil approval and assembly X-ray. Reconcile
+fabrication notes and inspection results to the exact lot before
+accepting hidden joints.</p>
+<h3 id="lay-020--u21-mask-webs-fall-below-the-board-rule"><a
+href="layout_viewer.html#LAY-020">LAY-020 · U21 mask webs fall below the
+board rule</a></h3>
+<p><strong>High</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-24.003, 38.227) mm · layers and overlays 1, 19,
+21, 23</p>
+<p>U21 · <code>INIT_B</code> <code>P3.3VD</code> <code>GND</code></p>
+<p>Four modeled top webs around U21.3 measure 5.99–6.00 µm, about 19.4
+µm below the 1 mil minimum in Rules6. TLV803E DPW0005A example pp47–48
+uses a 0.25 mm exposed square, 0.24 mm stencil square and 0.10 mm via.
+The 0.78 × 0.48 mm corner pitch agrees. Overlapping graphics enlarge the
+actual central openings. Fabrication mask D134 and Full stencil D88 are
+dark four-sided flashes on the same center. Their diagonals of 0.02514
+and 0.01949 inch imply 0.452 and 0.350 mm sides. The 0.2032 mm via also
+needs process review. A weak dam or excessive paste could bridge reset
+or supply to ground.</p>
+<p>Review the composite CAM image, package suffix and stencil with the
+assembler. Suppress duplicate expansions or qualify a new land pattern
+with the fabricator. Recheck all four gaps against the CAD and process
+limits, solder volume, via treatment and mounted INIT_B isolation before
+accepting the reset circuit.</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tlv803e.pdf">TLV803E J ·
+DPW0005A PDF pp47–48</a></p>
+<h3
+id="lay-012--u9-clock-and-input-vias-are-close-to-switching-outputs"><a
+href="layout_viewer.html#LAY-012">LAY-012 · U9 clock and input vias are
+close to switching outputs</a></h3>
+<p><strong>Medium</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-77.4, 32.6) mm · layers and overlays 1, 3, 7, 9,
+19</p>
+<p>U9 C50 C51 · <code>CLK_N</code> <code>CLK_P</code>
+<code>VIN_7_N</code> <code>ADC_DIG_B.CH_3_1_N</code>
+<code>ADC_DIG_A.CH_0_0_P</code> <code>VIN_0_P</code></p>
+<p>AD9681 Rev D p38 recommends top-layer encode routing and 5 mm via
+separation. CLK_N at (−77.400,29.255) is 1.600 mm from both VIN_7_N and
+ADC_DIG_B.CH_3_1_N. Across both clock sections 8/8 clock vias are within
+5 mm of an output via and 6/8 within 5 mm of an input via. 12/32 VIN
+vias have an output neighbor inside 5 mm. BGA pitch constrains options.
+Coupling can add coherent clock or lane spurs.</p>
+<p>Compare quiet inputs, one driven channel, all toggling and
+test-pattern operation at fixed gain. Record FFT, interchannel isolation
+and sampling margin. Model the breakout and clock transitions before
+moving vias. Preserve the short launch and intact returns where fanout
+limits spacing.</p>
+<p><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/AD9681.pdf">AD9681
+D · pp21–22,38–39</a></p>
+<h3
+id="lay-013--both-sides-of-the-adc-corridor-have-different-return-conditions"><a
+href="layout_viewer.html#LAY-013">LAY-013 · Both sides of the ADC
+corridor have different return conditions</a></h3>
+<p><strong>Medium</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-70.485, 31.65) mm · layers and overlays 8, 9,
+10</p>
+<p>U9 · <code>ADC_CLK_P</code> <code>ADC_CLK_N</code>
+<code>ADC_DIG_A.FCLK_P</code> <code>ADC_DIG_B.FCLK_P</code>
+<code>ADC_DIG_A.CH_3_0_P</code> <code>ADC_DIG_B.CH_3_0_P</code></p>
+<p>L9 ADC_CLK, both FCLK and both CH_3_0 pairs cross the L10
+P1.8VAD/P3.3VA gap at X −70.485 mm, Y 26.67–36.47. Plane 5 Gerber D21
+confirms 0.381 mm width. L8 GND remains intact across those
+intersections. A separate VREF crossing occurs at (−80.975,39.370). The
+discontinuity can unbalance returns. Return current can still flow on
+L8.</p>
+<p>Inspect field and mode conversion through the split and adjacent
+antipads. Compare an uninterrupted reference route with added length or
+via cost. Measure both DDR edges, lane training windows, clock noise and
+ADC spectrum across supplies.</p>
+<p><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/AD9681.pdf">AD9681
+D · pp21–22,38–39</a></p>
+<h3
+id="lay-014--ground-copper-remains-under-all-16-amplifier-summing-nets"><a
+href="layout_viewer.html#LAY-014">LAY-014 · Ground copper remains under
+all 16 amplifier summing nets</a></h3>
+<p><strong>Medium</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-113, 40) mm · layers and overlays 1, 2, 4</p>
+<p>U8A R47A R49A R45A R51A · <code>AIN_1_TMPA_N</code>
+<code>AIN_0_TMPA_P</code> <code>AIN_0_TMPA_N</code>
+<code>AIN_1_TMPA_P</code></p>
+<p>ADA4932-2 Rev F pp8,26 Fig 66. The dual-package inputs are pins
+1,6,7,24. Their top networks run about 6.2 mm in total per node directly
+over L2 and L4 ground, including the gain and feedback junctions. The
+first dielectric is 76.2 µm. The recommended local plane relief is
+absent. Added input capacitance can increase peaking or settling
+error.</p>
+<p>Extract pad and resistor capacitance for both legs. Compare a local,
+symmetric relief with unchanged exposed-pad heat spreading and nearby
+returns. Sweep gain, noise and settling into the real filter and ADC
+load for all eight channels.</p>
+<p><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/ADA4932-1_4932-2.pdf">ADA4932
+F · pp8,26 Fig 66</a></p>
+<h3 id="lay-015--buck-output-returns-require-a-plane-transition"><a
+href="layout_viewer.html#LAY-015">LAY-015 · Buck output returns require
+a plane transition</a></h3>
+<p><strong>Medium</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-262, 61.5) mm · layers and overlays 1, 2, 19</p>
+<p>U29A C201A C203A C190A C192A L11A FB8A · <code>VOUT_INTA</code>
+<code>NetL11A_1</code></p>
+<p>TI TPS62913 §10.1 calls for a direct via-free first output capacitor
+return to PGND. Across A–F the L1 ground islands of C190 and C192–195
+are separate from pin 4. C192 ground is 7.054 mm center-to-center from
+PGND. The 470 pF C190 does not replace the 22 µF bank. Each SW conductor
+has 5.876 mm of 0.254 mm lines and about 4.48 mm² including lands. This
+can enlarge switching return loops.</p>
+<p>Compare wide local ground stitching in copper versus the existing
+plane return. Measure ripple and load-step ringing directly at C192,
+PGND and post-bead capacitors. Verify L11 winding start at SW and fields
+around FB8 before moving the filter.</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tps62913.pdf">TPS62913 B ·
+§8.2.2.2.6 and pp30–32 Fig 10-2</a></p>
+<h3
+id="lay-016--inner-differential-geometry-has-little-low-side-impedance-margin"><a
+href="layout_viewer.html#LAY-016">LAY-016 · Inner differential geometry
+has little low-side impedance margin</a></h3>
+<p><strong>Medium</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-62, 33) mm · layers and overlays 5, 4, 6</p>
+<p>U9 · <code>ADC_DIG_A.CH_0_0_P</code>
+<code>ADC_DIG_A.CH_0_0_N</code></p>
+<p>D100 CAD nominal 92.33 Ω is only 2.33 Ω above its 90 Ω floor. The
+independent odd-mode calculation gives about 90.6 Ω with rectangular
+foil. A deliberately combined wide, thick, tight, high-Dk sensitivity
+case reaches 80.9 Ω. Actual supplier tolerances and coupon data are
+unknown.</p>
+<p>Require actual stack, impedance adjustments and differential coupons
+for inner and outer classes within 90–110 Ω. Re-solve with trapezoids,
+mask and nearby copper and check the fastest SFP/GT launches by TDR and
+BER before changing gap or width.</p>
+<h3
+id="lay-017--synchronization-runs-alongside-high-impedance-status-lines"><a
+href="layout_viewer.html#LAY-017">LAY-017 · Synchronization runs
+alongside high-impedance status lines</a></h3>
+<p><strong>Medium</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-174, 104.5) mm · layers and overlays 13, 12,
+14</p>
+<p>U11 · <code>PWR_SYNC_B</code> <code>P3.3VD_GOOD</code>
+<code>P1.8VD_GOOD</code></p>
+<p>L13 PWR_SYNC_B runs beside P3.3VD_GOOD for 75.057 mm at 0.1778 mm
+edge gap, about 1.75 times the dielectric height. Another parallel
+section approaches 74.4 mm. Open-drain pullups and plane transitions
+increase susceptibility. Static operation lacks this repetitive
+aggressor.</p>
+<p>After resolving the enable network, compare PG at both endpoints with
+static and synchronized switching and correlate errors to edges.
+Evaluate source damping, spacing or alternate layers subject to
+rise-time and startup requirements.</p>
+<h3
+id="lay-018--split-output-lands-rely-on-the-capacitor-termination"><a
+href="layout_viewer.html#LAY-018">LAY-018 · Split output lands rely on
+the capacitor termination</a></h3>
+<p><strong>Medium</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-219.71, 53.34) mm · layers and overlays 1, 21,
+23</p>
+<p>C222A U33A C208 · <code>NetC222A_2</code> <code>P1.2V_MGT</code></p>
+<p>U33A–C pin 8 routes about 12.56 mm to C222 pad 2. Pad 1 is OUT.
+Copper separation is 0.2413 mm and mask web 0.1397 mm. Both lands must
+wet one 0805 termination. C208 similarly connects U31.10 to OUT through
+the component end, with pad 4 on ISLAND. Bare-board electrical
+separation is expected. TI §6.3 limits total output-loop ESL to 2 nH.
+SNS length cannot determine this value.</p>
+<p>Confirm terminal geometry, stencil alignment, mounted OUT-to-SNS
+continuity and split-joint inspection on all four capacitors. Verify
+effective capacitance, ESR, AC loop inductance and load steps
+separately. Avoid bridging unrelated lands.</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tps7a96.pdf">TPS7A96 A ·
+§6.3 p5, p7, pp47–48 Fig 8-33</a> <a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/lt3094.pdf">LT3094
+B · pp18,26–27</a></p>
+<h3 id="lay-019--tmp451-diode-traces-are-narrower-than-recommended"><a
+href="layout_viewer.html#LAY-019">LAY-019 · TMP451 diode traces are
+narrower than recommended</a></h3>
+<p><strong>Low</strong> · High geometry, impact unmeasured · Full
+Loading · top view at (-42, 24) mm · layers and overlays 7, 6, 8</p>
+<p>U7 U1 · <code>FPGA_DX_P</code> <code>FPGA_DX_N</code></p>
+<p>TI TMP451 §10, Figs 45–46 recommends 5 mil traces and shielding. The
+two paths are 39.001 and 39.729 mm planar. They use 3.8 mil internally
+and 4 mil on top. L7 between two ground planes helps shielding. Added
+series resistance and pickup can shift the reading.</p>
+<p>Check the remote diode against a stable thermal reference with buses
+quiet and active. Review matched routing and widening against the noise
+and accuracy budgets.</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tmp451.pdf">TMP451 A ·
+pp32–33 Figs 45–46</a></p>
+<h2 id="scoped-passes">Scoped passes</h2>
+<h3 id="lay-p-001--bare-pin-groups-agree-at-nominal-geometry"><a
+href="layout_viewer.html#LAY-P-001">LAY-P-001 · Bare pin groups agree at
+nominal geometry</a></h3>
+<p><strong>Scoped pass</strong> · High for this screen · Full Loading ·
+top view at (-35.505, 40.06) mm · layers and overlays 1, 14, 19</p>
+<p>U1 · <code>P1.0VD</code></p>
+<p>5,867 pin records matched CADNET by center and label, including 190
+<span
+class="math inline"><em>N</em><em>O</em><em>N</em><em>E</em></span>
+records. All 1,219 named pin nets grouped without a mixed label in the
+nominal intersection model.</p>
+<p>Excludes population, CAM changes, etch margins and the reliability of
+partial contacts.</p>
+<h3 id="lay-p-002--all-six-buck-input-paths-and-psns-drops"><a
+href="layout_viewer.html#LAY-P-002">LAY-P-002 · All six buck input paths
+and PSNS drops</a></h3>
+<p><strong>Scoped pass</strong> · High · Full Loading · top view at
+(-267, 62) mm · layers and overlays 1, 2, 19</p>
+<p>U29A C201A C203A · <code>12VD</code></p>
+<p>Both sides of C201–203 reach VIN and PGND in top copper. Each pin 7
+has a dedicated approximately 0.483 mm line route to a GND via.</p>
+<p>Connectivity only. Effective capacitance and switching noise remain
+open.</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tps62913.pdf">TPS62913 B ·
+§8.2.2.2.6 and pp30–32 Fig 10-2</a></p>
+<h3 id="lay-p-003--full-loading-routes-all-four-dac-banks-to-j6"><a
+href="layout_viewer.html#LAY-P-003">LAY-P-003 · Full Loading routes all
+four DAC banks to J6</a></h3>
+<p><strong>Scoped pass</strong> · High · Full Loading · top view at
+(-145, 76) mm · layers and overlays 1, 9, 18</p>
+<p>U3M R66M U14D · <code>DAC_AUX_P0</code> <code>DAC_AUX_N0</code>
+<code>REFIOM</code></p>
+<p>64 output legs reach J6 with a 24.9 Ω land option fitted on each. All
+16 REFIO nodes have their R66 connection.</p>
+<p>External loading, noise, channel sign and calibration require
+measurements.</p>
+<h2 id="coverage-and-calculations">Coverage and calculations</h2>
+<h3 id="1-release-integrity--partial">1. Release integrity ·
+partial</h3>
+<p>The 6 November 2026 A.3 fabrication outputs and Full Loading assembly
+outputs share drawing 261-704-03-C00. SRC iteration 3 supplies the
+project, board, stack and rules. SD, SA and ML below mean the Full
+schematic, assembly drawing and parts list. Page references count from
+PDF page 1. The <a href="sidecars/layout_manifest.json">manifest</a>
+records archive members and external evidence. The separate October
+column FEB drawing gives connector context only.</p>
+<p><a href="tables/population.csv">Population</a> reconciles 1,388 board
+objects with 1,331 placement rows (1,152 top, 179 bottom) and 1,308 BOM
+references. Of those, 1,307 have placement and HS1 is BOM only. The
+other 24 placement objects have no ML row. All 57 board objects without
+placement have some paste-center correspondence. The flash check matches
+Full Gerber D03 centers within 5 µm, misses off-center and region
+apertures, and cannot establish installation. All eight item 116 rows
+say DNL even in placement. The Full CSV contains literal inch marks, so
+parsing preserves the trailing description. Both placement formats were
+checked at the critical straps.</p>
+<p>Relative to Column Standard there are 96 added and 40 removed
+placements plus 11 changed comments. Full adds the AUX bank U3M–P with
+U14D and fits R119 between U1.E21 and APWR_EN. Values for R200A–D/F,
+L11D/F and R230/232A/C are variant dependent. The Full p15 value of 6.2
+kΩ at R200C supersedes the older 7.5 kΩ drawing for this decision.
+BCL-01 through BCL-09 document changes on other hardware. R232A/C match
+the updated values here. R194, R260, the R258/R259 choice, gate type,
+enable branches, R200C and DNL links need separate reconciliation.
+Identify the installed state before applying any historical
+modification. See LAY-001–006.</p>
+<p><a href="tables/cadnet.csv">Pin matching</a>, <a
+href="tables/net_groups.csv">net groups</a> and <a
+href="tables/conflicts.csv">conflicts</a> support LAY-P-001. CADNET and
+ODB are correlated exports. The geometry model intersects labeled pads,
+traces, filled areas and inferred plane islands with drill disks. A
+touching boundary counts, the bore is not subtracted and some corners
+are approximated. A marginal contact can pass. Separate continuity
+through fitted parts was checked on the implicated circuits. No complete
+independent schematic netlist diff was available.</p>
+<p><a href="tables/rules.csv">Rules</a> lists all 140 extracted enabled
+records with priorities and scopes including shorts disallowed, unrouted
+nets and 1 mil mask webs. Checker options disable external netlist
+comparison and DRC file creation and cap reports at 5,000. The separate
+<a href="tables/drc.csv">release DRC</a> at 14:20:10 on 6 November lists
+23 check rows and zero warnings or violations, including a zero count
+for the 1 mil web rule. Seven TP1 hole-pair scopes allow zero clearance
+versus 6 mil generally. Differential constraints allow 3.8 mil versus 4
+mil general width. No waiver history or independent compiled priority
+audit was verified. Resolve the conflict between the composite U21 mask
+and the clean CAD report by rechecking the actual outputs before
+fabrication. <a href="tables/erc.csv">ERC</a> at 14:20:20 lists ten
+out-of-date component warnings (J1, RP7, TP2–6, TP10, U30, X1) and four
+harness warnings affecting ADC_CFG, ADC_DIG twice and
+TIMING_SELECTIO/XBAR_SEL. Reconcile library revisions and compiled bus
+maps before re-export.</p>
+<p>The <a href="tables/ipc_check.csv">Full IPC comparison</a> matched
+5,862/5,867 names and centers after alias expansion. The five N/C
+differences are U36.6 and .14 (VOD, VOA) plus R236A–C pad 1 (EXTA–C).
+Each is a single pad with zero lines and zero vias. R236A–C are absent
+from placement. Treat these as naming differences for fixture
+preparation.</p>
+<h3 id="2-stackup--nominal-design-established">2. Stackup · nominal
+design established</h3>
+<p><a href="tables/stack.csv">Physical stack</a> gives 37 strata from
+the top mask surface. Total is 2.2042 mm including two 10.16 µm masks.
+Outer and plane copper are 35.0 µm, inner signal copper 17.5 µm. Outer
+spacing is 76.2 µm, other dielectrics 101.6 µm, FR4 Tg150 with CAD Dk
+3.5 and Df 0.020. The spacing is symmetric but the foil roles differ at
+L2 and L17 and across the interior. L2/4/6/8 are predominantly GND,
+L10/12/14/16 split power, L17 THERMAL_RING. Use the <a
+href="tables/islands.csv">44 islands</a> to resolve local references.
+Request pressed core/prepreg builds, glass style, etched widths,
+plating, mask properties, frequency data and lot coupons for
+LAY-016.</p>
+<h3 id="3-placement--partial">3. Placement · partial</h3>
+<p>From J8 at the upper left, the two protected inputs feed the left
+power region. U29A–F stack on 9.525 mm centers at X −266.7. U35 is above
+them. References and four rows of DACs occupy the center, above J6.
+U8A–D feed U9 at (−76.2, 33.655), between the analog chain and U1 at
+(−40.005, 35.56). The right edge carries the serial interfaces. <a
+href="tables/amp_controls.csv">Amplifier controls</a>, <a
+href="tables/dac_outputs.csv">DAC outputs</a> and <a
+href="tables/bypass.csv">bypass candidates</a> cover all copies. The
+added DAC bank lengthens some outputs to 95.05 mm versus the overall
+minimum of 36.72 mm. Check polarity against the actual FEB. See
+LAY-008–012.</p>
+<p>Placement sides agree. Investigate 34 top origin differences above 5
+µm including shield boxes, connectors and split capacitors using their
+library centroids. U1 ODB 90° corresponds to placement 270°. Rear C75P
+is 0° versus 180° with pin 1 at (−193.218, 75.946) and pin 2 at
+(−194.132, 75.946). Those conventions alone do not demonstrate
+misplacement. SA and ODB are design views. Assembly photographs,
+polarity inspection and pick-machine programming remain open.</p>
+<h3 id="4-controlled-impedance--calculated-screen">4. Controlled
+impedance · calculated screen</h3>
+<p><a href="model/impedance.py">Odd-mode solver</a> and <a
+href="tables/impedance.csv">results</a> use a 2D electrostatic
+half-section with a virtual ground at the centerline and rectangular
+foil. Solve normalized capacitance in dielectric and air, then use twice
+376.73 Ω divided by the geometric mean. Outer mask uses the nominal 0.4
+mil coating and Dk 3.5. Compare to D100, 100 Ω ±10%.</p>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>width / gap mil</th>
+<th style="text-align: right;">CAD Ω</th>
+<th style="text-align: right;">6 → 12 cells/mil Ω</th>
+<th style="text-align: right;">sensitivity Ω</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inner</td>
+<td>3.8 / 5</td>
+<td style="text-align: right;">92.33</td>
+<td style="text-align: right;">90.25 → 90.61</td>
+<td style="text-align: right;">80.86–100.55</td>
+</tr>
+<tr>
+<td>Outer</td>
+<td>4 / 5</td>
+<td style="text-align: right;">101.42</td>
+<td style="text-align: right;">99.54 → 99.87</td>
+<td style="text-align: right;">89.96–109.96</td>
+</tr>
+</tbody>
+</table>
+<p>The sensitivity varies width by ±0.2 mil, gap oppositely by 0.2 mil,
+copper by ±10%, spacing oppositely by 10% and Dk by ±0.2 together. These
+are reviewer choices. <a href="tables/routes.csv">Route widths by
+layer</a> and <a href="tables/pairs.csv">gap lengths</a> show actual
+geometry. Launches, neckdowns, nearby pours, weave, roughness and
+dispersive loss require a supplier model. See LAY-016.</p>
+<h3 id="5-differential-pairs--partial">5. Differential pairs ·
+partial</h3>
+<p>All 143 name-matched P/N pairs have equal hole counts. This set
+includes sense and analog nets outside D100. The coupling screen counts
+parallel overlaps above 5 µm at ≤0.15 mm edge gap, divided by
+positive-leg line length. SFP0 RX is 95% coupled, ADC A CH0 lane 0 about
+92%, ADC_CLK 91% and the short CLK section 34%. The latter has only
+1.279 mm at 0.127 mm spacing. The CAD 500 mil uncoupled limit needs
+actual pair membership and contiguous span checks. <a
+href="tables/fpga.csv">FPGA pins</a> agree on 294/294 mapped labels
+after alias normalization. The timing RX clock AA4/AB4 reversal has
+documented logic compensation. Confirm loaded image, switch selection,
+connector perspective and end-to-end polarity with known patterns. See
+LAY-012/013/016.</p>
+<h3 id="6-timing-and-matching--calculated-screen">6. Timing and matching
+· calculated screen</h3>
+<p><a href="tables/paths.csv">45 spans</a> include both reference
+clocks, ADC encode and 20 digital pairs, SFP0/1 and J7 via U15A–D with
+U16 on timing receive. Use 6.24 ps/mm for inner lines and used barrels,
+5.6 ps/mm outer as a conservative screening value versus the solver's
+5.16. Segment sums may include branches. ADC mean lane delay minus bank
+DCLK ranges from −22.24 to +64.01 ps. Maximum ADC digital intra-pair
+skew is 10.19 ps. BicepAdc.xdc uses a 2 ns clock and 0.35 ns input
+jitter setting. A 64 ps offset consumes 6.4% of a 1 ns DDR unit interval
+before other terms. SFP0 RX P/N differ by 6.93 ps. J7→B and J7→A average
+about 768 and 670 ps, respectively, before switch and cable effects.</p>
+<p><a href="tables/dac_timing.csv">304 DAC paths</a> follow 19 pins per
+U3 through resistor arrays. The line graph joins endpoints within 12 µm,
+terminals within 60 µm and holes within 6 µm. Six two-pin sums
+substitute for incomplete line graphs. <a href="tables/dac_skew.csv">224
+data routes</a> differ from WRT by −220 ps at U3N.6 to +307 ps at U3D.2
+and from CLK by −205 to +324 ps. Confirm data-valid windows for each
+programmed mode using package delays, loading, FPGA min/max timing,
+launch phase, receiver setup/hold, jitter and actual delay tap
+calibration. No closed timing or eye margin is claimed.</p>
+<h3 id="7-return-paths--partial">7. Return paths · partial</h3>
+<p><a href="tables/references.csv">Reference intersections</a> sweep
+routed line widths over neighboring negative planes, recording each cut
+and centerline loss. Antipads and overlapping cuts occur naturally. Do
+not sum them as independent discontinuities. L3/5/7 mostly see two
+grounds while L9 sees GND and split power. Other internal signal layers
+often see two split supplies. L18 faces the thermal ring. LAY-013
+identifies the specific L9 crossings with an intact opposite ground.
+Verify return transfer through nearby decoupling at every
+power-reference change with extracted currents. Edge fields and
+connector returns remain open.</p>
+<h3 id="8-crosstalk--partial">8. Crosstalk · partial</h3>
+<p><a href="tables/parallel.csv">Parallel runs</a> screen straight
+same-layer segments over 0.1 mm, normally below 0.5 mm gap. The extended
+search for ADC/input neighbors reaches 2 mm. Reciprocal pairs can
+repeat. Prioritize switching outputs and clock near VIN, then SYNC
+against PG (LAY-012/017). VIN6+ parallels VIN4+ on L3 at 1.458 mm for
+1.602 mm against ADI's 2 mm recommendation. DIG_PWR_EN and APWR_EN
+overlap 109.9 mm on L11 at 0.305 mm gap, most relevant on startup edges.
+Quantitative NEXT/FEXT, broadside coupling through plane gaps,
+asynchronous activity and edge spectra need driver and stack models.</p>
+<h3 id="9-vias-and-launches--partial">9. Vias and launches ·
+partial</h3>
+<p><a href="tables/barrels.csv">5,126 barrels</a>, <a
+href="tables/plane_contacts.csv">plane contacts</a> and <a
+href="tables/transitions.csv">5,035 estimated used spans</a> separate
+incidental surface lands from routed contacts. A pin centered within 20
+µm counts as an endpoint. The GND neighbor metric requires L2/4/6/8
+contacts. SFP0 RX transitions to L9 leave about 1.143 mm below, with
+nearby ground about 0.92–1.00 mm away. This is an electrical-length
+estimate using copper midplanes. Verify actual drill depth, antipads,
+connector models and any backdrill at the fab. The <a
+href="tables/partial_contact.csv">four marginal contacts</a> require
+special attention under LAY-010. See also LAY-011/020.</p>
+<h3 id="10-dc-power-integrity--conditional-model">10. DC power integrity
+· conditional model</h3>
+<p>J8.1/2 → F1A/B and D1A/B clamp nodes → U17A/B → R116A/B → R123A/B →
+12VA/12VD. U19A/B sense the separate 20 mΩ inputs. R237 measures
+inverter input, R187 monitors AUX and R197A–F measure post-filter
+outputs. <a href="tables/sense.csv">Ten Kelvin pairs</a> list pad 2
+positive and pad 4 negative. Pour-only segments can have zero line
+length. Verify scales from isolated resistance or a known current step.
+The Full ML uses 25 mΩ R197 throughout. Treat any conflicting SD summary
+or driver assumption separately.</p>
+<p>The <a href="tables/scenarios.csv">scenario table</a> reuses the
+repository's C00 sheet model at fixed load shares, ideal commissioned
+links and nominal feedback. It scales the tap-to-endpoint copper by 1 +
+0.00393 ΔT and holds the shunt fixed. Each row is a sensitivity study.
+The literal DNL build cannot deliver these loads. Full Loading currents
+remain unknown. Heat columns are stage-equivalent estimates at total
+current. Never add endpoint rows sharing a source.</p>
+<table>
+<thead>
+<tr>
+<th>Stage and load</th>
+<th style="text-align: right;">assumed A</th>
+<th style="text-align: right;">tap V</th>
+<th style="text-align: right;">endpoint V</th>
+<th style="text-align: right;">endpoint with Cu +50 °C</th>
+<th style="text-align: right;">R197 mW</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A U1</td>
+<td style="text-align: right;">1.880</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;">0.915</td>
+<td style="text-align: right;">0.908</td>
+<td style="text-align: right;">88.4</td>
+</tr>
+<tr>
+<td>B U1</td>
+<td style="text-align: right;">0.568</td>
+<td style="text-align: right;">1.794</td>
+<td style="text-align: right;">1.777</td>
+<td style="text-align: right;">1.776</td>
+<td style="text-align: right;">8.1</td>
+</tr>
+<tr>
+<td>C U1</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.794</td>
+<td style="text-align: right;">1.763</td>
+<td style="text-align: right;">1.761</td>
+<td style="text-align: right;">25.0</td>
+</tr>
+<tr>
+<td>D U33B</td>
+<td style="text-align: right;">1.490</td>
+<td style="text-align: right;">3.509</td>
+<td style="text-align: right;">3.463</td>
+<td style="text-align: right;">3.461</td>
+<td style="text-align: right;">55.5</td>
+</tr>
+<tr>
+<td>E U33C</td>
+<td style="text-align: right;">0.513</td>
+<td style="text-align: right;">2.002</td>
+<td style="text-align: right;">1.986</td>
+<td style="text-align: right;">1.986</td>
+<td style="text-align: right;">6.6</td>
+</tr>
+<tr>
+<td>F J6</td>
+<td style="text-align: right;">1.500</td>
+<td style="text-align: right;">5.289</td>
+<td style="text-align: right;">5.239</td>
+<td style="text-align: right;">5.236</td>
+<td style="text-align: right;">56.3</td>
+</tr>
+</tbody>
+</table>
+<p>On A, 158.75 / 7.874 squares × 0.50 mΩ/square gives 10.08 mΩ for one
+L14 stretch. The earlier 85% U1 / 15% FB6 model gives 15.834 versus
+15.841 mΩ coarse for the loaded distribution section. The U29A switch
+region is less converged at 8.11 versus 9.19 mΩ. With the actual divider
+the nominal 0.970 V threshold is reached near 0.648 A. Removing only the
+shunt still leaves about 36.5 mV of copper loss at 1.88 A. See
+LAY-005/007. U33B/C nominal outputs of 3.315 and 1.800 V leave only
+about 148 and 186 mV headroom in these scenarios. Check dropout across
+actual current and temperature. U33A separately violates the VIN
+minimum.</p>
+<p>The 15 December column study used rdsrv426 with outputs disabled. It
+reports 1.77191 A and 0.68731 A for A/B. Starting at U26 SENSE+ on A
+gives 0.97949 − 0.04430 − 0.02806 = 0.90713 V at U1 versus XADC 0.89551
+V. The 11.6 mV residual remains unresolved, as does 8.9 mV on B. Ideal
+U26–U1 parallel GND is 0.409 mΩ, only 0.73 mV for 1.772 A in isolation.
+Simultaneous returns, solder, package, sensor offsets and timing are
+unmeasured here. No independent Full Loading mesh, current-density
+solution, individual barrel current or measured Full load sweep was
+available.</p>
+<h3 id="11-ac-power-integrity--geometry-only">11. AC power integrity ·
+geometry only</h3>
+<p><a href="tables/bypass.csv">371 pin-to-capacitor candidates</a>
+include both supply and signal pins sharing a net with a grounded
+capacitor. Distances are planar pad centers. L1 continuity flags and
+nearest via distances help identify indirect returns. For U1 the largest
+nearest offsets for 20 P1.0VD, 26 P1.8VD and 36 P3.3VD balls are about
+7.11 mm at K8, 8.10 mm at AB18 and 14.85 mm at T16. M12 VCCADC to C42 is
+21.21 mm. Include C43 to GNDADC about 21.53 mm away and both L7/L8 in a
+dedicated analog model. C42 is only 470 pF. U9 VREF and U33 split lands
+need separate treatment.</p>
+<p>At the assumed A load, DC already exhausts the negative budget. After
+correction, use remaining local voltage margin divided by the actual
+step current as an impedance target. Measure at the package-side
+capacitor through the load spectrum. Include mounting and spreading
+inductance, shared vias, effective capacitance versus DC bias and
+temperature, ESR, feedback and package models. No resonant-frequency,
+stability or absolute noise pass follows from these distances. See
+LAY-007/015/018.</p>
+<h3
+id="12-switching-regulators--six-repeated-stages-and-one-inverter">12.
+Switching regulators · six repeated stages and one inverter</h3>
+<p>Compare the <a
+href="https://www.ti.com/lit/ds/symlink/tps62913.pdf#page=30">TI layout
+example</a> with <a href="layout_viewer.html#LAY-015">U29A</a> and <a
+href="tables/bucks.csv">54 measured capacitor paths</a>. On-state
+current goes from C201 through VIN and SW to L11, the output bank and
+return. Off-state current freewheels via the low-side device. Their
+difference concentrates the fast loop at VIN/PGND. C201 is 10 µF
+nominal, 3.027 mm from VIN and 2.983 mm from PGND, both paths available
+on L1. The closest C203 is only 2.2 nF. Each PSNS has about 0.483 mm of
+dedicated routing. L11A/B/C/E are 2.2 µH and D/F 4.7 µH. Each pad 1
+connects to SW. Confirm winding start against the actual reel.</p>
+<p>VO pin 3 shares the pre-bead C190/C192–195 node. The grounded sides
+require a plane return. FB8 centers are 15.18 mm from the SW copper
+boundary, visually outside the illustrated near-switch region. TI's
+sketch supplies no dimensional keepout. Verify bead impedance at load.
+R200 senses after the bead, ahead of link and shunt. Treat ripple
+rejection and DC regulation separately. LAY-003–007/015 and LAY-P-002
+apply.</p>
+<p>For <a href="layout_viewer.html#U35">U35</a>, compare <a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/ltm8003.pdf#page=22">Fig
+5</a> with the actual inverter. VIN_FILT at C6 lies 3.251 mm from C236.
+Module local return is VOUT_RAW and system GND is the high side of the
+negative output. Model both input and output loops with those distinct
+references and both filter windings. The prior study estimates 10.8 mV
+copper and about 44 mV winding loss for 0.5 A to J6 alone. R237 is a 50
+mΩ input shunt. Negative output current cannot be inferred directly from
+its reading.</p>
+<h3 id="13-analog-integrity--partial">13. Analog integrity ·
+partial</h3>
+<p>Eight differential VIN pairs use two transitions per leg and
+10.31–31.82 mm of planar features. VIN2 differs by 1.48 mm between legs.
+<a href="tables/amplifier.csv">Feedback geometry</a> shows essentially
+continuous plane overlap at all 16 summing nodes. Check the four
+amplifier packages with the actual RC filters and connector source
+impedance. LAY-008/012/014 cover static controls, interchannel exposure
+and summing capacitance.</p>
+<p>U9.C6 VREF has 13.677 mm of lines including 11.162 mm on L9 and two
+vias. C54/C55 are 1 µF and 0.1 µF, the nearer 7.386 mm away. R145 ties
+SENSE high, R65 is absent and R144 selects U20 through the R143 bias
+network. At 1.8 V input and 1 V reference, (1.8 − 1)/2700 − 1/7500
+leaves roughly 163 µA with the AD9681 typical equivalent load. Check the
+ADR510 current floor and tolerance against the ADC external reference
+ceiling at all corners, including transient settling and noise.</p>
+<p>Each U14 pin 6 is 1.646 mm from its 10 µF C110. Check effective
+capacitance and distribution to all R66 taps, particularly VREFC. <a
+href="tables/fsadj.csv">FSADJ</a> covers 32 branches. Compare spurs,
+settling and full-scale gain between banks with matched loads, working
+through LAY-009/010. No detector noise allocation or Full acquisition
+data was supplied.</p>
+<h3 id="14-emi-and-grounding--partial">14. EMI and grounding ·
+partial</h3>
+<p>GND has 2,161 drill centers on each principal sheet. L17 THERMAL_RING
+has 649 and extends around the perimeter on other layers. Check the
+three shield boxes, mounting hardware, J1 cage and cable shells with an
+enclosure bond map. The THJP1225AST1 thermal paths do not imply a DC
+ground bond. J8 D1 protection sits on the fused nodes before U17. Verify
+actual surge return, clamp voltage and cable inductance. U36 crosses
+shifted local supplies. Treat it as a functional interface until system
+insulation requirements and clearances are supplied. Measure common-mode
+cable currents and scan the L11, FB8, J7 and SFP regions for harmonics
+with timing and converter synchronization varied. LAY-002/013/015/017
+identify coupling mechanisms. Emissions and immunity remain
+unmeasured.</p>
+<h3 id="15-thermal--geometry-and-loss-estimates">15. Thermal · geometry
+and loss estimates</h3>
+<p><a href="tables/thermal.csv">72 IC and oscillator sites</a> count
+ground and negative-rail holes inside a 1.3 mm center radius. U8A–D have
+five GND holes each, U33A–C six, U15A–D and U16 four, U26/28 five. U31
+exposed pad 13 is on N5.3VA with five nearby holes. Keep that connection
+in the heat-spreading model. The radius is a screen and excludes more
+distant spreading paths.</p>
+<p>At 1.88 A, R197A alone dissipates 88 mW and 15 mΩ at L11A would add
+53 mW before ripple and core losses. The potential eight-way PD
+contention adds up to 0.87 W in the idealized pack calculation. Compare
+historical XADC 42.94 °C and TMP451 remote/local 41.78/33.24 °C only
+under matching conditions. The added AUX DACs, airflow, shields, HS1
+interface pressure, ambient, actual concurrent losses and junction
+limits require a thermal test with all outputs active after electrical
+closure. Log shunts, U29/L11, U35, U33 and FPGA against ambient. See
+LAY-008/011/019.</p>
+<h3 id="16-manufacturing-and-assembly--hold">16. Manufacturing and
+assembly · hold</h3>
+<p>Drill inventory agrees with the NC summary at 5,126 plated and 18
+nonplated. The 4,090 nominal 8 mil holes imply about 10.75:1 using the
+2.184 mm stack excluding mask. A 0.4572 mm land on a 0.2032 mm bore
+leaves 127 µm nominal radial copper before process allowances. The
+representative GND boundary is 0.254 mm inside the profile on straight
+sections. Verify actual edge registration, finished sizes, fill,
+capping, annuli and hidden joints. LAY-010/011 apply.</p>
+<p><a href="tables/webs_23.csv">Top</a> and <a
+href="tables/webs_24.csv">bottom</a> web tables screen separate opening
+unions within 0.15 mm on-board. They exclude merged openings as distinct
+webs. Four top hits fall below 25.4 µm, all at <a
+href="layout_viewer.html#LAY-020">U21</a>. Compare <a
+href="https://www.ti.com/lit/ds/symlink/tlv803e.pdf#page=47">TI land
+pattern</a> and <a
+href="https://www.ti.com/lit/ds/symlink/tlv803e.pdf#page=48">stencil</a>
+at the same pin-1 orientation. The next modeled gap is 46.77 µm. No
+bottom candidate survived the profile filter. Confirm minimum dams,
+aperture area ratios, stencil thickness and registration with production
+CAM. The 10 omitted paste/mask arcs include fiducial detail.</p>
+<p>Compare <a
+href="https://www.ti.com/lit/ds/symlink/tps7a96.pdf#page=47">TI U33
+example</a> to <a href="layout_viewer.html#LAY-018">split lands</a> and
+<a href="tables/ldos.csv">all three measurements</a>. Nominal 10 µF
+capacitors have 1.831/2.397 mm input/output offsets and available L1
+return paths. Check C222 effective output capacitance, 1–20 mΩ ESR and 2
+nH loop criterion independently of the sense branch. C208 needs a
+separate bridge inspection. Check stencil balance at all DNL positions
+and package-specific handling, fiducials, finish, rework access and
+X-ray criteria before release.</p>
+<h3 id="17-mechanical--2d-only">17. Mechanical · 2D only</h3>
+<p>Profile spans (−297.942, −3.810) to (+3.810, 116.840) mm, 301.752 ×
+120.650 mm. J8.1 is at (−206.585, 95.690). J6.A1 at (−115.621, 2.032)
+and A2 one 1.27 mm pitch toward negative X establish mating orientation.
+Check all 400 contacts on the FEB mating view. Key P2 separately under
+LAY-002. Verify hole and slot tolerances, edge keepouts, insertion,
+standoff and screw contact to the thermal ring, shields, sink height,
+optics extraction and cable bend clearance with populated STEP and
+enclosure drawings. There is no independent 3D fit or tolerance
+signoff.</p>
+<h3 id="18-testability--partial">18. Testability · partial</h3>
+<p><a href="tables/access.csv">25 test locations</a> include TP7 GND,
+TP10A before the bead and TP9A after the shunt. The Full assembly test
+CSV lacks populated rows and the REP raises export limitations. Build a
+fixture list from verified accessible surfaces. The nearest ground bore
+at TP9A is 4.95 mm away and may be capped or covered. Confirm probing
+room with shields installed. <a href="tables/probes.csv">17 differential
+probe pairs</a> retain the historical model currents and predicted
+source-minus-load readings. Scale only with the same current shares.</p>
+<ol type="1">
+<li>With power removed and external mates isolated, document serial,
+link map and rework. Check AUX isolation, P2.1 to 12VD, J6 pin 49, VREFC
+taps and split joints. Inspect U21 and obtain the lot records.</li>
+<li>After electrical disposition, verify isolated converter polarities
+and setpoints, then compare gate inputs, SYNC, enables and PG during
+cold start and brownout. Capture INIT_B and configuration readiness.
+Confirm monitor addresses and scale before interpreting telemetry.</li>
+<li>On a qualified commissioned assembly compare tap, separate shunt
+pads, TP9A and C77 under the same activity. The historic case predicts
++27.2 mV from TP9A to C77. Measure source and load grounds separately.
+Compare local rail voltage at idle, acquisition and synchronized full
+output with the applicable limits, including fast excursions.</li>
+<li>Check PD drops before enabling amplifier drive. Then verify ADC
+pattern margin, DAC settling, cable polarity and BER, followed by noise
+and thermal runs. Retain serial, firmware, configuration, load, ambient,
+instrument bandwidth and calibration with results. None of these tests
+was executed here.</li>
+</ol>
+<h3 id="19-manufacturer-layout-compliance--partial">19. Manufacturer
+layout compliance · partial</h3>
+<p><a href="layout_compliance.csv">Comparison matrix</a> contains 1,389
+inventory records and 199 specific checks. Filter out INTAKE to see 52
+scoped matches, 101 deviations and 46 indeterminate comparisons.
+Repeated components and subordinate criteria count separately. One issue
+can generate many rows. Authority distinguishes board rules,
+manufacturer limits, examples and reviewer screens. Every BOM and board
+object has an inventory row, including passive parts grouped for
+footprint and population checks. No qualification is implied for parts
+with only an inventory row.</p>
+<p>Seven local document sets received visual figure checks. The <a
+href="sidecars/datasheet_index.json">source index</a> distinguishes 11
+PDFs reviewed locally from online text, access failures and unresolved
+identities. A complete comparison against every package, EVM, erratum
+and application note remains open. This includes oscillator, connector,
+magnetics, protection, flash, monitor, passive derating and actual lot
+documentation. Verify exact AMD grade limits against DS182 before
+acceptance. See the linked sources below for the specific decisions made
+here.</p>
+<h2 id="evidence-guide">Evidence guide</h2>
+<p>Repository sources relative to the Warm TDM root, keyed by SHA-256 in
+the manifest, are <code>docs/reference/bicep-fpga-loading.md</code>
+(BCL-01–09), <code>bicep-schematic-intake.md</code> (BCP-01/04),
+<code>bicep-fpga-pins.csv</code> and <code>bicep-c00-power/</code> in
+the same folder. The <a href="../bicep-c00-power/README.md">power
+study</a> supplies the previous mesh, probe pairs, static current shares
+and historical comparison. Firmware checks use
+<code>WarmTdmConfig.vhd</code> and <code>BicepAdc.xdc</code>. The
+October FEB pin reference is <code>BICEP_COL_FEB.pdf</code> p2. No raw
+release is bundled.</p>
+<ul>
+<li><a href="https://www.ti.com/lit/ds/symlink/tps62913.pdf">TPS62913 ·
+B · §8.2.2.2.6 and pp30–32 Fig 10-2</a></li>
+<li><a href="https://www.ti.com/lit/ds/symlink/tps7a96.pdf">TPS7A96 · A
+· §6.3 p5, p7, pp47–48 Fig 8-33</a></li>
+<li><a href="https://www.ti.com/lit/ds/symlink/tps25947.pdf">TPS25947 ·
+C · pp62–64 Fig 8-23</a></li>
+<li><a
+href="https://www.ti.com/lit/ds/symlink/cdclvc1104.pdf">CDCLVC1104 · B ·
+p14 Fig 14</a></li>
+<li><a href="https://www.ti.com/lit/ds/symlink/tmp451.pdf">TMP451 · A ·
+pp32–33 Figs 45–46</a></li>
+<li><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/ltm8003.pdf">LTM8003
+· E · p22 Fig 5</a></li>
+<li><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/AD9763_9765_9767.pdf">AD9767
+· G · p22 Figs 59–60</a> · online text</li>
+<li><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/AD9681.pdf">AD9681
+· D · pp21–22,38–39</a> · online text</li>
+<li><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/ADA4932-1_4932-2.pdf">ADA4932
+· F · pp8,26 Fig 66</a> · online text</li>
+<li><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/LTC6655-6655LN.pdf">LTC6655
+· J · p12</a> · online text</li>
+<li><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/lt3094.pdf">LT3094
+· B · pp18,26–27</a> · online text</li>
+<li><a
+href="https://www.analog.com/media/en/technical-documentation/data-sheets/4151ff.pdf">LTC4151
+· F · p13 Fig 10</a> · online text</li>
+<li><a
+href="https://ww1.microchip.com/downloads/en/DeviceDoc/sy58023u.pdf">SY58023
+· 2007-08 · p2</a></li>
+<li><a
+href="https://www.onsemi.com/pdf/datasheet/nb4n527s-d.pdf">NB4N527S · 6
+· p2</a></li>
+<li><a href="https://www.onsemi.com/pdf/datasheet/nc7s08-d.pdf">NC7S08 ·
+10 · p3</a></li>
+<li><a
+href="https://docs.amd.com/r/2026.1-English/ug907-vivado-power-analysis-optimization/Power-Supply-Settings">UG907
+· 2026.1 · Power Supply Settings</a> · online text</li>
+<li><a
+href="https://www.ti.com/lit/ds/symlink/sn74lvc2g34.pdf">SN74LVC2G34 · K
+· identity unresolved</a></li>
+<li><a href="https://www.ti.com/lit/ds/symlink/tlv803e.pdf">TLV803E · J
+· DPW0005A PDF pp47–48</a></li>
+</ul>
+<p><a href="README.md">Review files and scope</a> · <a
+href="sidecars/layout_findings.json">Machine-readable findings</a></p>
+</body>
+</html>

@@ -1,0 +1,141 @@
+name,kind,enabled,priority,scope1,scope2,params
+Schematic Supply Nets_75,SupplyNets,TRUE,1,InNet('N5.3VA'),All,{}
+Schematic Supply Nets_74,SupplyNets,TRUE,2,InNet('N3.3VA'),All,{}
+Schematic Supply Nets_73,SupplyNets,TRUE,3,InNet('N3V'),All,{}
+Schematic Supply Nets_72,SupplyNets,TRUE,4,InNet('VOUT_PROTECTEDB'),All,{}
+Schematic Supply Nets_71,SupplyNets,TRUE,5,InNet('P5.3VA'),All,{}
+Schematic Supply Nets_70,SupplyNets,TRUE,6,InNet('P3.3VA'),All,{}
+Schematic Supply Nets_69,SupplyNets,TRUE,7,InNet('AUX_3.3V_TMP'),All,{}
+Schematic Supply Nets_68,SupplyNets,TRUE,8,InNet('P1.8VA'),All,{}
+Schematic Supply Nets_67,SupplyNets,TRUE,9,InNet('AUX_3.3V'),All,{}
+Schematic Supply Nets_66,SupplyNets,TRUE,10,InNet('VDD_156'),All,{}
+Schematic Supply Nets_65,SupplyNets,TRUE,11,InNet('P3.5VA'),All,{}
+Schematic Supply Nets_64,SupplyNets,TRUE,12,InNet('P3.3VAD'),All,{}
+Schematic Supply Nets_63,SupplyNets,TRUE,13,InNet('P2.0VA'),All,{}
+Schematic Supply Nets_62,SupplyNets,TRUE,14,InNet('P1.8VAD'),All,{}
+Schematic Supply Nets_61,SupplyNets,TRUE,15,InNet('P1.2V_MGT'),All,{}
+Schematic Supply Nets_60,SupplyNets,TRUE,16,InNet('GND'),All,{}
+Schematic Supply Nets_58,SupplyNets,TRUE,17,InNet('P1.8V_MGT'),All,{}
+Schematic Supply Nets_57,SupplyNets,TRUE,18,InNet('THERMAL_RING'),All,{}
+U_POWER_INPUT_ANA,RoomDefinition,TRUE,1,InComponentClass('U_POWER_INPUT_ANA'),All,{}
+CLK,RoomDefinition,TRUE,2,InComponentClass('CLK'),All,{}
+U_AD9767_A1,RoomDefinition,TRUE,3,InComponentClass('U_AD9767_A1'),All,{}
+U_PREAMP_0,RoomDefinition,TRUE,4,InComponentClass('U_PREAMP_0'),All,{}
+U_PREAMP_2,RoomDefinition,TRUE,5,InComponentClass('U_PREAMP_2'),All,{}
+U_AD9767_B1,RoomDefinition,TRUE,6,InComponentClass('U_AD9767_B1'),All,{}
+U_AD9767_C1,RoomDefinition,TRUE,7,InComponentClass('U_AD9767_C1'),All,{}
+U_AD9767_D1,RoomDefinition,TRUE,8,InComponentClass('U_AD9767_D1'),All,{}
+U_AD9767_A2,RoomDefinition,TRUE,9,InComponentClass('U_AD9767_A2'),All,{}
+U_PREAMP_FILTER_14,RoomDefinition,TRUE,10,InComponentClass('U_PREAMP_FILTER_14'),All,{}
+U_PREAMP_FILTER_01,RoomDefinition,TRUE,11,InComponentClass('U_PREAMP_FILTER_01'),All,{}
+U_PREAMP_FILTER_03,RoomDefinition,TRUE,12,InComponentClass('U_PREAMP_FILTER_03'),All,{}
+U_PREAMP_3,RoomDefinition,TRUE,13,InComponentClass('U_PREAMP_3'),All,{}
+U_PREAMP_1,RoomDefinition,TRUE,14,InComponentClass('U_PREAMP_1'),All,{}
+U_AD9767_B3,RoomDefinition,TRUE,15,InComponentClass('U_AD9767_B3'),All,{}
+U_POWER_INPUT_DIG,RoomDefinition,TRUE,16,InComponentClass('U_POWER_INPUT_DIG'),All,{}
+HoleToHoleClearance -TP1L,HoleToHoleClearance,TRUE,7,InComponent('TP1L'),InComponent('TP1L'),{'GAP': '0mil'}
+HoleToHoleClearance -TP1K,HoleToHoleClearance,TRUE,6,InComponent('TP1K'),InComponent('TP1K'),{'GAP': '0mil'}
+HoleToHoleClearance -TP1J,HoleToHoleClearance,TRUE,5,InComponent('TP1j'),InComponent('TP1j'),{'GAP': '0mil'}
+HoleToHoleClearance -TP1I,HoleToHoleClearance,TRUE,4,InComponent('TP1i'),InComponent('TP1i'),{'GAP': '0mil'}
+HoleToHoleClearance -TP1H,HoleToHoleClearance,TRUE,3,InComponent('TP1H'),InComponent('TP1H'),{'GAP': '0mil'}
+HoleToHoleClearance -TP1G,HoleToHoleClearance,TRUE,2,InComponent('TP1G'),InComponent('TP1G'),{'GAP': '0mil'}
+Clearance_21,Clearance,TRUE,1,InComponent('U21'),All,{'GAP': '3.5mil'}
+RoutingPriority,RoutingPriority,TRUE,1,All,All,{}
+DATA,RoomDefinition,TRUE,17,InComponentClass('DATA'),All,{}
+MGT_TIMING,RoomDefinition,TRUE,18,InComponentClass('MGT_TIMING'),All,{}
+U_AD9767_B4,RoomDefinition,TRUE,19,InComponentClass('U_AD9767_B4'),All,{}
+U_AD9767_A3,RoomDefinition,TRUE,20,InComponentClass('U_AD9767_A3'),All,{}
+U_PREAMP_FILTER_11,RoomDefinition,TRUE,21,InComponentClass('U_PREAMP_FILTER_11'),All,{}
+MGT_PGP,RoomDefinition,TRUE,22,InComponentClass('MGT_PGP'),All,{}
+HoleToHoleClearance -TP1F,HoleToHoleClearance,TRUE,1,InComponent('TP1F'),InComponent('TP1F'),{'GAP': '0mil'}
+U_PREAMP_FILTER_04,RoomDefinition,TRUE,23,InComponentClass('U_PREAMP_FILTER_04'),All,{}
+Fanout_BGA,FanoutControl,TRUE,1,IsBGA,All,{}
+Fanout_LCC,FanoutControl,TRUE,2,IsLCC,All,{}
+Fanout_SOIC,FanoutControl,TRUE,3,IsSOIC,All,{}
+Fanout_Small,FanoutControl,TRUE,4,(CompPinCount < 5),All,{}
+Fanout_Default,FanoutControl,TRUE,5,All,All,{}
+PlaneClearance,PlaneClearance,TRUE,1,All,All,{}
+SolderMaskExpansion_Vias,SolderMaskExpansion,TRUE,1,IsVia,All,{}
+Clearance,Clearance,TRUE,2,All,All,{'GAP': '3.5mil'}
+U_AD9767_D4,RoomDefinition,TRUE,24,InComponentClass('U_AD9767_D4'),All,{}
+U_PREAMP_FILTER_13,RoomDefinition,TRUE,25,InComponentClass('U_PREAMP_FILTER_13'),All,{}
+U_PREAMP_FILTER_12,RoomDefinition,TRUE,26,InComponentClass('U_PREAMP_FILTER_12'),All,{}
+U_PREAMP_FILTER_02,RoomDefinition,TRUE,27,InComponentClass('U_PREAMP_FILTER_02'),All,{}
+U_AD9767_D3,RoomDefinition,TRUE,28,InComponentClass('U_AD9767_D3'),All,{}
+U_AD9767_D2,RoomDefinition,TRUE,29,InComponentClass('U_AD9767_D2'),All,{}
+U_AD9767_C4,RoomDefinition,TRUE,30,InComponentClass('U_AD9767_C4'),All,{}
+U_AD9767_C3,RoomDefinition,TRUE,31,InComponentClass('U_AD9767_C3'),All,{}
+U_AD9767_C2,RoomDefinition,TRUE,32,InComponentClass('U_AD9767_C2'),All,{}
+U_AD9767_B2,RoomDefinition,TRUE,33,InComponentClass('U_AD9767_B2'),All,{}
+U_AD9767_A4,RoomDefinition,TRUE,34,InComponentClass('U_AD9767_A4'),All,{}
+Schematic Supply Nets_54,SupplyNets,TRUE,19,InNet('VOCM'),All,{}
+Schematic Supply Nets_53,SupplyNets,TRUE,20,InNet('12VA'),All,{}
+Schematic Supply Nets_52,SupplyNets,TRUE,21,InNet('12VD'),All,{}
+Schematic Supply Nets_49,SupplyNets,TRUE,22,InNet('VOUT_SENSEDB'),All,{}
+Schematic Supply Nets_48,SupplyNets,TRUE,23,InNet('VOUT_SENSEDA'),All,{}
+Schematic Supply Nets_47,SupplyNets,TRUE,24,InNet('12VD_CON'),All,{}
+Schematic Supply Nets_46,SupplyNets,TRUE,25,InNet('VIN_FUSEDB'),All,{}
+Schematic Supply Nets_45,SupplyNets,TRUE,26,InNet('VIN_FUSEDA'),All,{}
+Schematic Supply Nets_44,SupplyNets,TRUE,27,InNet('12VA_CON'),All,{}
+Schematic Supply Nets_42,SupplyNets,TRUE,28,InNet('VOUT_PROTECTEDA'),All,{}
+Schematic Supply Nets_40,SupplyNets,TRUE,29,InNet('SFP_0_RX_POWER'),All,{}
+Schematic Supply Nets_38,SupplyNets,TRUE,30,InNet('P3.3VD'),All,{}
+Schematic Supply Nets_37,SupplyNets,TRUE,31,InNet('FANOUT_PWR'),All,{}
+Schematic Supply Nets_36,SupplyNets,TRUE,32,InNet('XBAR_PWRD'),All,{}
+Schematic Supply Nets_34,SupplyNets,TRUE,33,InNet('XBAR_PWRB'),All,{}
+Schematic Supply Nets_33,SupplyNets,TRUE,34,InNet('SFP_0_TX_POWER'),All,{}
+Schematic Supply Nets_30,SupplyNets,TRUE,35,InNet('VDD_250'),All,{}
+Schematic Supply Nets_29,SupplyNets,TRUE,36,InNet('SFP_1_RX_POWER'),All,{}
+Schematic Supply Nets_28,SupplyNets,TRUE,37,InNet('XBAR_PWRC'),All,{}
+Schematic Supply Nets_27,SupplyNets,TRUE,38,InNet('SFP_1_TX_POWER'),All,{}
+Schematic Supply Nets_26,SupplyNets,TRUE,39,InNet('XBAR_PWRA'),All,{}
+Schematic Supply Nets_24,SupplyNets,TRUE,40,InNet('P1.8VD'),All,{}
+Schematic Supply Nets_22,SupplyNets,TRUE,41,InNet('REFIOK'),All,{}
+Schematic Supply Nets_21,SupplyNets,TRUE,42,InNet('REFION'),All,{}
+Schematic Supply Nets_20,SupplyNets,TRUE,43,InNet('REFIOH'),All,{}
+Schematic Supply Nets_19,SupplyNets,TRUE,44,InNet('REFIOJ'),All,{}
+Schematic Supply Nets_18,SupplyNets,TRUE,45,InNet('REFIOE'),All,{}
+Schematic Supply Nets_17,SupplyNets,TRUE,46,InNet('REFIOM'),All,{}
+Schematic Supply Nets_16,SupplyNets,TRUE,47,InNet('REFIOP'),All,{}
+Schematic Supply Nets_15,SupplyNets,TRUE,48,InNet('REFIOO'),All,{}
+Schematic Supply Nets_14,SupplyNets,TRUE,49,InNet('REFIOI'),All,{}
+Schematic Supply Nets_13,SupplyNets,TRUE,50,InNet('REFIOL'),All,{}
+Schematic Supply Nets_12,SupplyNets,TRUE,51,InNet('VREFD'),All,{}
+Schematic Supply Nets_11,SupplyNets,TRUE,52,InNet('REFIOB'),All,{}
+Schematic Supply Nets_10,SupplyNets,TRUE,53,InNet('VREFA'),All,{}
+Schematic Supply Nets_9,SupplyNets,TRUE,54,InNet('VREFC'),All,{}
+Schematic Supply Nets_8,SupplyNets,TRUE,55,InNet('VREFB'),All,{}
+Schematic Supply Nets_7,SupplyNets,TRUE,56,InNet('REFIOD'),All,{}
+Schematic Supply Nets_6,SupplyNets,TRUE,57,InNet('REFIOG'),All,{}
+Schematic Supply Nets_5,SupplyNets,TRUE,58,InNet('REFIOA'),All,{}
+Schematic Supply Nets_4,SupplyNets,TRUE,59,InNet('REFIOC'),All,{}
+Schematic Supply Nets_3,SupplyNets,TRUE,60,InNet('REFIOF'),All,{}
+Schematic Supply Nets_1,SupplyNets,TRUE,61,InNet('P1.0VD'),All,{}
+Schematic Supply Nets,SupplyNets,TRUE,62,InNet('P1.0V_MGT'),All,{}
+DiffPairsRouting,DiffPairsRouting,TRUE,1,All,All,"{'MAXLIMIT': '5mil', 'MINLIMIT': '5mil', 'MAXUNCOUPLEDLENGTH': '500mil'}"
+PolygonConnect,PolygonConnect,TRUE,1,All,All,{}
+SilkToSolderMaskClearance,SilkToSolderMaskClearance,TRUE,1,IsPad,All,{'MINSILKSCREENTOMASKGAP': '1mil'}
+Default Width,Width,TRUE,1,All,All,"{'MAXLIMIT': '100mil', 'MINLIMIT': '4mil', 'MINIMP': '50.000000', 'MAXIMP': '50.000000'}"
+ComponentClearance - Default - DEFAULT,ComponentClearance,TRUE,1,All,All,{'GAP': '0.2mil'}
+Default PlaneConnect,PlaneConnect,TRUE,1,All,All,{}
+HoleToHoleClearance,HoleToHoleClearance,TRUE,8,All,All,{'GAP': '6mil'}
+SolderMaskExpansion,SolderMaskExpansion,TRUE,2,All,All,{}
+AssemblyTestpoint,AssemblyTestpoint,TRUE,1,All,All,"{'MINSIZE': '40mil', 'MAXSIZE': '100mil', 'MINHOLESIZE': '0mil', 'MAXHOLESIZE': '40mil'}"
+AssemblyTestPointUsage,AssemblyTestPointUsage,TRUE,1,All,All,{}
+Height,Height,TRUE,1,All,All,"{'MINHEIGHT': '0mil', 'MAXHEIGHT': '1000mil'}"
+HoleSize,HoleSize,TRUE,1,All,All,"{'MAXLIMIT': '200mil', 'MINLIMIT': '6mil', 'MAXPERCENT': '80.000', 'MINPERCENT': '20.000'}"
+LayerPairs,LayerPairs,TRUE,1,All,All,{}
+FabricationTestpoint,FabricationTestpoint,TRUE,1,All,All,"{'MINSIZE': '40mil', 'MAXSIZE': '100mil', 'MINHOLESIZE': '0mil', 'MAXHOLESIZE': '40mil'}"
+UnRoutedNet,UnRoutedNet,TRUE,1,All,All,{}
+ShortCircuit,ShortCircuit,TRUE,1,All,All,{'ALLOWED': 'FALSE'}
+RoutingCorners,RoutingCorners,TRUE,1,All,All,"{'MINSETBACK': '100mil', 'MAXSETBACK': '100mil'}"
+FabricationTestPointUsage,FabricationTestPointUsage,TRUE,1,All,All,{}
+PasteMaskExpansion,PasteMaskExpansion,TRUE,1,All,All,{}
+RoutingLayers,RoutingLayers,TRUE,1,All,All,{}
+RoutingVias,RoutingVias,TRUE,1,All,All,"{'MINHOLEWIDTH': '7mil', 'MINWIDTH': '12mil', 'MAXHOLEWIDTH': '15mil', 'MAXWIDTH': '24mil'}"
+Default Routing Topology,RoutingTopology,TRUE,1,All,All,{}
+SilkToSilkClearance,SilkToSilkClearance,TRUE,1,All,All,{}
+MinimumSolderMaskSliver,MinimumSolderMaskSliver,TRUE,1,All,All,{'MINSOLDERMASKWIDTH': '1mil'}
+SilkToBoardRegionClearance,SilkToBoardRegionClearance,TRUE,1,All,All,{}
+UnpouredPolygon,UnpouredPolygon,TRUE,1,All,All,{}
+NetAntennae,NetAntennae,TRUE,1,All,All,{}

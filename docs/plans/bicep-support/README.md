@@ -38,6 +38,7 @@ confirmation and calibration. Automatic carrier compatibility checks remain open
 | Board selection, monitoring and front-end conversions | [Software guide](../../../software/SOFTWARE_GUIDE.md#bicep-monitoring) |
 | Physical row mapping | [Row mapping](../../design/row-mapping.md#board-wiring-physical-rs-to-carrier-dac) |
 | Schematic provenance and fitted-population questions | [Schematic intake](../../reference/bicep-schematic-intake.md), [pin table](../../reference/bicep-fpga-pins.csv) |
+| C00 A.3 Full Loading layout | [Review, offline board viewer and evidence tables](../../reference/bicep-c00-layout/README.md) |
 | C00 power distribution and monitor interpretation | [Carrier voltage drops, layout maps and probe pairs](../../reference/bicep-c00-power/README.md) |
 | System configuration, launch, scenarios and model limits | [WarmTdmSystemSim guide](../../../firmware/simulations/WarmTdmSystemSim/README_cosim.md) |
 | Focused tests and vendor/CDC audit runners | [Regression guide](../../../tests/README.md) |

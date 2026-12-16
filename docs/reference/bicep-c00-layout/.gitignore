@@ -1,0 +1,9 @@
+# Keep the offline review readable from a checkout.
+!/layout_viewer.html
+!/layout_review.html
+!/layout_open_findings.html
+
+# Local review inputs and temporary files
+/work/
+/datasheets/
+/.DS_Store

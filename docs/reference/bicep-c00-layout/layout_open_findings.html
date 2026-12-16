@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>BICEP C00 · Full Loading</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+<style>body{font:17px/1.55 system-ui;color:#213642;max-width:64rem;padding:2rem;margin:auto}h1,h2,h3{line-height:1.25;color:#103653}h2{border-top:2px solid #347a84;padding-top:1rem}a{color:#005f78}nav{padding:1em;background:#eef5f6;max-height:16em;overflow:auto}table{display:block;overflow:auto}th,td{text-align:left;padding:.5em;border-bottom:1px solid #aed0d1}tr:nth-child(even){background:#f1f6f7}code{overflow-wrap:anywhere}body>p:first-of-type strong{color:#a33120}@media print{nav{display:none}h3{break-after:avoid}body{font-size:10pt}}</style></head>
+<body>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#full-loading--unresolved-items"
+id="toc-full-loading--unresolved-items">Full Loading · unresolved
+items</a></li>
+</ul>
+</nav>
+<h1 id="full-loading--unresolved-items">Full Loading · unresolved
+items</h1>
+<p><a href="layout_review.html">Decision and evidence</a> · 20 items
+were open against the A.3 release on 15 December 2026. Selecting an ID
+opens the board view.</p>
+<p>For existing boards, check the <a
+href="../bicep-fpga-loading.md#modification-1-removals-due-to-the-wrong-bom">documented
+rework</a> for R189, R194 and R260.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Severity</th>
+<th>Issue</th>
+<th>First references</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="layout_viewer.html#LAY-001">LAY-001</a></td>
+<td>Critical</td>
+<td>R191 and R194 short the auxiliary supply</td>
+<td>R191, R194, U28</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-002">LAY-002</a></td>
+<td>Critical</td>
+<td>The external connector can present 12VD on the 3.5 V position</td>
+<td>R260, P2, R262</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-003">LAY-003</a></td>
+<td>High</td>
+<td>Startup dividers cannot deliver the required enable levels</td>
+<td>U30A, U30B, R203A</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-004">LAY-004</a></td>
+<td>High</td>
+<td>DNL links interrupt all six bucks and the negative supply</td>
+<td>R239A, R197A, R251</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-005">LAY-005</a></td>
+<td>High</td>
+<td>The C divider programs about 1.79 V for P3.3VD</td>
+<td>R200C, R202C, U29C</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-006">LAY-006</a></td>
+<td>High</td>
+<td>U33A is fed below the TPS7A96 operating minimum</td>
+<td>U33A, C221A, C222A</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-007">LAY-007</a></td>
+<td>High</td>
+<td>The core rail has very little tolerance for downstream loss</td>
+<td>R197A, R239A, TP9A</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-008">LAY-008</a></td>
+<td>High</td>
+<td>Eight amplifier controls are strapped to the powered rail</td>
+<td>U8A, R54A, R55A</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-009">LAY-009</a></td>
+<td>High</td>
+<td>FSADJ capacitors are 1,000 times smaller than ADI specifies</td>
+<td>U3M, C70M, C71M</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-010">LAY-010</a></td>
+<td>High</td>
+<td>Four VREFC drill centers fall inside the L12 split clearance</td>
+<td>R66I, R66J, R66K</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-011">LAY-011</a></td>
+<td>High</td>
+<td>Via-in-pad processing needs fabrication evidence</td>
+<td>U1, U9, J6</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-020">LAY-020</a></td>
+<td>High</td>
+<td>U21 mask webs fall below the board rule</td>
+<td>U21</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-012">LAY-012</a></td>
+<td>Medium</td>
+<td>U9 clock and input vias are close to switching outputs</td>
+<td>U9, C50, C51</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-013">LAY-013</a></td>
+<td>Medium</td>
+<td>Both sides of the ADC corridor have different return conditions</td>
+<td>U9</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-014">LAY-014</a></td>
+<td>Medium</td>
+<td>Ground copper remains under all 16 amplifier summing nets</td>
+<td>U8A, R47A, R49A</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-015">LAY-015</a></td>
+<td>Medium</td>
+<td>Buck output returns require a plane transition</td>
+<td>U29A, C201A, C203A</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-016">LAY-016</a></td>
+<td>Medium</td>
+<td>Inner differential geometry has little low-side impedance
+margin</td>
+<td>U9</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-017">LAY-017</a></td>
+<td>Medium</td>
+<td>Synchronization runs alongside high-impedance status lines</td>
+<td>U11</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-018">LAY-018</a></td>
+<td>Medium</td>
+<td>Split output lands rely on the capacitor termination</td>
+<td>C222A, U33A, C208</td>
+</tr>
+<tr>
+<td><a href="layout_viewer.html#LAY-019">LAY-019</a></td>
+<td>Low</td>
+<td>TMP451 diode traces are narrower than recommended</td>
+<td>U7, U1</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

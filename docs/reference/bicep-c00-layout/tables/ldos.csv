@@ -1,0 +1,4 @@
+ref,input,output,Cin_mm,Cout_mm,SNS_mm,direct_in,direct_in_GND,direct_out,direct_out_GND,direct_SNS,split_gap_mm
+U33A,P1.8VD,P1.2V_MGT,1.8306,2.3965,12.563288324659055,True,True,True,True,True,0.24129999999999996
+U33B,P3.5VA,P3.3VA,1.8306,2.3965,12.563258565775334,True,True,True,True,True,0.24129999999999996
+U33C,P2.0VA,P1.8VA,1.8306,2.3965,12.56328832465905,True,True,True,True,True,0.24129999999999996

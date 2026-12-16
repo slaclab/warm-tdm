@@ -1,0 +1,703 @@
+[
+  {
+    "id": "LAY-001",
+    "title": "R191 and R194 short the auxiliary supply",
+    "severity": "Critical",
+    "confidence": "High for literal population",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -220.1,
+      37.8
+    ],
+    "view_mm": 9,
+    "layers": [
+      1,
+      14,
+      2
+    ],
+    "refs": [
+      "R191",
+      "R194",
+      "U28"
+    ],
+    "nets": [
+      "NetR191_2",
+      "AUX_3.3V",
+      "GND"
+    ],
+    "observed": "Full SD p10, ML item 70, both placement formats and two stencil flashes per part agree. R191.1 is AUX_3.3V, R191.2 runs 1.270 mm directly to R194.1 on L1 and branches to U28.16. R194.2 is GND. Both parts are 0 Ω. The two distinct bare nets pass ordinary connectivity checks. Fitting both links places the U27/R187 supply into a short. Modification 1 (BCL-01) calls for omitting R189 at U26 and R194 at U28. Modification 2 repeats R194. Full Loading omits R189 but still lists R194. Serial-specific completion is tracked separately.",
+    "disposition": "Quarantine unverified assemblies. Compare serial-specific loading and continuity at R191.1 and R194.2 with power removed. Release a mutually exclusive strap selection, retaining the intended U28 configuration. Confirm absence of a low-resistance bridge and correct auxiliary voltage and monitor identity before proceeding.",
+    "visual": "layout_viewer.html#LAY-001"
+  },
+  {
+    "id": "LAY-002",
+    "title": "The external connector can present 12VD on the 3.5 V position",
+    "severity": "Critical",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -203.835,
+      10.795
+    ],
+    "view_mm": 13,
+    "layers": [
+      1,
+      12
+    ],
+    "refs": [
+      "R260",
+      "P2",
+      "R262",
+      "R261"
+    ],
+    "nets": [
+      "12VD",
+      "EXT_P3.5VD",
+      "OLD_12VA"
+    ],
+    "observed": "R260.1 is on 12VD. The fitted 0 Ω R260 (ML 87, SD p10) joins pad 2 to P2.1 at (−158.360,94.405), labeled EXT_P3.5VD. A live 12 V input could therefore oppose a 3.5 V supply or overdrive an attached load by about 8.5 V. A net name alone does not establish cable intent. Separately R262 grounds J6.B49–G49 (OLD_12VA), R261 is absent. The October column FEB p2 calls that position 12VA at J1/E2. No active FEB source is established.",
+    "disposition": "Leave external supplies and legacy mates disconnected pending pin-by-pin harness review. Verify R260 isolation per BCL-01/02 and the intended R262 return with continuity tests. Mark the mating drawing and key incompatible harnesses. Check P2.1 open-circuit voltage under the approved loading before attachment.",
+    "visual": "layout_viewer.html#LAY-002"
+  },
+  {
+    "id": "LAY-003",
+    "title": "Startup dividers cannot deliver the required enable levels",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -278.8,
+      54.5
+    ],
+    "view_mm": 24,
+    "layers": [
+      1,
+      13
+    ],
+    "refs": [
+      "U30A",
+      "U30B",
+      "R203A",
+      "R207A",
+      "R196A",
+      "R207B",
+      "R228B",
+      "R229B"
+    ],
+    "nets": [
+      "NetR203A_2",
+      "NetR203B_2",
+      "P1.0VD_GOOD",
+      "DIG_PWR_EN"
+    ],
+    "observed": "ML 67/68/93/96/147 and SD pp10,13–22. Assuming AUX recovered to 3.3 V, R259 fitted and R258 absent, even a released TEMP_TRIP_L gives U30A.1 only 3.3 × 2.2/(4.02 + 0.1 + 2.2) = 1.149 V. Released open-drain PG through R196A and R203B gives U30B.1 0.590 V. Two branches on R196B give U30C.1 and U33A.3 about 0.326 V each. D/E PG through R228B/C also gives U33B/C.3 about 0.590 V. These nominal no-extra-drive cases miss NC7S08 VIH 2.31 V and TPS7A96 rising threshold 1.20–1.25 V at its stated test point. Original AND gates also block digital bucks on SYNC low. FPGA loading can worsen the chain.",
+    "disposition": "Resolve enable and synchronization as a single ECO. Compare R258/259, U30A–C XOR, R182/499 Ω pulldown, R203/207, R208 rewires and R227–229A against BCL-05–07. BCL-09 calls for removal of R229B/C with R228B/C retained. Verify this change separately. Removing a trip connection changes protection behavior. Scope all enables, PG, SYNC and outputs under cold start, brownout and shutdown, with FPGA unconfigured then configured. Confirm guaranteed thresholds before relying on the LOW/OSC firmware policy.",
+    "visual": "layout_viewer.html#LAY-003"
+  },
+  {
+    "id": "LAY-004",
+    "title": "DNL links interrupt all six bucks and the negative supply",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -236.6,
+      57.6
+    ],
+    "view_mm": 18,
+    "layers": [
+      1,
+      14
+    ],
+    "refs": [
+      "R239A",
+      "R197A",
+      "R251",
+      "R250",
+      "TP9A"
+    ],
+    "nets": [
+      "NetC191A_1",
+      "NetR197A_1",
+      "P1.0VD"
+    ],
+    "observed": "ML 116 marks R239A–F, R250 and R251 DNL. All eight remain in placement as R08050000_DNL and have stencil apertures. Omitting R239 disconnects the filtered outputs from R197 and the loads. Omitting R251 disconnects the local negative path. Installing every placement line would also join the external input through R250. SD pp13–18,23. The intended commissioning sequence can explain open links.",
+    "disposition": "Create separate initial and commissioned manifests. Verify unloaded polarity and voltage at each link before any approved link installation. Reconcile BCL-03 for the seven internal links. Keep R250 independent. Verify continuity and local load voltage again after the approved configuration change.",
+    "visual": "layout_viewer.html#LAY-004"
+  },
+  {
+    "id": "LAY-005",
+    "title": "The C divider programs about 1.79 V for P3.3VD",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -269.2,
+      40.2
+    ],
+    "view_mm": 12,
+    "layers": [
+      1
+    ],
+    "refs": [
+      "R200C",
+      "R202C",
+      "U29C",
+      "C204C"
+    ],
+    "nets": [
+      "NetC204C_1",
+      "NetC191C_1"
+    ],
+    "observed": "Full SD p15 and ML 101/106 identify R200C = 6.20 kΩ and R202C = 4.99 kΩ. The routed feedback junction is U29C.9. TI §8.2.2.2.6 gives 0.8 × (1 + 6.2/4.99) = 1.794 V, 1.506 V below the rail name. The order code and placement corroborate the value. Closing R239C would feed HR banks and peripherals at the wrong voltage.",
+    "disposition": "Verify the actual divider while isolated and measure the filter side of R239C before loading. BCL-04 documents parallel 31.6 kΩ parts (15.8 kΩ, about 3.333 V nominal). Resolve tolerance and load limits in the released BOM and validate both ends at minimum and maximum load.",
+    "visual": "layout_viewer.html#LAY-005"
+  },
+  {
+    "id": "LAY-006",
+    "title": "U33A is fed below the TPS7A96 operating minimum",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -219.71,
+      49.53
+    ],
+    "view_mm": 14,
+    "layers": [
+      1,
+      16
+    ],
+    "refs": [
+      "U33A",
+      "C221A",
+      "C222A",
+      "R227A"
+    ],
+    "nets": [
+      "P1.8VD",
+      "P1.2V_MGT",
+      "NetC222A_2"
+    ],
+    "observed": "U33A.1/.2 and C221A.2 connect to P1.8VD. Nominal 1.8 V is 100 mV below TI §6.3 minimum 1.9 V even before distribution loss. R232A = 8.06 kΩ sets about 1.209 V out. Changing the enable or output resistor does not qualify VIN. Operation can appear normal while MGT regulation and rejection remain unspecified. See BCL-08.",
+    "disposition": "Use a qualified feed or regulator and recalculate headroom, noise, heat and sequencing. Check VIN at C221A with its own return, OUT across C222A, startup excursions and MGT BER through line, temperature and dynamic load corners. Obtain vendor disposition for any exception.",
+    "visual": "layout_viewer.html#LAY-006"
+  },
+  {
+    "id": "LAY-007",
+    "title": "The core rail has very little tolerance for downstream loss",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -231.9,
+      61.98
+    ],
+    "view_mm": 19,
+    "layers": [
+      1,
+      14
+    ],
+    "refs": [
+      "R197A",
+      "R239A",
+      "TP9A",
+      "U1",
+      "FB6"
+    ],
+    "nets": [
+      "P1.0VD",
+      "P1.0VD_SENSE_P",
+      "P1.0VD_SENSE_N",
+      "NetR197A_1"
+    ],
+    "observed": "R200A picks up after FB8A but before R239A, R197A and L14. ML 97 specifies 25 mΩ. With links commissioned, the reused copper model gives 44.43 mV/A from tap to U1 including the shunt at the assumed 85/15 split. An ideal 1.000 V tap has only 30 mV to the 0.970 V lower core bound, exhausted at about 0.675 A before additional losses. At 1.88 A the nominal divider and model predict about 0.915 V. The separate historical capture supports concern, without establishing Full Loading current.",
+    "disposition": "Measure R200A.2, both Kelvin nodes, TP9A, C77 and local grounds simultaneously across activity and temperature. Require the applicable FPGA operating band including transients. Review lower shunt resistance with monitor sensitivity, copper geometry or remote regulation with loop and open-sense analysis. A fixed voltage increase risks light-load overvoltage.",
+    "visual": "layout_viewer.html#LAY-007"
+  },
+  {
+    "id": "LAY-008",
+    "title": "Eight amplifier controls are strapped to the powered rail",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -107.4,
+      39.9
+    ],
+    "view_mm": 18,
+    "layers": [
+      1,
+      14
+    ],
+    "refs": [
+      "U8A",
+      "R54A",
+      "R55A",
+      "R154A",
+      "R155A",
+      "RP8",
+      "RP9"
+    ],
+    "nets": [
+      "AMP_PD_IN_B0A",
+      "AMP_PD_IN_B1A",
+      "TMP_PD_B0",
+      "P3.3VAD"
+    ],
+    "observed": "SD pp27–30, ML 70/121 and amp_controls.csv. R54/R55A–D tie both PD inputs per amplifier to P3.3VAD at 0 Ω. R154/R155A–D also connect them to U1 through 100 Ω RP8/RP9. WarmTdmConfig.vhd drives all eight ampPdB lines from startupStatus.enabled independently of analogPower. With analog on and outputs disabled, a driven low can contest the rail. Ideal 3.3 V/100 Ω gives 33 mA and 109 mW per element, up to 264 mA total before output resistance. PD may remain high.",
+    "disposition": "Resolve fixed-enable versus FPGA control for all channels, including fail-safe bias and power-off leakage. Inspect link population first. Check differential voltage across each pack element through startup, reset, disabled and active states against driver and array ratings, then confirm PD at each U8. Do not assume the idle current in another build came from this mechanism.",
+    "visual": "layout_viewer.html#LAY-008"
+  },
+  {
+    "id": "LAY-009",
+    "title": "FSADJ capacitors are 1,000 times smaller than ADI specifies",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -145.4,
+      72.2
+    ],
+    "view_mm": 14,
+    "layers": [
+      1,
+      2
+    ],
+    "refs": [
+      "U3M",
+      "C70M",
+      "C71M",
+      "R70M",
+      "R72M",
+      "R71M",
+      "R73M"
+    ],
+    "nets": [
+      "FSADJ1M",
+      "FSADJ2M",
+      "NetC70M_1",
+      "NetC71M_1"
+    ],
+    "observed": "All 16 U3A–P and both independent branches per IC were traced. AD9767 Rev G p22 Figs 59–60 specify 22 nF with 256 Ω to ground on each adjustment node. SD pp49–64, placement, ML 14/77 and fsadj.csv show 22 pF with 255 Ω instead. The branch RC corner moves from about 28 kHz to 28 MHz. This calculation describes only the external RC branch. Reference noise and settling require qualification.",
+    "disposition": "Check actual reel values and any approved deviation. Evaluate the specified network on one device first with unchanged 2 kΩ full-scale setting. Compare step settling, current, spectrum and stability over code and update rate. Propagate the verified choice to all 32 branches, including the AUX bank.",
+    "visual": "layout_viewer.html#LAY-009"
+  },
+  {
+    "id": "LAY-010",
+    "title": "Four VREFC drill centers fall inside the L12 split clearance",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -147.45,
+      53.21
+    ],
+    "view_mm": 3.6,
+    "layers": [
+      1,
+      12,
+      19
+    ],
+    "refs": [
+      "R66I",
+      "R66J",
+      "R66K",
+      "R66L",
+      "U14C"
+    ],
+    "nets": [
+      "VREFC",
+      "REFIOI"
+    ],
+    "observed": "R66I–L use drills 3194, 3543, 3877 and 4145 at Y 53.213 mm. Gerber Plane 6 D21 at Y 53.086 mm cuts 0.381 mm. The VREFC edge at 53.2765 mm misses each center by 63.5 µm. A nominal 101.6 µm radius reaches copper by only 38.1 µm, with no complete surrounding land on L12. Only the two U14C source holes have centers in the island. The model shows partial contact. Actual continuity is unknown. Registration or CAM changes could disconnect DACs I–L.",
+    "disposition": "Obtain actual drill, plating, etch and registration allowances and CAM data. Request microsection evidence and four-wire continuity from U14C.6 to each R66.1 over thermal cycling. Move the vias or extend the island for full capture and rerun adjacent WRT3B and P3.3VD clearance checks. Compare reference noise and gain across banks.",
+    "visual": "layout_viewer.html#LAY-010"
+  },
+  {
+    "id": "LAY-011",
+    "title": "Via-in-pad processing needs fabrication evidence",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -40,
+      35.6
+    ],
+    "view_mm": 14,
+    "layers": [
+      1,
+      19,
+      21,
+      23
+    ],
+    "refs": [
+      "U1",
+      "U9",
+      "J6"
+    ],
+    "nets": [
+      "P1.0VD"
+    ],
+    "observed": "Centered small holes coincide with 537/676 U1 balls, 128/144 U9 balls and all 400 J6 signal/contact lands, within 20 µm. For example U1.J9 has 0.500 mm component copper, 0.4572 mm via land and 0.2032 mm nominal bore. Mask and paste open there. With ordinary open barrels solder could wick and create intermittent joints. No fill defect was measured.",
+    "disposition": "Require agreed filled, planarized and capped via process or demonstrated equivalent, coupon cross sections, registration and planarity limits, stencil approval and assembly X-ray. Reconcile fabrication notes and inspection results to the exact lot before accepting hidden joints.",
+    "visual": "layout_viewer.html#LAY-011"
+  },
+  {
+    "id": "LAY-020",
+    "title": "U21 mask webs fall below the board rule",
+    "severity": "High",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -24.003,
+      38.227
+    ],
+    "view_mm": 2.5,
+    "layers": [
+      1,
+      19,
+      21,
+      23
+    ],
+    "refs": [
+      "U21"
+    ],
+    "nets": [
+      "INIT_B",
+      "P3.3VD",
+      "GND"
+    ],
+    "observed": "Four modeled top webs around U21.3 measure 5.99–6.00 µm, about 19.4 µm below the 1 mil minimum in Rules6. TLV803E DPW0005A example pp47–48 uses a 0.25 mm exposed square, 0.24 mm stencil square and 0.10 mm via. The 0.78 × 0.48 mm corner pitch agrees. Overlapping graphics enlarge the actual central openings. Fabrication mask D134 and Full stencil D88 are dark four-sided flashes on the same center. Their diagonals of 0.02514 and 0.01949 inch imply 0.452 and 0.350 mm sides. The 0.2032 mm via also needs process review. A weak dam or excessive paste could bridge reset or supply to ground.",
+    "disposition": "Review the composite CAM image, package suffix and stencil with the assembler. Suppress duplicate expansions or qualify a new land pattern with the fabricator. Recheck all four gaps against the CAD and process limits, solder volume, via treatment and mounted INIT_B isolation before accepting the reset circuit.",
+    "visual": "layout_viewer.html#LAY-020"
+  },
+  {
+    "id": "LAY-012",
+    "title": "U9 clock and input vias are close to switching outputs",
+    "severity": "Medium",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -77.4,
+      32.6
+    ],
+    "view_mm": 14,
+    "layers": [
+      1,
+      3,
+      7,
+      9,
+      19
+    ],
+    "refs": [
+      "U9",
+      "C50",
+      "C51"
+    ],
+    "nets": [
+      "CLK_N",
+      "CLK_P",
+      "VIN_7_N",
+      "ADC_DIG_B.CH_3_1_N",
+      "ADC_DIG_A.CH_0_0_P",
+      "VIN_0_P"
+    ],
+    "observed": "AD9681 Rev D p38 recommends top-layer encode routing and 5 mm via separation. CLK_N at (−77.400,29.255) is 1.600 mm from both VIN_7_N and ADC_DIG_B.CH_3_1_N. Across both clock sections 8/8 clock vias are within 5 mm of an output via and 6/8 within 5 mm of an input via. 12/32 VIN vias have an output neighbor inside 5 mm. BGA pitch constrains options. Coupling can add coherent clock or lane spurs.",
+    "disposition": "Compare quiet inputs, one driven channel, all toggling and test-pattern operation at fixed gain. Record FFT, interchannel isolation and sampling margin. Model the breakout and clock transitions before moving vias. Preserve the short launch and intact returns where fanout limits spacing.",
+    "visual": "layout_viewer.html#LAY-012"
+  },
+  {
+    "id": "LAY-013",
+    "title": "Both sides of the ADC corridor have different return conditions",
+    "severity": "Medium",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -70.485,
+      31.65
+    ],
+    "view_mm": 22,
+    "layers": [
+      8,
+      9,
+      10
+    ],
+    "refs": [
+      "U9"
+    ],
+    "nets": [
+      "ADC_CLK_P",
+      "ADC_CLK_N",
+      "ADC_DIG_A.FCLK_P",
+      "ADC_DIG_B.FCLK_P",
+      "ADC_DIG_A.CH_3_0_P",
+      "ADC_DIG_B.CH_3_0_P"
+    ],
+    "observed": "L9 ADC_CLK, both FCLK and both CH_3_0 pairs cross the L10 P1.8VAD/P3.3VA gap at X −70.485 mm, Y 26.67–36.47. Plane 5 Gerber D21 confirms 0.381 mm width. L8 GND remains intact across those intersections. A separate VREF crossing occurs at (−80.975,39.370). The discontinuity can unbalance returns. Return current can still flow on L8.",
+    "disposition": "Inspect field and mode conversion through the split and adjacent antipads. Compare an uninterrupted reference route with added length or via cost. Measure both DDR edges, lane training windows, clock noise and ADC spectrum across supplies.",
+    "visual": "layout_viewer.html#LAY-013"
+  },
+  {
+    "id": "LAY-014",
+    "title": "Ground copper remains under all 16 amplifier summing nets",
+    "severity": "Medium",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -113,
+      40
+    ],
+    "view_mm": 15,
+    "layers": [
+      1,
+      2,
+      4
+    ],
+    "refs": [
+      "U8A",
+      "R47A",
+      "R49A",
+      "R45A",
+      "R51A"
+    ],
+    "nets": [
+      "AIN_1_TMPA_N",
+      "AIN_0_TMPA_P",
+      "AIN_0_TMPA_N",
+      "AIN_1_TMPA_P"
+    ],
+    "observed": "ADA4932-2 Rev F pp8,26 Fig 66. The dual-package inputs are pins 1,6,7,24. Their top networks run about 6.2 mm in total per node directly over L2 and L4 ground, including the gain and feedback junctions. The first dielectric is 76.2 µm. The recommended local plane relief is absent. Added input capacitance can increase peaking or settling error.",
+    "disposition": "Extract pad and resistor capacitance for both legs. Compare a local, symmetric relief with unchanged exposed-pad heat spreading and nearby returns. Sweep gain, noise and settling into the real filter and ADC load for all eight channels.",
+    "visual": "layout_viewer.html#LAY-014"
+  },
+  {
+    "id": "LAY-015",
+    "title": "Buck output returns require a plane transition",
+    "severity": "Medium",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -262,
+      61.5
+    ],
+    "view_mm": 23,
+    "layers": [
+      1,
+      2,
+      19
+    ],
+    "refs": [
+      "U29A",
+      "C201A",
+      "C203A",
+      "C190A",
+      "C192A",
+      "L11A",
+      "FB8A"
+    ],
+    "nets": [
+      "VOUT_INTA",
+      "NetL11A_1"
+    ],
+    "observed": "TI TPS62913 §10.1 calls for a direct via-free first output capacitor return to PGND. Across A–F the L1 ground islands of C190 and C192–195 are separate from pin 4. C192 ground is 7.054 mm center-to-center from PGND. The 470 pF C190 does not replace the 22 µF bank. Each SW conductor has 5.876 mm of 0.254 mm lines and about 4.48 mm² including lands. This can enlarge switching return loops.",
+    "disposition": "Compare wide local ground stitching in copper versus the existing plane return. Measure ripple and load-step ringing directly at C192, PGND and post-bead capacitors. Verify L11 winding start at SW and fields around FB8 before moving the filter.",
+    "visual": "layout_viewer.html#LAY-015"
+  },
+  {
+    "id": "LAY-016",
+    "title": "Inner differential geometry has little low-side impedance margin",
+    "severity": "Medium",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -62,
+      33
+    ],
+    "view_mm": 20,
+    "layers": [
+      5,
+      4,
+      6
+    ],
+    "refs": [
+      "U9"
+    ],
+    "nets": [
+      "ADC_DIG_A.CH_0_0_P",
+      "ADC_DIG_A.CH_0_0_N"
+    ],
+    "observed": "D100 CAD nominal 92.33 Ω is only 2.33 Ω above its 90 Ω floor. The independent odd-mode calculation gives about 90.6 Ω with rectangular foil. A deliberately combined wide, thick, tight, high-Dk sensitivity case reaches 80.9 Ω. Actual supplier tolerances and coupon data are unknown.",
+    "disposition": "Require actual stack, impedance adjustments and differential coupons for inner and outer classes within 90–110 Ω. Re-solve with trapezoids, mask and nearby copper and check the fastest SFP/GT launches by TDR and BER before changing gap or width.",
+    "visual": "layout_viewer.html#LAY-016"
+  },
+  {
+    "id": "LAY-017",
+    "title": "Synchronization runs alongside high-impedance status lines",
+    "severity": "Medium",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -174,
+      104.5
+    ],
+    "view_mm": 87,
+    "layers": [
+      13,
+      12,
+      14
+    ],
+    "refs": [
+      "U11"
+    ],
+    "nets": [
+      "PWR_SYNC_B",
+      "P3.3VD_GOOD",
+      "P1.8VD_GOOD"
+    ],
+    "observed": "L13 PWR_SYNC_B runs beside P3.3VD_GOOD for 75.057 mm at 0.1778 mm edge gap, about 1.75 times the dielectric height. Another parallel section approaches 74.4 mm. Open-drain pullups and plane transitions increase susceptibility. Static operation lacks this repetitive aggressor.",
+    "disposition": "After resolving the enable network, compare PG at both endpoints with static and synchronized switching and correlate errors to edges. Evaluate source damping, spacing or alternate layers subject to rise-time and startup requirements.",
+    "visual": "layout_viewer.html#LAY-017"
+  },
+  {
+    "id": "LAY-018",
+    "title": "Split output lands rely on the capacitor termination",
+    "severity": "Medium",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -219.71,
+      53.34
+    ],
+    "view_mm": 7,
+    "layers": [
+      1,
+      21,
+      23
+    ],
+    "refs": [
+      "C222A",
+      "U33A",
+      "C208"
+    ],
+    "nets": [
+      "NetC222A_2",
+      "P1.2V_MGT"
+    ],
+    "observed": "U33A–C pin 8 routes about 12.56 mm to C222 pad 2. Pad 1 is OUT. Copper separation is 0.2413 mm and mask web 0.1397 mm. Both lands must wet one 0805 termination. C208 similarly connects U31.10 to OUT through the component end, with pad 4 on ISLAND. Bare-board electrical separation is expected. TI §6.3 limits total output-loop ESL to 2 nH. SNS length cannot determine this value.",
+    "disposition": "Confirm terminal geometry, stencil alignment, mounted OUT-to-SNS continuity and split-joint inspection on all four capacitors. Verify effective capacitance, ESR, AC loop inductance and load steps separately. Avoid bridging unrelated lands.",
+    "visual": "layout_viewer.html#LAY-018"
+  },
+  {
+    "id": "LAY-019",
+    "title": "TMP451 diode traces are narrower than recommended",
+    "severity": "Low",
+    "confidence": "High geometry, impact unmeasured",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -42,
+      24
+    ],
+    "view_mm": 53,
+    "layers": [
+      7,
+      6,
+      8
+    ],
+    "refs": [
+      "U7",
+      "U1"
+    ],
+    "nets": [
+      "FPGA_DX_P",
+      "FPGA_DX_N"
+    ],
+    "observed": "TI TMP451 §10, Figs 45–46 recommends 5 mil traces and shielding. The two paths are 39.001 and 39.729 mm planar. They use 3.8 mil internally and 4 mil on top. L7 between two ground planes helps shielding. Added series resistance and pickup can shift the reading.",
+    "disposition": "Check the remote diode against a stable thermal reference with buses quiet and active. Review matched routing and widening against the noise and accuracy budgets.",
+    "visual": "layout_viewer.html#LAY-019"
+  },
+  {
+    "id": "LAY-P-001",
+    "title": "Bare pin groups agree at nominal geometry",
+    "severity": "Scoped pass",
+    "confidence": "High for this screen",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -35.505,
+      40.06
+    ],
+    "view_mm": 7,
+    "layers": [
+      1,
+      14,
+      19
+    ],
+    "refs": [
+      "U1"
+    ],
+    "nets": [
+      "P1.0VD"
+    ],
+    "observed": "5,867 pin records matched CADNET by center and label, including 190 $NONE$ records. All 1,219 named pin nets grouped without a mixed label in the nominal intersection model.",
+    "disposition": "Excludes population, CAM changes, etch margins and the reliability of partial contacts.",
+    "visual": "layout_viewer.html#LAY-P-001"
+  },
+  {
+    "id": "LAY-P-002",
+    "title": "All six buck input paths and PSNS drops",
+    "severity": "Scoped pass",
+    "confidence": "High",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -267,
+      62
+    ],
+    "view_mm": 14,
+    "layers": [
+      1,
+      2,
+      19
+    ],
+    "refs": [
+      "U29A",
+      "C201A",
+      "C203A"
+    ],
+    "nets": [
+      "12VD"
+    ],
+    "observed": "Both sides of C201–203 reach VIN and PGND in top copper. Each pin 7 has a dedicated approximately 0.483 mm line route to a GND via.",
+    "disposition": "Connectivity only. Effective capacitance and switching noise remain open.",
+    "visual": "layout_viewer.html#LAY-P-002"
+  },
+  {
+    "id": "LAY-P-003",
+    "title": "Full Loading routes all four DAC banks to J6",
+    "severity": "Scoped pass",
+    "confidence": "High",
+    "variant": "A.3 Full Loading",
+    "xy_mm": [
+      -145,
+      76
+    ],
+    "view_mm": 18,
+    "layers": [
+      1,
+      9,
+      18
+    ],
+    "refs": [
+      "U3M",
+      "R66M",
+      "U14D"
+    ],
+    "nets": [
+      "DAC_AUX_P0",
+      "DAC_AUX_N0",
+      "REFIOM"
+    ],
+    "observed": "64 output legs reach J6 with a 24.9 Ω land option fitted on each. All 16 REFIO nodes have their R66 connection.",
+    "disposition": "External loading, noise, channel sign and calibration require measurements.",
+    "visual": "layout_viewer.html#LAY-P-003"
+  }
+]

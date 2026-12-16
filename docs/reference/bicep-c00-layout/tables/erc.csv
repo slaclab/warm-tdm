@@ -1,0 +1,18 @@
+entry
+Date: 11/6/2026
+Time: 2:20:20 PM
+Class Document Message
+"Warning FPGA_MGT.SchDoc Component J1 SFP_Cage_Dual_2198230-1 at 21200mil,17600mil: Component revision is Out of Date."
+"Warning FPGA_HR_IO.SchDoc Component RP7 EXB-2HV472JV at 24800mil,11600mil: Component revision is Out of Date."
+"Warning FPGA_HR_IO.SchDoc Component TP2 TP_YELLOW_5004 at 21600mil,8500mil: Component revision is Out of Date."
+"Warning FPGA_HR_IO.SchDoc Component TP3 TP_YELLOW_5004 at 21900mil,8500mil: Component revision is Out of Date."
+"Warning FPGA_CONFIG.SchDoc Component TP4 TP_YELLOW_5004 at 14300mil,12800mil: Component revision is Out of Date."
+"Warning FPGA_CONFIG.SchDoc Component TP5 TP_YELLOW_5004 at 14600mil,12800mil: Component revision is Out of Date."
+"Warning FPGA_CONFIG.SchDoc Component TP6 TP_YELLOW_5004 at 14900mil,12800mil: Component revision is Out of Date."
+"Warning REG_POS_DCDC.SchDoc Component TP10 TP_YELLOW_5009 at 13350mil,16600mil: Component revision is Out of Date."
+"Warning REG_POS_DCDC.SchDoc Component U30 NC7S08M5X at 4700mil,13400mil: Component revision is Out of Date."
+"Warning FPGA_MGT.SchDoc Component X1 SIT3373AC-2E2-33NB250.000000X at 7100mil,5500mil: Component revision is Out of Date."
+"Warning FPGA_HP_IO.SchDoc Multiple Harness Types on harness , ADC_CFG, ADC_CFG_H"
+"Warning FPGA_HP_IO.SchDoc Multiple Harness Types on harness , ADC_DIG"
+"Warning FPGA_HP_IO.SchDoc Multiple Harness Types on harness , ADC_DIG"
+"Warning GROUP_NETWORK.SchDoc Multiple Harness Types on harness TIMING_SELECTIO, XBAR_SEL"

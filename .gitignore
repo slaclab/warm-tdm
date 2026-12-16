@@ -51,3 +51,4 @@ firmware/targets/Rev1K160Row/sim/RowFpgaBoardTb.vhd
 !/software/data/README.md
 warm-tdm.code-workspace
 docs/reference/schematics/.DS_Store
+docs/reference/.DS_Store

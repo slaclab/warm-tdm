@@ -1,0 +1,61 @@
+{
+  "mode": "initial-review",
+  "scope": "A.3 Full Loading",
+  "decision": "hold",
+  "reviewed": [
+    "1. Release integrity · partial",
+    "2. Stackup · nominal design established",
+    "3. Placement · partial",
+    "4. Controlled impedance · calculated screen",
+    "5. Differential pairs · partial",
+    "6. Timing and matching · calculated screen",
+    "7. Return paths · partial",
+    "8. Crosstalk · partial",
+    "9. Vias and launches · partial",
+    "10. DC power integrity · conditional model",
+    "11. AC power integrity · geometry only",
+    "12. Switching regulators · six repeated stages and one inverter",
+    "13. Analog integrity · partial",
+    "14. EMI and grounding · partial",
+    "15. Thermal · geometry and loss estimates",
+    "16. Manufacturing and assembly · hold",
+    "17. Mechanical · 2D only",
+    "18. Testability · partial",
+    "19. Manufacturer layout compliance · partial"
+  ],
+  "open": [
+    "LAY-001",
+    "LAY-002",
+    "LAY-003",
+    "LAY-004",
+    "LAY-005",
+    "LAY-006",
+    "LAY-007",
+    "LAY-008",
+    "LAY-009",
+    "LAY-010",
+    "LAY-011",
+    "LAY-020",
+    "LAY-012",
+    "LAY-013",
+    "LAY-014",
+    "LAY-015",
+    "LAY-016",
+    "LAY-017",
+    "LAY-018",
+    "LAY-019"
+  ],
+  "passes": [
+    "LAY-P-001",
+    "LAY-P-002",
+    "LAY-P-003"
+  ],
+  "remaining": [
+    "Serial population, harness and rework",
+    "Released CAM and assembly acceptance",
+    "Missing manufacturer and package data",
+    "Full SI, PDN, thermal and mechanical validation",
+    "Full load bench qualification"
+  ],
+  "next_action": "Verify AUX isolation and P2.1 before power or attachment"
+}

@@ -1,0 +1,33 @@
+entry
+Date: 11/6/2026
+Time: 2:20:10 PM
+Elapsed Time: 00:00:08
+Warnings: 0
+Rule Violations: 0
+Warnings Count
+Total 0
+Rule Violations Count
+"Clearance Constraint (Gap=3.5mil) (All),(All) 0"
+"Clearance Constraint (Gap=3.5mil) (InComponent('U21')),(All) 0"
+"Short-Circuit Constraint (Allowed=No) (All),(All) 0"
+Un-Routed Net Constraint ( (All) ) 0
+"Modified Polygon (Allow modified: No), (Allow shelved: No) 0"
+Width Constraint (Min=4mil) (Max=100mil) (Preferred=8mil) (All) 0
+Routing Layers(All) 0
+Routing Via (MinHoleWidth=7mil) (MaxHoleWidth=15mil) (PreferredHoleWidth=8mil) (MinWidth=12mil) (MaxWidth=24mil) (PreferedWidth=18mil) (All) 0
+Differential Pairs Uncoupled Length using the Gap Constraints (Min=5mil) (Max=5mil) (Prefered=5mil) and Width Constraints (Min=3.8mil) (Max=4mil) (Prefered=3.8mil) (All) 0
+Power Plane Connect Rule(Relief Connect )(Expansion=10mil) (Conductor Width=10mil) (Air Gap=8mil) (Entries=4) (All) 0
+Hole Size Constraint (Min=6mil) (Max=200mil) (All) 0
+"Hole To Hole Clearance (Gap=0mil) (InComponent('TP1F')),(InComponent('TP1F')) 0"
+"Hole To Hole Clearance (Gap=0mil) (InComponent('TP1K')),(InComponent('TP1K')) 0"
+"Hole To Hole Clearance (Gap=0mil) (InComponent('TP1L')),(InComponent('TP1L')) 0"
+"Hole To Hole Clearance (Gap=0mil) (InComponent('TP1G')),(InComponent('TP1G')) 0"
+"Hole To Hole Clearance (Gap=0mil) (InComponent('TP1j')),(InComponent('TP1j')) 0"
+"Hole To Hole Clearance (Gap=0mil) (InComponent('TP1i')),(InComponent('TP1i')) 0"
+"Hole To Hole Clearance (Gap=6mil) (All),(All) 0"
+"Hole To Hole Clearance (Gap=0mil) (InComponent('TP1H')),(InComponent('TP1H')) 0"
+"Minimum Solder Mask Sliver (Gap=1mil) (All),(All) 0"
+"Silk To Solder Mask (Clearance=1mil) (IsPad),(All) 0"
+"Silk to Silk (Clearance=1mil) (All),(All) 0"
+Net Antennae (Tolerance=0mil) (All) 0
+Total 0

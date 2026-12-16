@@ -1,0 +1,224 @@
+{
+  "tps62913": {
+    "url": "https://www.ti.com/lit/ds/symlink/tps62913.pdf",
+    "revision": "B",
+    "locator": "§8.2.2.2.6 and pp30–32 Fig 10-2",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "6b27cbc00d3de5f5b838cbab15a37c5b136b835e43fdaf98bac290015b862bc5",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": true
+  },
+  "tps7a96": {
+    "url": "https://www.ti.com/lit/ds/symlink/tps7a96.pdf",
+    "revision": "A",
+    "locator": "§6.3 p5, p7, pp47–48 Fig 8-33",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "4e4bbe1a5cf45b5643695d9a2cf7c45fadc66917b0a6529b9b251036e4076653",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": true
+  },
+  "tps25947": {
+    "url": "https://www.ti.com/lit/ds/symlink/tps25947.pdf",
+    "revision": "C",
+    "locator": "pp62–64 Fig 8-23",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "8f96de389903091650d4f462dcfad3210071c3ae7093623a7978f34baf8a65b4",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": true
+  },
+  "cdclvc1104": {
+    "url": "https://www.ti.com/lit/ds/symlink/cdclvc1104.pdf",
+    "revision": "B",
+    "locator": "p14 Fig 14",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "7b5ccb44b8bc0016ad2ccc11335aaed807d6dd04dce0078dc0ea0fc196be7820",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": true
+  },
+  "tmp451": {
+    "url": "https://www.ti.com/lit/ds/symlink/tmp451.pdf",
+    "revision": "A",
+    "locator": "pp32–33 Figs 45–46",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "86603202cf25d6ce3f6528a9b79f7de9bd4b09ed566849b9e5882e1dd928f350",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": true
+  },
+  "ltm8003": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ltm8003.pdf",
+    "revision": "E",
+    "locator": "p22 Fig 5",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "3121d6d5658b66cdc43f81ad2cbf961da9d6b84d7250854d159afa3e3b362d1b",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": true
+  },
+  "ad9767": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD9763_9765_9767.pdf",
+    "revision": "G",
+    "locator": "p22 Figs 59–60",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": null,
+    "status": "online text only",
+    "figure_checked": false
+  },
+  "ad9681": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD9681.pdf",
+    "revision": "D",
+    "locator": "pp21–22,38–39",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": null,
+    "status": "online text only",
+    "figure_checked": false
+  },
+  "ada4932": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ADA4932-1_4932-2.pdf",
+    "revision": "F",
+    "locator": "pp8,26 Fig 66",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": null,
+    "status": "online text only",
+    "figure_checked": false
+  },
+  "ltc6655": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/LTC6655-6655LN.pdf",
+    "revision": "J",
+    "locator": "p12",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": null,
+    "status": "online text only",
+    "figure_checked": false
+  },
+  "lt3094": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt3094.pdf",
+    "revision": "B",
+    "locator": "pp18,26–27",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": null,
+    "status": "online text only",
+    "figure_checked": false
+  },
+  "ltc4151": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/4151ff.pdf",
+    "revision": "F",
+    "locator": "p13 Fig 10",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": null,
+    "status": "online text only",
+    "figure_checked": false
+  },
+  "sy58023": {
+    "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/sy58023u.pdf",
+    "revision": "2007-08",
+    "locator": "p2",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "14732345030c7a50ccddc03e533553119b1b6b079a34205da23fa6c91e18ebf5",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": false
+  },
+  "nb4n527s": {
+    "url": "https://www.onsemi.com/pdf/datasheet/nb4n527s-d.pdf",
+    "revision": "6",
+    "locator": "p2",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "0ba67fa5117152b7d91d7d31e68013bb955177807881325d8936c89080b5dba6",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": false
+  },
+  "nc7s08": {
+    "url": "https://www.onsemi.com/pdf/datasheet/nc7s08-d.pdf",
+    "revision": "10",
+    "locator": "p3",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "359d88e1ab895c12680ab12bdd51931e3e0111a2fbe554082ddbc2fe5543bbae",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": false
+  },
+  "ug907": {
+    "url": "https://docs.amd.com/r/2026.1-English/ug907-vivado-power-analysis-optimization/Power-Supply-Settings",
+    "revision": "2026.1",
+    "locator": "Power Supply Settings",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": null,
+    "status": "online text only",
+    "figure_checked": false
+  },
+  "sn74lvc2g34": {
+    "url": "https://www.ti.com/lit/ds/symlink/sn74lvc2g34.pdf",
+    "revision": "K",
+    "locator": "identity unresolved",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "03cea8776169eb8a8d766eef78ed85a34bcaa57fd5f8210d48e867ef05c8349a",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": false
+  },
+  "tlv803e": {
+    "url": "https://www.ti.com/lit/ds/symlink/tlv803e.pdf",
+    "revision": "J",
+    "locator": "DPW0005A PDF pp47–48",
+    "accessed": "2026-12-15",
+    "document_date": "see original",
+    "path": null,
+    "sha256": "63952e401ebc990645372b4c55ca3a5235da84aa004d68fd91d1d9c42bf96a18",
+    "status": "PDF reviewed locally, identified by SHA-256",
+    "figure_checked": true
+  },
+  "adr510": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ADR510.pdf",
+    "status": "No usable PDF retrieved, excluded from criteria"
+  },
+  "adum142": {
+    "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ADuM140E-141E-142E-150E-151E-152E.pdf",
+    "status": "No usable PDF retrieved, excluded from criteria"
+  },
+  "ds182": {
+    "url": "https://docs.amd.com/v/u/en-US/ds182_Kintex_7_Data_Sheet",
+    "status": "No usable PDF retrieved, excluded from criteria"
+  },
+  "ug483": {
+    "url": "https://www.xilinx.com/support/documents/user_guides/ug483_7Series_PCB.pdf",
+    "status": "No usable PDF retrieved, excluded from criteria"
+  },
+  "mcp1799": {
+    "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/20006248A.pdf",
+    "status": "No usable PDF retrieved, excluded from criteria"
+  },
+  "pac1954": {
+    "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/MSLD/ProductDocuments/DataSheets/PAC195X-Family-Data-Sheet-DS20006539.pdf",
+    "status": "No usable PDF retrieved, excluded from criteria"
+  }
+}
