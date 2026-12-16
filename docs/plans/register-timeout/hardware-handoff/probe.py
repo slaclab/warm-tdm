@@ -17,6 +17,8 @@ def main():
     p.add_argument('--host', default='localhost')
     p.add_argument('--port', type=int, default=9099)
     p.add_argument('--root', default='GroupRoot')
+    p.add_argument('--column-only', action='store_true',
+                   help='Skip row metadata and identity on a standalone coordinator')
     p.add_argument('--case', required=True, choices=[
         'baseline', 'version-only', 'scratch-first', 'axi-batched', 'axi-sequential',
         'safb-batched', 'safb-sequential', 'column-batched', 'column-sequential',
@@ -25,6 +27,8 @@ def main():
     p.add_argument('--pause', type=float, default=2.0)
     p.add_argument('--seconds', type=int, default=60)
     args = p.parse_args()
+    if args.column_only and args.case == 'row-stock':
+        p.error('row-stock requires a row board')
     if args.repeat < 1 or args.seconds < 1 or args.pause < 0:
         p.error('repeat and seconds must be positive; pause must be nonnegative')
     import pyrogue.interfaces
@@ -77,9 +81,12 @@ def main():
 
     def flags():
         values = {}
-        for path in (args.root, args.root+'.Group', base, col,
-                     col+'.WarmTdmCore', col+'.WarmTdmCore.WarmTdmCommon',
-                     av, col+'.SAFb', row):
+        paths = [args.root, args.root+'.Group', base, col,
+                 col+'.WarmTdmCore', col+'.WarmTdmCore.WarmTdmCommon',
+                 av, col+'.SAFb']
+        if not args.column_only:
+            paths.append(row)
+        for path in paths:
             values[path] = rpc(path, 'forceWaitEach')
         emit('forceWaitEach', values=values)
         if any(value is None for value in values.values()):
@@ -113,7 +120,7 @@ def main():
         elif args.case == 'readall-sequential':
             block(args.root, True)
         elif args.case == 'identity':
-            for board in (col, row):
+            for board in ([col] if args.column_only else [col, row]):
                 for name in ('FpgaVersion', 'GitHash', 'BuildStamp', 'DeviceDna'):
                     get(board+version+'.'+name)
         elif args.case == 'scratch-write':

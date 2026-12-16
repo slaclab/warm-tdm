@@ -2,6 +2,10 @@
 
 ## Current scope
 
+For the BICEP coordinator comparison, use the [RX stress plan](hardware-handoff/README.md#bicep-rx-stress-plan).
+It covers both local loopbacks, host backpressure and standalone column
+probes. The findings below describe earlier candidates.
+
 The packetizer recovery defect is fixed and passed the focused hardware test.
 The remaining investigation is burst-induced host backpressure and RSSI resets,
 including how Rogue's reproduced wait cycle interacts with FPGA flow control.
@@ -111,15 +115,15 @@ and fixed that loss without fixing preceding congestion.
 [SURF PR #1492](https://github.com/slaclab/surf/pull/1492) contains only RTL plus
 standalone tests (`cdde579cb`, cherry-picked from `2b58e8251`, base `ce66ccf99`).
 All 28 packetizer cases, VSG, Flake8 and compliance checks passed on the clean
-branch. Warm-TDM still pins the integration candidate `49c1168c6`, which also
+branch. The earlier bench image pinned the integration candidate `49c1168c6`, which also
 contains the separate RSSI characterization/integration tests. See the
-[SURF simulation handoff](../../../firmware/submodules/surf/docs/plans/rssi-rx-keepalive/README.md)
-for detailed cases; its hardware-pending statements predate the accepted bench run.
+[SURF simulation handoff](https://github.com/slaclab/surf/blob/49c1168c6cc5c9d5698c90f005ed0278dbc78743/docs/plans/rssi-rx-keepalive/README.md)
+for detailed cases. Its hardware-pending statements predate the accepted bench run.
 Vendor-specific simulation and implementation timing reports were not supplied
 with the hardware result.
 
-Both Warm-TDM instances use 1024-byte segments and a default eight-segment window;
-no recent committed reduction was found. The legacy segment-address generic is
+Both Warm-TDM instances use 1024-byte segments. The BICEP coordinators override
+the default eight-segment window with four. The legacy segment-address generic is
 ignored by the wrapper, which derives core width from maximum segment size.
 [RSSI throughput tuning](../rssi-tuning/PLAN.md) remains a separate proposal (#109).
 

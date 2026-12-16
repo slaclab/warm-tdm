@@ -21,8 +21,13 @@ hardware (`verify_frame_header.py`, `reproduce_readall_lockup.py`).
 | `verify_stop_and_zero.py` | [#86](https://github.com/slaclab/warm-tdm/issues/86) | Complete finite nonzero → confirmed mux run → stopped/zero fast-DAC readbacks across N cycles | load-board DMM confirmation |
 | `verify_frame_header.py` | #82 | End-to-end frame identity and decoding (hardware or cosim) | Loaded image/fixture provenance |
 | `reproduce_readall_lockup.py` | Register-timeout investigation | Targeted SRP/ReadAll reproducer (hardware or cosim) | Physical transport interpretation |
+| [`rssi_loopback.py`](rssi_loopback.py) | [BICEP RX stress plan](../../docs/plans/register-timeout/hardware-handoff/README.md#bicep-rx-stress-plan) | Direct Rogue PRBS echo on either or both RSSI ports, optional receiver pauses | Capture analysis and A/B firmware comparison |
 
 ## Running
+
+Run `rssi_loopback.py` with **exclusive board access and no server**. It
+opens its own RSSI connections. Use the linked procedure for the watchdog,
+traffic matrix and separate register probes.
 
 Start a `warmTdmServer` (real hardware or `--emulate` for a smoke test — note
 emulate does **not** exercise the analog path, so a `PASS` in emulate only means

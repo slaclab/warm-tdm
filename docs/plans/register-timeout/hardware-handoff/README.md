@@ -1,5 +1,7 @@
 # Warm-TDM hardware RSSI/SRP investigation — agent handoff
 
+For a standalone BICEP coordinator use the [BICEP RX stress plan](#bicep-rx-stress-plan).
+The later Rev1 server examples assume a row board.
 Use [the current investigation](../README.md) for findings and next steps,
 and its [evidence index](../README.md#evidence-and-ownership) for acceptance
 results, raw-data locations and commit-pinned historical reports. This bundle
@@ -19,7 +21,167 @@ You are authorized to launch and stop your diagnostic server, make the listed re
 
 Do not tune, start acquisition, load configuration, WriteAll, change DAC/bias/PID settings, reset/reflash boards, change RSSI/network settings, or edit the checked-out source. Do not stage, commit, publish, or send results elsewhere. Put captures and reports outside Git. Do not change transaction timeouts to hide the failure. If the bench configuration differs from the example, use its known configuration and record the difference.
 
-## Bench and current test selection
+## BICEP RX stress plan
+
+Compare these two local builds on one BICEP column coordinator. Hold the
+host software, Rogue build, link speed, cabling, NIC settings, clocks,
+firmware target, build options and workload fixed. Use the same copy of the
+bench scripts for both images. Save the scripts and their hashes with the run.
+
+| Build | Warm TDM | SURF | Purpose |
+|---|---|---|---|
+| A | `cf1148cc` | `3f6346909` | Sensor polling control |
+| B | `d11f2ea5` | `5ce009d64` | Same control plus `rssi-rx-fsm-fixes` at `173fb24f4` |
+
+The merge and pin are on `bicep-rssi-rx-test` in their respective repositories.
+The control already includes FIFO pause-based BUSY. The [historical
+investigation](../README.md) describes earlier versions. This comparison
+isolates the RX branch, including queued delivery, duplicate filtering,
+payload limits and connection teardown. Keep segment tuning and unrelated
+RSSI branches out of both images.
+
+### Prepare the candidate
+
+- Start with `BicepK325ColumnInt1G` for a 1G bench or use
+  [BicepK325ColumnInt10G](../../../../firmware/targets/BicepK325ColumnInt10G/README.md)
+  for 10G. Run a separate A/B comparison for each speed. Both targets set
+  `RSSI_WINDOW_ADDR_SIZE_G=2` (four segments) and share 1024-byte segments.
+  The follower targets have no local Ethernet endpoint.
+- For each revision use its matching submodules in a fresh build directory.
+  Source Vivado **2024.1** and run `make prom` inside the selected target.
+  Preserve timing, DRC and constraint reports, source SHAs, build stamp and
+  image checksum. Verify the [C00 rework](../../../reference/bicep-fpga-loading.md),
+  clock and power profile and follow the [BICEP bring-up procedure](../../../../firmware/FIRMWARE_GUIDE.md#bicep-dac-startup)
+  before using a development image. Keep outputs unarmed, acquisition off and
+  the PGP ring out of this test. Record bench results against
+  [#111](https://github.com/slaclab/warm-tdm/issues/111).
+- Use a Rogue build with `pyrogue.pollWithReadBlocks` for the BICEP tree.
+  Confirm `python -c 'import pyrogue, rogue; print(rogue.Version.current()); assert hasattr(pyrogue, "pollWithReadBlocks")'`.
+  Use the [metadata and capture procedure](#preparation-and-metadata) below,
+  substituting the actual interface and IP. Capture both ports before each
+  connection through shutdown. Use short, full-payload traces for diagnosis
+  and bounded samples during soaks. Save NIC and capture loss counters.
+  Allocate a unique run directory per image outside Git.
+
+### Direct Rogue loopback
+
+Run from the repository root with `BOARD_IP` and `RSSI_RUN` set. Stop the
+diagnostic server first. [rssi_loopback.py](../../../../software/hwtest/rssi_loopback.py)
+owns the selected sockets directly. The existing [EthCore](../../../../firmware/common/warm_tdm/rtl/EthCore.vhd)
+echoes **outer Packetizer V2 TDEST 0x10** on both UDP 8192 and 8193.
+The exact local match precedes the wildcard ring route. Use the same
+destination for both ports. Never send PRBS to 8192 destination zero,
+which feeds the register bridge. No test RTL or register writes are needed.
+
+```bash
+run_echo() {
+    label=$1
+    shift
+    timeout --signal=INT --kill-after=5s 180s \
+      python -u software/hwtest/rssi_loopback.py --ip "$BOARD_IP" "$@" \
+      > "$RSSI_RUN/$label.log" 2>&1
+}
+run_echo smoke-data --port data --frames 16 --burst 1 &&
+run_echo smoke-srp --port srp --frames 16 --burst 1 &&
+run_echo sweep-data --port data --frames 4096 --burst 32 &&
+run_echo sweep-srp --port srp --frames 4096 --burst 32 &&
+run_echo sweep-both --port both --frames 4096 --burst 32 &&
+run_echo busy-1ms --port both --sizes 64 1000 4096 --frames 4096 --burst 64 --pause-ms 1 &&
+run_echo busy-5ms --port both --sizes 64 1000 4096 --frames 4096 --burst 64 --pause-ms 5
+```
+
+1. Inspect each smoke log for open links, segment/window negotiation and
+   matching counts. Sizes are application bytes. With a 1024-byte Rogue
+   segment budget, subtract 8 RSSI and 16 Packetizer V2 bytes. The default
+   996/1000/1004 cases straddle that boundary. Confirm fragmentation in the
+   trace. The other sizes cover short frames (12/64) and long reassembly
+   (4096/16384). The 12-byte case exercises a partial application beat.
+2. The sweep crosses many 8-bit sequence wraps. `--burst` controls application
+   submissions between drains. Both-port mode alternates sends with both
+   links open. Compare per-port goodput against single-port runs and repeat
+   the worst case three times. Check payload errors and resets before speed.
+3. The paused runs delay the consumer every 64 frames. Look for host BUSY,
+   outstanding data and eventual ACK progress in both directions. Confirm
+   **DATA carrying BUSY into the FPGA** in the pcap before claiming that
+   path was exercised. If absent, record the coverage gap. Compare with
+   `--burst 64` and no pause. Python forwarding adds overhead in paused runs.
+4. For sustained load use `run_echo soak --port both --sizes 1000 4096
+   --frames 100000 --burst 256`. Repeat with unique labels for 30 minutes of
+   cumulative traffic. Each invocation opens a fresh session. Record actual
+   durations, bytes and connection count. Use an outer watchdog sized for
+   measured throughput. It covers stalls in connect/send as well as cleanup.
+   The helper separately allows five seconds to drain a submitted burst.
+
+### Register traffic and reconnects
+
+After the echo process exits, start one server with the following profile.
+Use the ZMQ port from `server_ready` for `ZMQ_PORT`. From another terminal
+run the probes individually, logging each command and result. Apply the
+[client watchdog](#3-execute-exactly-one-client-case-at-a-time) below.
+
+```bash
+python -u software/scripts/warmTdmServer.py --transport-diagnostics \
+  --ip "$BOARD_IP" --columnBoards 1 --rowBoards 0 --rowAddrBits 7 --maxRows 128 \
+  --columnBoardType Bicep --columnFrontEnd BicepColumnFeb --no-initRead \
+  > "$RSSI_RUN/server.log" 2>&1
+```
+
+```bash
+probe_column() {
+    timeout --signal=INT --kill-after=5s 90s \
+      python -u docs/plans/register-timeout/hardware-handoff/probe.py \
+      --column-only --port "$ZMQ_PORT" --case "$@"
+}
+probe_column version-only
+probe_column identity
+probe_column baseline --seconds 60
+probe_column version-only
+probe_column axi-batched --repeat 3 --pause 0
+probe_column safb-sequential --repeat 3 --pause 0
+probe_column safb-batched --repeat 3 --pause 0
+```
+
+- Run three fresh connections per image, alternating the SAFb order.
+  Confirm the initial version read is first on the wire. Check GitHash and
+  BuildStamp against the expected image. Measure idle keepalives and the
+  first post-idle response separately. Avoid recursive ReadAll and serial-DAC
+  probes on an uninitialized BICEP. Sensor polling is off for this comparison.
+- After a captured unexpected reset, preserve the failing epoch. Start a fresh
+  server and issue only `version-only` first, then a separately logged retry
+  if needed. For a controlled close with outstanding data on an exclusive
+  bench, interrupt a long data echo during a captured burst, reconnect on
+  the same port with a different size and burst 1, then repeat on 8192 and
+  check the first SRP read. Require evidence of outstanding data at closure.
+  Label deliberate interruptions separately. Check for stale replies,
+  missing first frames and duplicates. Preserve a clean shutdown control.
+- A normal echo cannot guarantee duplicates, invalid SYNs or oversize wire
+  segments. Keep malformed traffic in the [directed SURF simulations](../../../../firmware/submodules/surf/tests/protocols/rssi/README.md).
+  For a bench retry case on an isolated fixture, use a test link emulator to
+  drop one return ACK while requests are outstanding. Check for an actual
+  retransmission before counting coverage. Confirm exactly one application
+  delivery and resumed progress. A later cumulative ACK can hide the loss.
+
+### Decision and escalation
+
+Require equal transmitted/received counts and bytes, zero PRBS errors, no
+unexpected down/reset, no stalls, correct first reads and all SRP IDs matched
+once per epoch. A successful helper exit still requires reviewing drops,
+retransmissions and capture quality. Investigate any increase on a clean
+link. In stress cases correlate retries, BUSY duration, ACK delay and recovery
+with the stimulus. Retain the first failure and a comparable successful
+control. Compare median goodput and worst drain/read times across A and B.
+State which stimuli actually occurred. A clean A and B establish a regression
+check at that load, without demonstrating a fix for the historical burst reset.
+
+If the shared echo cannot separate FPGA receive from transmit pressure,
+add a temporary **coordinator-only** data-port sink/checker at outer `0x20`
+and an independent generator at `0x21` after auditing routes. Give the sink
+a bounded programmable ready pause and counters for accepted frames, bytes,
+sequence and payload errors. Verify PRBS format against Rogue, test routing
+and backpressure in simulation, then rebuild both images with identical
+instrumentation and recheck timing. Keep these hooks out of release targets.
+
+## Historical Rev1 bench and test selection
 
 The recorded bench is rdsrv433, Rogue v6.15.0 (`warm-tdm-r615`), one FPGA column
 coordinator and one row board, host `192.168.3.31`, FPGA `192.168.3.11`, NIC
