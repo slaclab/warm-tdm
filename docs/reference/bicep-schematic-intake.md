@@ -268,6 +268,12 @@ its **12 V input path**, not the negative output rail (FPGA p23 R237=50mOhm).
 FPGA-JUN also shows 25mOhm for all six R197 instances while retaining the differing
 rail-current table. It does not resolve the current calibration choices.
 
+**C00 follow-up (2026-12-15).** The A.3 column BOM supplies the software
+defaults of 25 mΩ for R197A–F and R187 and 50 mΩ for R237. The installed
+values still need independent confirmation. See the [power distribution
+study](bicep-c00-power/README.md) for the 12 V balance, measured sense
+voltages, layout model and differential probe points.
+
 ## BCP-03 Monitoring requires new devices and explicit power-good status
 
 FPGA p8/p10 add two PAC1954 four-channel monitors on PWR_SCL/SDA: U26 at 0x10

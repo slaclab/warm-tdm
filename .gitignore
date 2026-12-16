@@ -17,6 +17,7 @@ images/
 !**/ip/**/
 !*.xci
 *.html
+!docs/reference/bicep-c00-power/C00-viewer.html
 *.*~
 build*
 !firmware/targets/build_release.sh
