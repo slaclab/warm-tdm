@@ -20,7 +20,7 @@ setpoint or shunt. The study ends at the carrier pads, including J6.
   The expected readings are model results. Bench confirmation remains open
   under [BICEP qualification](https://github.com/slaclab/warm-tdm/issues/111).
 
-## What the board reported
+## First voltage, current and power readings
 
 The board on rdsrv426 had a column FEB and simple load board attached.
 Analog power was on, rail-good read `0x7ff`, the DACs were ready and their
@@ -33,19 +33,50 @@ Those samples are excluded from the means.
 The board reported `BicepK325ColumnInt10G`, Vivado 2024.1, firmware
 `ba8b14ef24155c6ca1959b34dffb7602b54bca54`. That commit pins SURF
 `3f63469092ed363a2725fb51bd88f759b46f3942`. The client reported Rogue
-`v6.17.0-4-g6f68bd670`. The original software labels inherited the Rev1
-input assignment. The table below uses the C00 wiring and 7-bit addresses
+`v6.17.0-4-g6f68bd670`. The capture predates the LTC4151 label correction
+in `7eb96a1f`. The original software labels inherited the Rev1 input
+assignment. The table below uses the C00 wiring and 7-bit addresses
 from the [schematic and strap review](../bicep-schematic-intake.md#bcp-04-input-power-monitor-addressing-needs-current-population-confirmation).
 
-| Input | LTC4151 | Mean current | Input power | Monitored branches | Sum | Difference |
-| --- | --- | ---: | ---: | --- | ---: | ---: |
-| J8.1 12VA | U19A, 0x6F | 1.070 A | 12.657 W | 3.5VA, 2.0VA, 5.3VA, inverter input | 11.943 W | 0.714 W |
-| J8.2 12VD | U19B, 0x6A | 0.570 A | 6.729 W | 1.0VD, 1.8VD, 3.3VD, AUX | 5.824 W | 0.905 W |
+### Input power balance
 
-The sums leave room for conversion losses and unmonitored loads. Each
-downstream LDO is already included through its supply. R237 measures
-**0.426 A into the inverter at 11.734 V**. The −5.3 V output current
-remains unknown. Counting the output again would inflate the analog sum.
+The two 12 V inputs supplied **19.386 W** with DAC outputs disabled.
+The eight PAC1954 channels accounted for **17.767 W** at their sense
+points, leaving **1.619 W** for conversion losses and unmonitored loads.
+This is a baseline for the attached column FEB and simple load board.
+
+| Input | LTC4151 | Voltage | Current | Power | Monitored branches | Sum | Difference |
+| --- | --- | ---: | ---: | ---: | --- | ---: | ---: |
+| J8.1 12VA | U19A, 0x6F | 11.829 V | 1.070 A | 12.657 W | 3.5VA, 2.0VA, 5.3VA, inverter input | 11.943 W | 0.714 W |
+| J8.2 12VD | U19B, 0x6A | 11.808 V | 0.570 A | 6.729 W | 1.0VD, 1.8VD, 3.3VD, AUX | 5.824 W | 0.905 W |
+
+Each downstream LDO is already included through its supply. R237 measures
+the inverter's **12 V input**. Its −5.3 V output current remains unknown.
+Counting the output again would inflate the analog sum.
+
+### Rail readings at the shunts
+
+The PAC1954 measures bus voltage at SENSE+ and the drop across the shunt.
+Subtracting the drop gives the estimated voltage at SENSE−, before the
+remaining copper path to the load. Current and power depend on the assumed
+shunt resistance. Each column is a six-sample mean. Totals use unrounded
+readings.
+
+| Path | Monitor | Bus (V) | Shunt drop (mV) | Est. SENSE− (V) | Current (A) | Power (W) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1.0VD | U26 | 0.97949 | 44.30 | 0.93519 | 1.772 | 1.734 |
+| 1.8VD | U26 | 1.79272 | 17.18 | 1.77554 | 0.687 | 1.232 |
+| 3.3VD | U26 | 3.32739 | 20.96 | 3.30644 | 0.838 | 2.789 |
+| AUX 3.3 V | U26 | 3.30697 | 0.53 | 3.30644 | 0.021 | 0.070 |
+| 3.5VA | U28 | 3.51611 | 12.70 | 3.50341 | 0.508 | 1.786 |
+| 2.0VA | U28 | 1.99105 | 11.70 | 1.97935 | 0.468 | 0.931 |
+| 5.3VA | U28 | 5.46248 | 19.35 | 5.44313 | 0.774 | 4.227 |
+| Inverter input | U28 | 11.73429 | 21.30 | 11.71299 | 0.426 | 4.999 |
+
+At the FPGA, XADC averaged **0.89551 V VCCINT**, **0.89673 V VCCBRAM**
+and **1.76514 V VCCAUX**. Both core readings were near 0.896 V while
+rail-good indicated all rails were up. The [voltage-drop comparison](#where-voltage-is-lost)
+separates the shunt drop from the estimated delivery loss.
 
 ### Shunt values and load estimates
 
