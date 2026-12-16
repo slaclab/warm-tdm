@@ -102,6 +102,10 @@ class BatchHelpersTests(unittest.TestCase):
 
 
 class PromLoaderTests(unittest.TestCase):
+    READ_FLAGS = 0x00700001
+    WRITE_ENABLE = 0x80060000
+    EXIT_4BYTE = 0x80E90000
+
     def setUp(self):
         self.events = []
         self.avs = [SimpleNamespace(path=f'Board[{i}].AxiVersion', readBlocks=Mock(), waitBlocks=Mock(),
@@ -109,8 +113,15 @@ class PromLoaderTests(unittest.TestCase):
             for i in range(2)]
         self.proms = [SimpleNamespace(path=f'Board[{i}].Prom', enable=SimpleNamespace(set=Mock()),
             parent=SimpleNamespace(AxiVersion=self.avs[i]),
+            READ_MASK=0, WRITE_MASK=0x80000000, FLAG_STATUS_REG=0x700000,
+            FLAG_STATUS_RDY=0x80, WRITE_ENABLE_CMD=0x060000, ADDR_EXIT_CMD=0xE90000,
+            setCmdReg=Mock(side_effect=lambda cmd, c=i: self.events.append(('spi', c, cmd))),
+            getCmdReg=Mock(return_value=0x80),
             LoadMcsFile=Mock(side_effect=lambda image, c=i: self.events.append(('load', c, image))))
             for i in range(2)]
+        for av, prom in zip(self.avs, self.proms):
+            av.parent = prom.parent
+            av.parent.AxiMicronN25Q = prom
         self.root = MagicMock()
         self.root.__enter__.return_value = self.root
         self.root.Group.HardwareGroup.ColumnBoard = {0: SimpleNamespace(WarmTdmCore=
@@ -131,20 +142,51 @@ class PromLoaderTests(unittest.TestCase):
                     raise
 
     def test_program_reload_targets_only_selected_prom_sibling(self):
+        self.proms[1].getCmdReg.side_effect = [0x81, 0x81, 0x80]
         self.invoke(['--path','/tmp/candidate.mcs','--reload'], ['1','y'])
-        self.assertEqual(self.events, [('load',1,'/tmp/candidate.mcs'),('reload',1)])
+        self.assertEqual(self.events, [
+            ('load', 1, '/tmp/candidate.mcs'),
+            ('spi', 1, self.READ_FLAGS), ('spi', 1, self.READ_FLAGS),
+            ('spi', 1, self.WRITE_ENABLE), ('spi', 1, self.EXIT_4BYTE),
+            ('spi', 1, self.READ_FLAGS), ('reload', 1)])
+
+    def test_program_without_reload_leaves_programming_path_unchanged(self):
+        self.invoke(['--path', '/tmp/candidate.mcs'], ['0', 'y'])
+        self.assertEqual(self.events, [('load', 0, '/tmp/candidate.mcs')])
+
+    def test_exit_must_be_verified_before_reload(self):
+        self.proms[0].getCmdReg.return_value = 0x81
+        with self.assertRaisesRegex(RuntimeError, '0x81'):
+            self.invoke(['--path', '/tmp/candidate.mcs', '--reload'], ['0', 'y'])
+        self.assertIn(('spi', 0, self.EXIT_4BYTE), self.events)
+        self.avs[0].FpgaReload.assert_not_called()
 
     def test_reload_only_never_programs(self):
+        # First SPI response after configuration can be invalid.
+        self.proms[1].getCmdReg.side_effect = [0xff, 0x80]
         self.invoke(['--reload-only'], ['1','y'])
-        self.assertEqual(self.events, [('reload',1)])
+        self.proms[1].enable.set.assert_called_once_with(True)
+        self.assertEqual(self.events, [
+            ('spi', 1, self.READ_FLAGS), ('spi', 1, self.READ_FLAGS), ('reload', 1)])
 
     def test_reload_all_keeps_coordinator_connection_until_last(self):
         self.invoke(['--reload-only'], ['all','y'])
-        self.assertEqual(self.events, [('reload',1),('reload',0)])
+        self.assertEqual(self.events, [
+            ('spi', 1, self.READ_FLAGS), ('spi', 1, self.READ_FLAGS),
+            ('spi', 0, self.READ_FLAGS), ('spi', 0, self.READ_FLAGS),
+            ('reload', 1), ('reload', 0)])
+
+    def test_bad_flash_status_on_coordinator_prevents_all_reloads(self):
+        for status in (0x00, 0x90, 0xff):
+            with self.subTest(status=status), self.assertRaisesRegex(RuntimeError, 'reload aborted'):
+                self.proms[0].getCmdReg.return_value = status
+                self.invoke(['--reload-only'], ['all', 'y'])
+        self.assertTrue(all(event[0] == 'spi' and event[2] == self.READ_FLAGS
+                            for event in self.events))
 
     def test_local_package_flag_is_explicitly_supported(self):
         self.invoke(['--local', '--reload-only'], ['0', 'y'])
-        self.assertEqual(self.events, [('reload', 0)])
+        self.assertEqual(self.events[-1], ('reload', 0))
 
     def test_program_failure_never_reloads(self):
         self.proms[0].LoadMcsFile.side_effect = OSError('flash failed')

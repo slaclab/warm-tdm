@@ -3,7 +3,7 @@
 # Title      :
 #-----------------------------------------------------------------------------
 # Description:
-# Script to quickly test rogue devices
+# Program and reload Warm TDM FPGAs from SPI flash.
 #-----------------------------------------------------------------------------
 # This file is part of the WarmTDM software package. It is subject to
 # the license terms in the LICENSE.txt file found in the top-level directory
@@ -13,7 +13,6 @@
 # copied, modified, propagated, or distributed except according to the terms
 # contained in the LICENSE.txt file.
 #-----------------------------------------------------------------------------
-import time
 import argparse
 import glob
 import os
@@ -76,6 +75,31 @@ def select_index(text, values):
     return values[index]
 
 
+def prepare_prom_for_reload(prom):
+    # SURF programs in four-byte mode. IPROG leaves the Micron flash powered,
+    # but the 7-series configuration engine starts with a three-byte SPI read.
+    def flag_status():
+        prom.setCmdReg(prom.READ_MASK | prom.FLAG_STATUS_REG | 1)
+        return prom.getCmdReg() & 0xff
+
+    # STARTUPE2 consumes the first three user CCLK cycles after configuration.
+    # Discard the first response in case --reload-only is the first SPI access.
+    flag_status()
+    before = status = flag_status()
+    # Micron flag status bit 0 indicates four-byte addressing. Only issue
+    # WREN and EXIT 4-BYTE ADDRESS MODE when ready with no errors or suspends.
+    if status == (prom.FLAG_STATUS_RDY | 1):
+        prom.setCmdReg(prom.WRITE_MASK | prom.WRITE_ENABLE_CMD)
+        prom.setCmdReg(prom.WRITE_MASK | prom.ADDR_EXIT_CMD)
+        status = flag_status()
+
+    print(f'{prom.path} flag status before/after boot preparation: '
+          f'0x{before:02x} -> 0x{status:02x}')
+    if status != prom.FLAG_STATUS_RDY:
+        raise RuntimeError(f'{prom.path} is not ready for three-byte SPI boot '
+                           f'(flag status 0x{status:02x}). FPGA reload aborted.')
+
+
 with warm_tdm_api.GroupRoot(**arg_dict) as root:
 
 #     devs = root.find(name='WarmTdmCore')
@@ -117,6 +141,11 @@ with warm_tdm_api.GroupRoot(**arg_dict) as root:
         x = input(f'Reload {len(targets)} FPGA(s) from PROM [y]/n: ')
         if x == 'n':
             exit()
+        # Complete all acknowledged SPI transactions before breaking the ring.
+        for av in targets:
+            prom = av.parent.AxiMicronN25Q
+            prom.enable.set(True)
+            prepare_prom_for_reload(prom)
         for av in targets:
             reload_fpga(av)
         exit()
@@ -168,6 +197,7 @@ with warm_tdm_api.GroupRoot(**arg_dict) as root:
             print(f'WARNING: no AxiVersion found alongside {prom.path}; cannot '
                   'reload. Power-cycle the board or rerun with --reload-only.')
         else:
+            prepare_prom_for_reload(prom)
             reload_fpga(av)
 
 exit()
