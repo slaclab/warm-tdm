@@ -74,8 +74,15 @@ def test_core_monitor_profile(drivers, bicep):
     try:
         root.start()
         common = core.WarmTdmCommon
-        assert common.Ltc4151_Digital.offset == 0x3000
-        assert common.Ltc4151_Analog.offset == 0x3400
+        # The RTL exposes 0x6F first and 0x6A second on both carriers.
+        # Feed distinct 12-bit current codes through the two hardware slots.
+        for base, code in ((0x3000, 1070), (0x3400, 570)):
+            memory.values[base] = code >> 4
+            memory.values[base + 4] = (code & 0xF) << 4
+        common.Ltc4151_Digital.enable.set(True)
+        common.Ltc4151_Analog.enable.set(True)
+        assert common.Ltc4151_Digital.Iin.get() == pytest.approx(0.570 if bicep else 1.070)
+        assert common.Ltc4151_Analog.Iin.get() == pytest.approx(1.070 if bicep else 0.570)
         assert ('Tmp451' in common.nodes) == bicep
         assert ('BoardMonitor' in common.nodes) == bicep
         assert ('Sa56004x' in common.nodes) != bicep

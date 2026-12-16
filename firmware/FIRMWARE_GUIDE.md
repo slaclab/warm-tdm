@@ -266,8 +266,8 @@ device registers use AXI offset `4 * register_pointer` within these windows:
 
 | Core offset | Device | 7-bit I2C address | Transport |
 | --- | --- | --- | --- |
-| `0x3000` | Existing digital LTC4151 | `0x6f` | One byte |
-| `0x3400` | Existing analog LTC4151 | `0x6a` | One byte |
+| `0x3000` | LTC4151 (BICEP U19A analog, Rev1 digital) | `0x6f` | One byte |
+| `0x3400` | LTC4151 (BICEP U19B digital, Rev1 analog) | `0x6a` | One byte |
 | `0x3800` | PAC1954 U26 (BICEP) | `0x10` | Table-selected 1–4 bytes |
 | `0x3c00` | PAC1954 U28 (BICEP) | `0x11` | Table-selected 1–4 bytes |
 | `0x100000` | TMP451 (BICEP), SA56004 (legacy) | `0x4c` | One byte, separate local bus |

@@ -64,20 +64,21 @@ class WarmTdmCommon(pr.Device):
             groups = ['NoConfig'],
             offset = 0x00002000))
 
+        # BICEP C00 uses U19A (0x6F) for 12VA and U19B (0x6A) for 12VD.
+        # Both carriers expose 0x6F at 0x3000 and 0x6A at 0x3400.
+        self.add(surf.devices.linear.Ltc4151(
+            name     = 'Ltc4151_Digital',
+            enabled  = False,
+            groups   = ['NoConfig'],
+            senseRes = 0.02,
+            offset   = 0x3400 if boardType == 'Bicep' else 0x3000))
 
         self.add(surf.devices.linear.Ltc4151(
-            name = 'Ltc4151_Digital',
-            enabled = False,
-            groups = ['NoConfig'],
+            name     = 'Ltc4151_Analog',
+            enabled  = False,
+            groups   = ['NoConfig'],
             senseRes = 0.02,
-            offset = 0x0003000))
-
-        self.add(surf.devices.linear.Ltc4151(
-            name = 'Ltc4151_Analog',
-            enabled = False,
-            groups = ['NoConfig'],
-            senseRes = 0.02,
-            offset = 0x0003400)) # Check this
+            offset   = 0x3000 if boardType == 'Bicep' else 0x3400))
 
         # Amp Powerdown at 0x4000
 

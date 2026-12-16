@@ -149,7 +149,15 @@ in **ohms** on the BICEP board, common or core constructor. Top-level `None`
 selects the defaults; an explicit `None` for a chip or channel leaves its shunt
 unknown and produces NaN current/power while retaining bus/sense voltages.
 U28 channel four measures the negative converter's **input**, not its negative
-output voltage. LTC4151 rail association still needs bench confirmation.
+output voltage.
+
+On BICEP C00, `Ltc4151_Analog` monitors J8 pin 1 (12VA, U19A at `0x6f`)
+and `Ltc4151_Digital` monitors J8 pin 2 (12VD, U19B at `0x6a`). Both use
+20 mΩ shunts (R116A/B). Rev1 uses the opposite address assignment.
+Earlier BICEP software through `ba8b14ef` used the Rev1 labels. Swap the
+two LTC4151 labels when interpreting those BICEP logs. The
+[firmware offsets](../firmware/FIRMWARE_GUIDE.md#bicep-power-and-temperature-monitoring)
+and PAC1954 channel names are unchanged.
 
 BICEP local thermistor channels are `[0, 8, 1, 9, 2, 10]`, front-end channels
 `[3, 11]`. `BoardTemp` and `BoardMonitor.Temperatures` expose

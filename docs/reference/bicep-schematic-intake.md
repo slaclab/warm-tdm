@@ -315,13 +315,17 @@ digital readings in that configuration.
 
 FPGA-JUN p11 fits R138A/R139A=0, but p12 marks R138B/R139B DNL, leaving both
 U19B address inputs open. That gives U19A=0x6F and U19B=0x6A (7-bit), so this
-export does not have the collision. The address pair matches the pair in current
-RTL, which assigns digital=0x6F and analog=0x6A. Confirm instance-to-rail binding
-and current population before adopting that association. Reclassify the earlier
-collision inference as a population-rendering ambiguity, not a confirmed
-hardware defect. Source:
+export does not have the collision. The RTL maps addresses to offsets. The
+original software assigned rail names using the Rev1 wiring. Source:
 [ADI LTC4151, Table 1](https://www.analog.com/media/en/technical-documentation/data-sheets/4151ff.pdf).
 The 20mOhm input shunts themselves match the existing driver assumption.
+
+**C00 clarification (2026-12-15).** The FPGA p10 hierarchy places U19B in
+`U_POWER_INPUT_DIG` (J8 pin 2) and the other instance, U19A, on 12VA
+(J8 pin 1). BOM item 70 fits R138A/R139A. The [loading corrections](bicep-fpga-loading.md)
+omit R138B/R139B. This gives analog at 0x6F and digital at 0x6A on C00.
+See the [software guide](../../software/SOFTWARE_GUIDE.md#bicep-monitoring)
+for interpreting earlier BICEP logs.
 
 ## BCP-05 Confirmed timing receive clock inversion requires RTL compensation
 
